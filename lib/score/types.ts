@@ -1,4 +1,4 @@
-// Generated from lostark-score 7b0503b2808cda45782605fddffdba73fac29d9b by scripts/sync-score.mjs
+// Generated from lostark-score c6631c4921a44023cb848ff3af60d0549f8c33c6 by scripts/sync-score.mjs
 export type RoleCohort = 'dealer' | 'supporter';
 export type CouplingMode = 'base_atk_pct' | 'multiplicative' | 'additive_cp';
 export type BaseAttackRounding = 'none' | 'floor_int';
@@ -109,6 +109,7 @@ export interface CombatPowerInput {
   /** Fixed equipment-external terms. Percentages use percentage points. */
   attackContext?: {
     finalFlat?: number;
+    finalPct?: number;
     weaponFlat?: number;
     weaponPct?: number;
     mainFlat?: number;
@@ -213,6 +214,14 @@ export interface CoefficientTable {
   orb?: {
     enabled: boolean;
     fixedDamageDivisorByName: Record<string, number>;
+    flatBaseAtkByName?: Record<
+      string,
+      {
+        base: number;
+        perParadisePower: number;
+        rounding?: 'none' | 'floor';
+      }
+    >;
   };
   companion: {
     couplingMode: CouplingMode;

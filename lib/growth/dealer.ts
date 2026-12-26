@@ -1,9 +1,15 @@
-import { calculateCombatPower, DEFAULT_COEFFICIENTS, projectAttack, type CombatPowerInput,
+import { calculateCombatPower, DEFAULT_COEFFICIENTS, roundHalfUp2, type CombatPowerInput,
   type EquipmentSlotSpec, type OptionEffect } from "../score";
 import { statsByItem } from "../score/gear";
 import { amplification, effectValue, phase } from "./gear-values";
 import { kinds, type Roll } from "./infusion";
 import { isRelic, isWeapon, slots, type Profile, type Upgrade } from "./types";
+
+const EQUIPPED_COEFFS = {
+  ...DEFAULT_COEFFICIENTS,
+  useProfileAttackPower: false,
+  useProfileBaseAttackPower: false,
+};
 
 export const dealerVersion = DEFAULT_COEFFICIENTS.formulaVersion;
 export function gemAttack(p: Profile, level: number) {
@@ -30,7 +36,11 @@ function build(p:Profile): CombatPowerInput {
   const equipmentSlots = p.gear.map(g=>({
     slotType:slots[g.id].replace(/ [12]$/,""), grade:g.grade, itemLevel:g.level,
     mainStat:g.main,weaponPower:g.attack,attackAmplification:g.amplification,
-    slotHoningLevel:g.refine,polishingLevel:g.polish,polishingEffects:g.polished?.map(polishLine),
+    slotHoningLevel:g.refine,polishingLevel:g.polish,
+    polishingEffects:[
+      ...(g.polished?.map(polishLine)??[]),
+      ...(g.baseEffectPct?[{category:"extra_effect",name:"장비 기본 효과",value:g.baseEffectPct,isPercent:true}]:[])
+    ],
     magicPhaseLevel:g.phase, magicPhaseBonusPct:(isRelic(g.id)?phase.relic:phase.normal)[g.phase],
     magicInfusions:infusionLines(g.id,{phase:g.phase,effects:g.effects??[]},g.effectValues)
   }));
@@ -46,7 +56,7 @@ function build(p:Profile): CombatPowerInput {
 
 function prepare(p: Profile) {
   const base = build(p);
-  const before = calculateCombatPower(base);
+  const before = calculateCombatPower(base, EQUIPPED_COEFFS);
   const gearIndex = new Map(p.gear.map((g,i)=>[g.id,i]));
   const gemIndex = new Map(p.gems.map((g,i)=>[g.id,i]));
   function change(rows:Upgrade[]) {
@@ -92,12 +102,19 @@ function prepare(p: Profile) {
     return next;
   }
 
-  // Never use the displayed CP to infer a hidden bonus. Only the modeled difference is added.
+  // Scale observed CP (minus flat orb bonus) by the modeled equipped-stat ratio.
+  // Eliminates Open API Stats["공격력"] unexposed mainStat% inflation (dMS).
   function compare(next:CombatPowerInput) {
-    const after=calculateCombatPower(projectAttack(base,next));
-    const gain=Math.round((after.total-before.total)*100)/100;
-    return {gain,power:Math.round((p.power+gain)*100)/100,
-      percent:(after.unroundedTotal-before.unroundedTotal)*100/p.power,level:next.itemAvgLevel??p.level};
+    const after=calculateCombatPower(next, EQUIPPED_COEFFS);
+    const orbBefore=before.breakdown.orbFlatCombatPower??0;
+    const orbAfter=after.breakdown.orbFlatCombatPower??0;
+    const multBefore=before.unroundedVisibleTotal-orbBefore;
+    const multAfter=after.unroundedVisibleTotal-orbAfter;
+    const powerRaw=multBefore>0?Math.max(0,p.power-orbBefore)*(multAfter/multBefore)+orbAfter:p.power;
+    const power=roundHalfUp2(powerRaw);
+    const gain=roundHalfUp2(power-p.power);
+    return {gain,power,
+      percent:p.power>0?(powerRaw-p.power)*100/p.power:0,level:next.itemAvgLevel??p.level};
   }
   function roll(id:number, r:Roll) {
     const slot=gearIndex.get(id)!;

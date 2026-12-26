@@ -26,6 +26,7 @@ export type Equipment = {
   effects?: Effect[];
   effectValues?: number[];
   polished?: { name: string; value: number }[];
+  baseEffectPct?: number;
   attack: number;
   main: number;
   extraMain: number;

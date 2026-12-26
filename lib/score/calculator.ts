@@ -1,4 +1,4 @@
-// Generated from lostark-score 7b0503b2808cda45782605fddffdba73fac29d9b by scripts/sync-score.mjs
+// Generated from lostark-score c6631c4921a44023cb848ff3af60d0549f8c33c6 by scripts/sync-score.mjs
 import { DEFAULT_COEFFICIENTS } from './defaultCoeffs';
 import type {
   CalculationResult,
@@ -207,28 +207,98 @@ function computeOrbFlatCp(spec: CombatPowerInput, cfg: CoefficientTable['orb']):
   return divisor > 0 ? dmg / divisor : 0.0;
 }
 
-function modelAttack(spec: CombatPowerInput, coeffs: CoefficientTable) {
+function computeOrbFlatBaseAtk(spec: CombatPowerInput, cfg: CoefficientTable['orb']): number {
+  const table = cfg?.flatBaseAtkByName;
+  if (!cfg?.enabled || spec.orbSpec == null || !table) return 0.0;
+  const orbName = spec.orbSpec.name ?? '';
+  let bestKey = '';
+  for (const key of Object.keys(table)) {
+    if (orbName.includes(key) && key.length > bestKey.length) {
+      bestKey = key;
+    }
+  }
+  if (!bestKey) return 0.0;
+  const rule = table[bestKey];
+  const val = rule.base + rule.perParadisePower * (spec.orbSpec.paradisePower ?? 0);
+  if (rule.rounding === 'floor') {
+    return Math.floor(val + 1e-9);
+  }
+  return val;
+}
+
+function modelAttackParts(spec: CombatPowerInput, coeffs: CoefficientTable): { basic: number; basePct: number } {
   const ctx = spec.attackContext;
   let main = spec.mainStat + coeffs.flatRosterMainStat + (ctx?.mainFlat ?? 0);
+  let weaponFlat = ctx?.weaponFlat ?? 0;
   let weaponPct = ctx?.weaponPct ?? 0;
-  let flat = 0;
+  let flat = computeOrbFlatBaseAtk(spec, coeffs.orb);
   let pct = ctx?.basePct ?? 0;
   for (const gem of spec.gems ?? []) pct += gem.baseAttackBonusPct ?? 0;
   for (const slot of spec.equipmentSlots ?? []) {
     pct += slot.magicPhaseBonusPct ?? 0;
-    for (const line of [...slot.polishingEffects ?? [], ...slot.magicInfusions ?? []]) {
-      switch (line.name.replace(/\s/g, '')) {
-        case '기본공격력': if (line.isPercent !== false) pct += line.value; else flat += line.value; break;
-        case '힘/민첩/지능': main += line.value; break;
-        case '무기공격력': if (line.isPercent !== false) weaponPct += line.value; break;
+    let slotEqBasePct = 0;
+    for (const line of [...(slot.polishingEffects ?? []), ...(slot.magicInfusions ?? [])]) {
+      const name = line.name.replace(/\s/g, '');
+      if (name === '장비기본효과' && (line.isPercent ?? true)) {
+        slotEqBasePct += line.value;
+        continue;
+      }
+      switch (name) {
+        case '기본공격력':
+          if (line.isPercent !== false) pct += line.value;
+          else flat += line.value;
+          break;
+        case '힘/민첩/지능':
+          main += line.value;
+          break;
+        case '무기공격력':
+          if (line.isPercent !== false) weaponPct += line.value;
+          else weaponFlat += line.value;
+          break;
       }
     }
+    if (slotEqBasePct !== 0) {
+      main += (slot.mainStat ?? 0) * (slotEqBasePct / 100);
+      weaponFlat += (slot.weaponPower ?? 0) * (slotEqBasePct / 100);
+    }
   }
-  const weapon = Math.floor((spec.weaponPower + (ctx?.weaponFlat ?? 0)) * (1 + weaponPct / 100) + 1e-7);
-  const pure = Math.sqrt(main * (1 + (spec.avatarMainStatPct ?? 0) / 100) * weapon / coeffs.statDivisor);
-  const amp = coeffs.attackAmplificationDivisor > 0
-    ? 1 + (spec.attackAmplification ?? 0) / coeffs.attackAmplificationDivisor : 1;
-  return (pure + flat) * amp * (1 + pct / 100);
+  for (const line of spec.braceletEffects ?? []) {
+    switch (line.name.replace(/\s/g, '')) {
+      case '기본공격력':
+        if (line.isPercent !== false) pct += line.value;
+        else flat += line.value;
+        break;
+      case '힘/민첩/지능':
+        main += line.value;
+        break;
+      case '무기공격력':
+        if (line.isPercent !== false) weaponPct += line.value;
+        else weaponFlat += line.value;
+        break;
+    }
+  }
+  const weapon = Math.floor((spec.weaponPower + weaponFlat) * (1 + weaponPct / 100) + 1e-7);
+  const pure = Math.sqrt((main * (1 + (spec.avatarMainStatPct ?? 0) / 100) * weapon) / coeffs.statDivisor);
+  const amp =
+    coeffs.attackAmplificationDivisor > 0 ? 1 + (spec.attackAmplification ?? 0) / coeffs.attackAmplificationDivisor : 1;
+  return { basic: (pure + flat) * amp * (1 + pct / 100), basePct: pct / 100 };
+}
+
+function modelAttack(spec: CombatPowerInput, coeffs: CoefficientTable) {
+  return modelAttackParts(spec, coeffs).basic;
+}
+
+function finalAttackTerms(spec: CombatPowerInput): { finalFlat: number; finalMult: number } {
+  let agAtkPct = 0;
+  for (const eff of spec.arkGrid?.gemEffects ?? []) {
+    if (eff.name.replace(/\s/g, '') === '공격력' && eff.isPercent !== false) {
+      agAtkPct += eff.value;
+    }
+  }
+  return {
+    finalFlat: spec.attackContext?.finalFlat ?? 0,
+    finalMult: 1 + ((spec.attackContext?.finalPct ?? 0) + agAtkPct) / 100,
+  };
 }
 
 // A hypothetical edit inherits the original profile numbers, not a fresh measurement.
@@ -282,13 +352,26 @@ export function calculateCombatPower(
   const visibleBaseAtkPct = gemBaseAtkPct + magicPhasePct;
 
   let visibleEffBaseAtk: number;
+  let useModeledDealerAtk = false;
+  let modeledBasicAtk = 0.0;
+  let modeledBasePct = visibleBaseAtkPct;
+  let finalFlat = 0.0;
+  let finalMult = 1.0;
   if (coeffs.useProfileAttackPower && spec.profileAttackPower != null) {
     visibleEffBaseAtk = Number(spec.profileAttackPower);
   } else if (coeffs.useProfileBaseAttackPower && spec.profileBaseAttackPower != null) {
     visibleEffBaseAtk = Number(spec.profileBaseAttackPower);
+  } else if (spec.role === 'supporter') {
+    visibleEffBaseAtk = pureBaseAtk * atkAmpMult * (1.0 + visibleBaseAtkPct);
   } else {
-    visibleEffBaseAtk = spec.role === 'supporter' ? pureBaseAtk * atkAmpMult * (1.0 + visibleBaseAtkPct)
-      : modelAttack(spec, coeffs);
+    useModeledDealerAtk = true;
+    const modeled = modelAttackParts(spec, coeffs);
+    modeledBasicAtk = modeled.basic;
+    modeledBasePct = modeled.basePct;
+    const ft = finalAttackTerms(spec);
+    finalFlat = ft.finalFlat;
+    finalMult = ft.finalMult;
+    visibleEffBaseAtk = (modeledBasicAtk + finalFlat) * finalMult;
   }
 
   if (coeffs.rounding.baseAttackPower === 'floor_int') {
@@ -480,8 +563,11 @@ export function calculateCombatPower(
         effBaseAtk = (Number(spec.profileAttackPower) * (1.0 + totalBaseAtkPct)) / (1.0 + visibleBaseAtkPct);
       } else if (coeffs.useProfileBaseAttackPower && spec.profileBaseAttackPower != null) {
         effBaseAtk = (Number(spec.profileBaseAttackPower) * (1.0 + totalBaseAtkPct)) / (1.0 + visibleBaseAtkPct);
+      } else if (useModeledDealerAtk) {
+        const compBasicAtk = (modeledBasicAtk * (1.0 + modeledBasePct + param)) / (1.0 + modeledBasePct);
+        effBaseAtk = (compBasicAtk + finalFlat) * finalMult;
       } else {
-      effBaseAtk = visibleEffBaseAtk * (1.0 + totalBaseAtkPct) / (1.0 + visibleBaseAtkPct);
+        effBaseAtk = (visibleEffBaseAtk * (1.0 + totalBaseAtkPct)) / (1.0 + visibleBaseAtkPct);
       }
       if (coeffs.rounding.baseAttackPower === 'floor_int') {
         effBaseAtk = Math.floor(effBaseAtk);

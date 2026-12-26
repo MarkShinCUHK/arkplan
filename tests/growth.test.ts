@@ -6,6 +6,7 @@ import { gemName, normalizeMarket } from "../lib/growth/market";
 import { powerPlanner, suggest, total } from "../lib/growth/plan";
 import { comparisonRows, stageChanges, withStages } from "../lib/growth/stages";
 import { parseProfile, ProfileError } from "../lib/growth/profile";
+import { roundHalfUp2 } from "../lib/score";
 import type { Profile } from "../lib/growth/types";
 
 const item = {
@@ -59,12 +60,11 @@ test("필터에 해당하는 계획만 변경하고 페이지 밖 체크, 개별
 test("기준점과 예상 연마 아이템 레벨", () => {
   assert.equal(estimate(profile, []).power, profile.power);
   assert.equal(estimate(profile, [find("polish-0")]).level, 1772.5);
-  const base=500000*.000763349*1.195;
-  assert.equal(estimate(profile,[gem]).gain, (Math.round(base*1.0682*1.014/1.012*100)-Math.round(base*1.061*100))/100);
+  assert.equal(estimate(profile,[gem]).gain,
+    roundHalfUp2(roundHalfUp2(profile.power*(1.014/1.012)*(1.0682/1.061))-profile.power));
 });
 test("같은 각인의 슬롯과 책은 합산 후 한 번만 곱한다", () => {
-  const base=500000*.000763349*1.061;
-  const delta=(n:number)=>(Math.round(base*(1.195+n*.0075)*100)-Math.round(base*1.195*100))/100;
+  const delta=(n:number)=>roundHalfUp2(roundHalfUp2(profile.power*(1.195+n*.0075)/1.195)-profile.power);
   assert.equal(estimate(profile, [slot]).gain, delta(1));
   assert.equal(estimate(profile, [slot,book]).gain, delta(2));
   assert.equal(estimate(profile, [slot,slot]).gain, delta(1));
@@ -107,19 +107,48 @@ test("잘못된 프로필은 임의 전투력을 반환하지 않는다", () => 
 
 test("딜러 증폭은 무기와 완갑에서 합산하고, 고정 공격력과 보주는 증폭하지 않는다", () => {
   const p: Profile = {
-    ...profile, combat:{...profile.combat,attackContext:{finalFlat:2700},orbSpec:{flatCombatPower:123}},
+    ...profile, combat:{...profile.combat,attackContext:{finalFlat:2700,finalPct:1.81},orbSpec:{flatCombatPower:123}},
     gear: [0,34,1,2,3,4,5,36].map((id,i) => ({
       ...item, id, refine: 20, amplification: i < 2 ? 1830 : 609,
       attack: i < 2 ? 100000 : 0, main: i < 2 ? 0 : 100000
     }))
   };
+  const baseAmp=2*1830+6*609;
+  const basic0=Math.sqrt(600000*200000/6)*(1+baseAmp/14000)*1.012;
   const a=candidates(p).filter(x=>x.kind==="refine");
-  const cp=(inc:number)=>Math.round((500000*(480000*(1+inc/(14000+2*1830+6*609))+2700)
-    /482700*.000763349*1.195*1.061+123)*100);
+  const cp=(inc:number)=>roundHalfUp2((p.power-123)*((basic0*(1+inc/(14000+baseAmp))+2700)/(basic0+2700))+123);
   for (const subset of [[a[0]],[a[1]],[a[0],a[1],a[3]]]) {
     const inc=subset.reduce((n,r)=>n+([0,34].includes(r.index)?160:53),0);
-    assert.equal(estimate(p,subset).gain,(cp(inc)-cp(0))/100);
+    assert.equal(estimate(p,subset).gain,roundHalfUp2(cp(inc)-cp(0)));
   }
+  // Approach B invariance: API dMS-inflated profileAttackPower does NOT change modeled gain.
+  const inflated: Profile = {...p, combat:{...p.combat,profileAttackPower:550000,profileBaseAttackPower:530000}};
+  assert.equal(estimate(inflated,[a[0]]).gain,estimate(p,[a[0]]).gain);
+  assert.equal(estimate(inflated,[a[0]]).power,estimate(p,[a[0]]).power);
+});
+
+test("뇌운의 보주 낙원력과 장비 기본 효과 %가 장착 비율에 반영된다", () => {
+  const plain: Profile = {
+    ...profile,
+    gear: [{...item, id: 0, grade: "에스더", attack: 187707, baseEffectPct: 10}, {...item, id: 1, main: 200000}],
+    combat: {...profile.combat, attackContext: {finalFlat: 2700}, orbSpec: null}
+  };
+  const thunder: Profile = {
+    ...plain,
+    combat: {...plain.combat, orbSpec: {name: "뇌운의 보주", paradisePower: 37344}}
+  };
+  const noBaseEffect: Profile = {
+    ...plain,
+    gear: [{...plain.gear[0], baseEffectPct: 0}, plain.gear[1]]
+  };
+  // Higher basic attack (from 뇌운 +4,263 or 에스더 +10% baseEffectPct) increases the share of
+  // amplified attack relative to finalFlat (2,700), so refine-0 yields a strictly larger gain.
+  const rPlain = estimate(plain, [find("refine-0")]).gain;
+  const rThunder = estimate(thunder, [find("refine-0")]).gain;
+  const rNoBase = estimate(noBaseEffect, [find("refine-0")]).gain;
+  assert.ok(rThunder > rPlain, `${rThunder} > ${rPlain}`);
+  assert.ok(rPlain > rNoBase, `${rPlain} > ${rNoBase}`);
+  assert.equal(estimate(thunder, []).gain, 0);
 });
 
 test("0에서 15단계로 바로 추천하고 중간 단계의 비용을 한 번씩만 포함", () => {
@@ -212,8 +241,7 @@ test("보석 두 개의 기본 공격력과 스킬 보너스를 각각 합산한
   const p = {...profile, gems:[...profile.gems, {...profile.gems[0],id:1}]};
   const rows = candidates(p).filter(r=>r.kind==="gem").map(r=>evaluate(p,market,{...r,to:11},true,100));
   assert.equal(rows.length,2);
-  const cp = (attack:number, bonus:number)=>Math.round(attack*.000763349*1.195*bonus*100);
-  const expected = (cp(500000*1.028/1.024,1.1364)-cp(500000,1.122))/100;
+  const expected = roundHalfUp2(roundHalfUp2(p.power*(1.028/1.024)*(1.1364/1.122))-p.power);
   assert.equal(total(p,rows).gain,expected);
   assert.deepEqual(suggest(p,rows,[],200),rows);
   assert.deepEqual(powerPlanner(p,rows,[])!.cheapest(total(p,rows).power),rows);

@@ -1,13 +1,13 @@
-// Generated from lostark-score 7b0503b2808cda45782605fddffdba73fac29d9b by scripts/sync-score.mjs
+// Generated from lostark-score c6631c4921a44023cb848ff3af60d0549f8c33c6 by scripts/sync-score.mjs
 import type { CoefficientTable } from './types';
 export const DEFAULT_COEFFICIENTS: CoefficientTable = {
   "patchDate": "2026-12-23",
-  "formulaVersion": "0.2.6-part2-partial",
-  "status": "partial_verified_pending_dms_pool_and_low_gems",
+  "formulaVersion": "0.3.2-part2-partial",
+  "status": "partial_verified_pending_high_pp_thunder_and_low_gems",
   "validationMeta": {
-    "sampleCount": 380,
-    "cleanSampleCount": 156,
-    "mae": 0.00231,
+    "sampleCount": 389,
+    "cleanSampleCount": 161,
+    "mae": 0.00248,
     "maxAbsError": 0.01,
     "maxRelErrorPct": 0.00109,
     "unresolvedNotes": ""
@@ -360,6 +360,13 @@ export const DEFAULT_COEFFICIENTS: CoefficientTable = {
       "타오르는 태양의 보주": 2000000,
       "생명의 대지 보주": 450000,
       "뇌운의 보주": 0
+    },
+    "flatBaseAtkByName": {
+      "뇌운의 보주": {
+        "base": 4250,
+        "perParadisePower": 0.00037,
+        "rounding": "floor"
+      }
     }
   },
   "companion": {

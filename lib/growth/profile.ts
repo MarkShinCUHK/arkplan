@@ -71,6 +71,10 @@ function equipment(data: Armory): Equipment[] {
         entry.attack = amount(body, /무기 공격력\s*\+(\d+)/);
         entry.main = amount(body, /(?:힘|민첩|지능)\s*\+(\d+)/);
       }
+      if (title === "추가 효과") {
+        const pct = amount(body, /장비 기본 효과\s*\+([\d.]+)%/);
+        if (pct > 0) entry.baseEffectPct = pct;
+      }
       if (title.includes("[연마]")) {
         entry.polish = amount(title, /(\d+)단계/);
         if (body) {
@@ -220,7 +224,7 @@ function dealerFields($: ReturnType<typeof load>, data: Armory, style: string) {
       if (level) gemBasePct[level] = amount(plain(box(gem,"슬롯 공용 효과")),/기본 공격력\s*([\d.]+)%/);
     } catch { /* Older tooltips use the level table. */ }
   });
-  let finalFlat = 0, weaponFlat = 0, weaponPct = 0;
+  let finalFlat = 0, finalPct = 0, weaponFlat = 0, weaponPct = 0;
   const list = $(".arkgrid__core-effect");
   const cores = list.find(".core_list > li").toArray().map(el=>{
     const node = $(el);
@@ -233,7 +237,13 @@ function dealerFields($: ReturnType<typeof load>, data: Armory, style: string) {
     const isActive = (!condition.includes("전용") || (!!style && plain(condition).includes(style))) &&
       !condition.includes("redDot");
     if (isActive && name.endsWith(": 공격")) {
-      finalFlat = (point>=10 ? 900 : 0) + (point>=17 ? grade==="고대" ? 2700 : 1800 : 0);
+      for (const text of plain(box(grid,"코어 옵션")).split("\n")) {
+        const stage = amount(text,/\[(\d+)P\]/);
+        if (!stage || stage>point) continue;
+        finalFlat += amount(text,/공격력이\s*([\d,]+)\s*증가/);
+        finalFlat += amount(text,/추가로\s*([\d,]+)\s*증가/);
+        finalPct += amount(text,/공격력이\s*([\d.]+)%\s*증가/);
+      }
     }
     if (isActive && name.endsWith(": 무기")) {
       for (const text of plain(box(grid,"코어 옵션")).split("\n")) {
@@ -254,8 +264,9 @@ function dealerFields($: ReturnType<typeof load>, data: Armory, style: string) {
     profileAttackPower:amount(basic,/공격력\s*(\d+)/) || null,
     profileBaseAttackPower:amount(basic,/기본 공격력은\s*(\d+)/) || null,
     combatStats:{crit:stat("치명"),specialization:stat("특화"),swiftness:stat("신속"),prowess:stat("기량")},
-    avatarMainStatPct, attackContext:{finalFlat,weaponFlat,weaponPct}, arkGrid:{cores,gemEffects},
+    avatarMainStatPct, attackContext:{finalFlat,finalPct:Math.round(finalPct*10000)/10000,weaponFlat,weaponPct}, arkGrid:{cores,gemEffects},
     orbSpec:orb ? { name:plain(orb.Element_000?.value),
+      paradisePower:amount(plain(box(orb,"보주 효과")),/낙원력\s*[:：]\s*(\d+)/),
       fixedDamage:amount(plain(box(orb,"보주 효과")),/(\d+)(?:의)?\s*(?:추가\s*)?고정 피해/) } : null
   };
   return {combat,gemBasePct};
