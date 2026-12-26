@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { CircleCheck, CircleQuestionMark, Factory, Gem, Hammer, Layers2, LoaderCircle, Megaphone, Moon, Search, Sun, TrendingUp, WandSparkles } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, Factory, Gem, Hammer, Layers2, LoaderCircle, Megaphone, Moon, Search, Sun, TrendingUp, WandSparkles } from "lucide-react";
 import { Modal, ModelLink, power } from "./shared";
 import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, RaidPresets, raidSource } from "./goal";
 import { useCharacterCheck } from "./use-character-check";
@@ -16,6 +16,23 @@ import s from "./planner.module.css";
 
 const noticeKey = "arkplan-notice-dealer-score-v1";
 
+const toolList = [
+  { id: "refine", label: "슬롯 재련 비용", desc: "무기·완갑·방어구 기대 비용", Icon: Hammer },
+  { id: "infuse", label: "마력 주입 비교", desc: "위상·옵션 확률과 변성 비용", Icon: WandSparkles },
+  { id: "polish", label: "연마 옵션", desc: "고대 연마·번뜩임 기대 횟수", Icon: Gem },
+  { id: "craft", label: "영지 제작", desc: "완제품 구매와 직접 제작 비교", Icon: Factory }
+] as const;
+type ToolId = (typeof toolList)[number]["id"];
+type ViewId = "home" | "main" | "infuse" | "polish" | "craft";
+
+function toolFromUrl(): ViewId {
+  if (typeof window === "undefined") return "home";
+  const key = new URLSearchParams(window.location.search).get("tool");
+  if (key === "refine") return "main";
+  if (key === "infuse" || key === "polish" || key === "craft") return key;
+  return "home";
+}
+
 function Notice({ hidden, dismiss }: { hidden: boolean; dismiss: (hide: boolean) => void }) {
   const [hide, setHide] = useState(hidden);
   const close = () => dismiss(hide);
@@ -23,16 +40,16 @@ function Notice({ hidden, dismiss }: { hidden: boolean; dismiss: (hide: boolean)
     <div className={s.notice}>
       <p>현재 전투력은 공식 전투정보실 수치입니다. 강화 후에는 캐릭터 역할에 따라 다른 계산식을 적용합니다.</p>
       <div className={s.noticeData}>
-        <h3>딜러 · 아크플랜 자체 계산식</h3>
-        <p>강화 전후 공격력과 전투력을 각각 계산해 차이만 더합니다. 보석과 각인, 마력 주입을 함께 바꿀 때도 한 번에 계산합니다.</p>
-        <p>펫과 일시 효과, 일부 보석 수치는 실제 게임과 다를 수 있습니다.</p>
+        <h3>딜러 · 아크플랜 자체 계산식 (v0.3.2)</h3>
+        <p>장착 장비·연마·마력 주입·보석·혼돈의 별·뇌운의 보주까지 반영한 강화 전후 비율을 실제 전투력(고정 보주 점수 제외)에 곱합니다. Open API 공격력의 미노출 주스탯 오차 영향을 받지 않습니다.</p>
+        <p>펫과 일시 효과, 일부 저레벨 보석 수치는 실제 게임과 다를 수 있습니다.</p>
         <h3>서포터 · 로아스플릿</h3>
         <p>기존 2부 추정식을 그대로 사용합니다.</p>
         <ModelLink />
       </div>
       <p>로펙의 2부 업데이트가 끝나면 계산식을 검증한 뒤 <b>인게임 전투력과 로펙 점수</b> 두 기준으로 비교할 수 있게 바꿀 예정입니다.</p>
       <div className={s.between}>
-        <label><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)} />다시 보지 않기</label>
+        <label><input id="notice-hide" name="noticeHide" type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)} />다시 보지 않기</label>
         <button className={s.primary} onClick={close}>확인</button>
       </div>
     </div>
@@ -45,8 +62,8 @@ function Basis({ onClose }: { onClose: () => void }) {
       <div className={s.basis}>
         <h3>현재 전투력과 예상 전투력</h3>
         <p>현재 전투력은 공식 전투정보실에서 가져옵니다. 보상 전투력이나 LOPEC 점수가 아닙니다.</p>
-        <p><b>딜러 예상 전투력 = 현재 전투력 + 자체 계산식의 강화 전후 차이</b></p>
-        <p>딜러는 장비 기본 능력치, 공격 증폭력, 기본 공격력과 보석 효과를 합산해 공격력을 다시 구합니다. 보주 고정 점수는 강화 배율에서 제외합니다. 이 값은 실측이 아닌 추정치입니다.</p>
+        <p><b>딜러 예상 전투력 = (현재 전투력 − 고정 보주) × 장착 기반 강화 전후 비율 + 고정 보주</b></p>
+        <p>딜러는 장비 16부위 기본 능력치, 장비 기본 효과 %, 공격 증폭력, 기본 공격력(뇌운의 보주 포함), 혼돈의 별, 보석·각인·아크 그리드 효과를 모두 합산해 강화 전후 비율을 구합니다. Open API 공격력의 미노출 주스탯 오차 영향을 받지 않으며, 보주 고정 점수는 강화 배율에서 제외합니다. 이 값은 실측이 아닌 추정치입니다.</p>
         <p>서포터는 기존 로아스플릿 추정식으로 변경 전후 배율을 비교합니다. 재련은 (10,000 + 변경 후 증폭력 합계)를 (10,000 + 현재 합계)로 나눈 뒤 0.974제곱합니다.</p>
         <p>각 행은 단독 변경 기준입니다. 함께 선택하면 같은 종류의 능력치와 각인 효과를 합친 뒤 다시 계산합니다. 딜러와 서포터는 다른 계수를 적용합니다.</p>
         <h3>플레이 성장</h3>
@@ -88,7 +105,7 @@ export default function GrowthPlanner() {
   const [goal, setGoal] = useState(initialGoal);
   const [busy, setBusy] = useState(false);
   const [composing, setComposing] = useState(false);
-  const [view, setView] = useState<"main" | "infuse" | "polish" | "craft">("main");
+  const [view, setView] = useState<ViewId>("home");
   const [polish, setPolish] = useState<{ slot?: number; line?: number }>();
   const [cores, setCores] = useState("");
   const [refining, setRefining] = useState(initialRefining);
@@ -97,18 +114,61 @@ export default function GrowthPlanner() {
   const profile = check?.status === "ready" ? check.data.profile : undefined;
   const invalid = !loaded && belowCurrent(goal, profile?.power);
 
+  function syncUrl(next: ViewId, replace = false) {
+    if (typeof window === "undefined" || loaded) return;
+    const url = new URL(window.location.href);
+    const param = next === "main" ? "refine" : next === "home" ? null : next;
+    if (param) url.searchParams.set("tool", param);
+    else url.searchParams.delete("tool");
+    const target = url.pathname + url.search + url.hash;
+    if (replace) window.history.replaceState(null, "", target);
+    else window.history.pushState(null, "", target);
+  }
+
+  function openStandaloneTool(id: ToolId) {
+    if (id === "refine") setView("main");
+    else if (id === "infuse") compare();
+    else if (id === "polish") showPolish();
+    else setView("craft");
+    syncUrl(id === "refine" ? "main" : id);
+  }
+
+  function goHome() {
+    setLoaded(undefined);
+    setView("home");
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("tool");
+      window.history.pushState(null, "", url.pathname + url.search + url.hash);
+    }
+  }
+
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try {
         setDark(localStorage.getItem("arkplan-theme") === "dark");
-        const dismissed = localStorage.getItem(noticeKey) === "hide";
-        setHidden(dismissed);
-        setNotice(!dismissed);
+        setHidden(localStorage.getItem(noticeKey) === "hide");
       } catch {
-        setNotice(true);
+        setHidden(false);
+      }
+      const initial = toolFromUrl();
+      if (initial !== "home") {
+        if (initial === "infuse") setTool({ version: 1 });
+        if (initial === "polish") setPolish({});
+        setView(initial);
       }
     });
-    return () => cancelAnimationFrame(frame);
+    const onPop = () => {
+      const next = toolFromUrl();
+      if (next === "infuse") setTool(prev => prev ?? { version: 1 });
+      if (next === "polish") setPolish(prev => prev ?? {});
+      setView(next);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate", onPop);
+    };
   }, []);
 
   function dismiss(hide: boolean) {
@@ -128,19 +188,28 @@ export default function GrowthPlanner() {
     setBusy(false);
     if (result?.status !== "ready" || (!loaded && belowCurrent(goal, result.data.profile.power))) return;
     if (loaded && loaded.data.profile.name !== result.data.profile.name) setRefining(initialRefining);
-    if (!loaded) setView("main");
+    if (!loaded) {
+      setView("main");
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("tool");
+        window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      }
+    }
     setLoaded(prev => ({ data: result.data, goal: prev ? initialGoal : goal, version: (prev?.version ?? 0) + 1 }));
   }
 
   function compare(slot?: number, phase?: number) {
     setTool(prev => !prev || slot ? { slot, phase, version: (prev?.version ?? 0) + 1 } : prev);
     setView("infuse");
+    if (!loaded) syncUrl("infuse");
     if (slot) requestAnimationFrame(() => document.getElementById("tools")?.scrollIntoView({block: "start"}));
   }
 
   function showPolish(slot?: number, line?: number) {
     if (!polish || slot !== undefined) setPolish({ slot, line });
     setView("polish");
+    if (!loaded) syncUrl("polish");
     if (slot !== undefined) requestAnimationFrame(() => document.getElementById("tools")?.scrollIntoView({block: "start"}));
   }
 
@@ -160,7 +229,8 @@ export default function GrowthPlanner() {
   const searchForm = (
     <form className={loaded ? s.search : s.firstSearch} onSubmit={submit}>
       <label className={s.query}><Search size={19} />
-        <input aria-label="캐릭터명" placeholder="캐릭터명 입력" autoComplete="off" maxLength={24}
+        <input id={loaded ? "header-character-name" : "character-name"} name="characterName"
+          aria-label="캐릭터명" placeholder="캐릭터명 입력" autoComplete="off" maxLength={24}
           aria-describedby="name-feedback" aria-invalid={check?.status === "error"}
           onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
           onBlur={() => { if (!busy) void verify(); }}
@@ -177,7 +247,7 @@ export default function GrowthPlanner() {
     <div className={s.app} data-night={dark}>
       <header className={s.header}>
         <div className={s.shell}>
-          <button className={s.brand} onClick={() => window.location.reload()} aria-label="아크플랜 홈">
+          <button className={s.brand} onClick={goHome} aria-label="아크플랜 홈">
             <Layers2 strokeWidth={2.6} size={26} />아크플랜
           </button>
           {loaded && searchForm}
@@ -197,18 +267,45 @@ export default function GrowthPlanner() {
         </div>
       </header>
       <main className={s.shell}>
-        {!loaded && <section className={s.lookup}>
-          <h1>로스트아크 성장 플래너</h1>
-          <p>내 캐릭터의 예상 전투력과 골드 효율을 비교하세요.</p>
-          <GoalModes goal={goal} change={setGoal} disabled={busy} />
-          {searchForm}
-          {feedback}
-          <RaidPresets goal={goal} change={setGoal} current={profile?.power}
-            disabled={busy || (!!name.trim() && !profile)} />
-        </section>}
+        {!loaded && view === "home" && <>
+          <section className={s.lookup}>
+            <h1>로스트아크 성장 플래너</h1>
+            <p>내 캐릭터의 예상 전투력과 골드 효율을 비교하세요.</p>
+            <GoalModes goal={goal} change={setGoal} disabled={busy} />
+            {searchForm}
+            {feedback}
+            <RaidPresets goal={goal} change={setGoal} current={profile?.power}
+              disabled={busy || (!!name.trim() && !profile)} />
+          </section>
+          <section className={s.toolHub} aria-label="단독 계산 도구">
+            <div className={s.toolHubHead}>
+              <h2>단독 계산 도구</h2>
+              <span>캐릭터 조회 없이 바로 계산</span>
+            </div>
+            <div className={s.toolGrid}>
+              {toolList.map(({ id, label, desc, Icon }) => (
+                <button key={id} type="button" className={s.toolItem} onClick={() => openStandaloneTool(id)}>
+                  <span className={s.toolIcon}><Icon size={19} /></span>
+                  <span className={s.toolText}>
+                    <strong>{label}</strong>
+                    <small>{desc}</small>
+                  </span>
+                  <ChevronRight className={s.toolArrow} size={17} />
+                </button>
+              ))}
+            </div>
+            <div className={s.homeNote}>
+              <span>딜러 자체 계산식 v0.3.2 · 2026.12.23 기준</span>
+              <button type="button" onClick={() => setNotice(true)}>업데이트 안내</button>
+            </div>
+          </section>
+        </>}
         {loaded && feedback}
-        <div className={s.toolbox} id="tools" data-dashboard={!!loaded}>
-          <button aria-pressed={view === "main"} onClick={() => setView("main")}>
+        {(loaded || view !== "home") && <div className={s.toolbox} id="tools" data-dashboard={!!loaded}>
+          {!loaded && <button type="button" className={s.backHome} onClick={goHome}>
+            <ArrowLeft size={16} />검색으로
+          </button>}
+          <button aria-pressed={view === "main"} onClick={() => { setView("main"); if (!loaded) syncUrl("main"); }}>
             {loaded ? <><TrendingUp size={18} />성장 경로</> : <><Hammer size={18} />슬롯 재련 비용</>}
           </button>
           <button aria-pressed={view === "infuse"} onClick={() => compare()}>
@@ -217,22 +314,22 @@ export default function GrowthPlanner() {
           <button aria-pressed={view === "polish"} onClick={() => showPolish()}>
             <Gem size={18} />연마 옵션
           </button>
-          <button aria-pressed={view === "craft"} onClick={() => setView("craft")}>
+          <button aria-pressed={view === "craft"} onClick={() => { setView("craft"); if (!loaded) syncUrl("craft"); }}>
             <Factory size={18}/>영지 제작
           </button>
-        </div>
+        </div>}
         {view==="craft" && <Craft/>}
-        <div hidden={view !== "main"}>
+        {(loaded || view !== "home") && <div hidden={view !== "main"}>
           {loaded ? <Dashboard key={loaded.version} data={loaded.data} initialGoal={loaded.goal} compare={compare}
             settings={refining} update={setRefining} showPolish={showPolish} />
             : <Refinement settings={refining} update={setRefining} />}
-        </div>
-        {polish && <div hidden={view !== "polish"}>
+        </div>}
+        {polish && (loaded || view !== "home") && <div hidden={view !== "polish"}>
           <Polish profile={character} market={loaded?.data.market ?? (check?.status === "ready" ? check.data.market : undefined)}
             initialSlot={polish.slot} initialLine={polish.line}
             key={[character?.name, polish.slot, polish.line].join(":")} />
         </div>}
-        {tool && <div hidden={view !== "infuse"}>
+        {tool && (loaded || view !== "home") && <div hidden={view !== "infuse"}>
           <Infusion key={tool.version + ":" + (character?.name ?? "")} profile={character} stock={cores} setStock={setCores}
             initialSlot={tool.slot} initialPhase={tool.phase} />
         </div>}

@@ -37,6 +37,8 @@
   --red: #ff9288;
   --solid: #265fc9;
 }
+.app ::selection { background: var(--blue); color: var(--brand); }
+.app input, .app select { caret-color: var(--brand); }
 .app h1, .app h2, .app h3, .app p, .app ul { margin: 0; }
 .app h2, .app h3 { display: flex; align-items: center; gap: 8px; font-weight: 750; }
 .app h2 { font-size: 19px; }
@@ -290,9 +292,41 @@ footer.foot { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--l
 .feedback span:not(.verified) svg { animation: spin 1.2s linear infinite; }
 .app input[aria-invalid=true] { border-color: var(--red); }
 .lookup, .quick { width: min(100%, 860px); margin: 0 auto; }
-.lookup { padding: 56px 0 42px; }
-.lookup h1 { font-size: 1.875rem; line-height: 1.3; }
-.lookup > p { margin: 10px 0 24px; color: var(--dim); }
+.lookup { padding: 76px 0 40px; }
+.lookup h1 { font-size: 2rem; line-height: 1.28; letter-spacing: -0.025em; }
+.lookup > p { margin: 10px 0 28px; color: var(--dim); max-width: 65ch; }
+.toolHub { width: min(100%, 860px); margin: 18px auto 0; padding-top: 28px; border-top: 1px solid var(--line); }
+.toolHubHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.toolHubHead h2 { font-size: 15px; font-weight: 700; color: var(--ink); }
+.toolHubHead span { font-size: 13px; color: var(--dim); }
+.toolGrid {
+  display: grid; grid-template-columns: 1fr 1fr; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper);
+}
+.app .toolItem {
+  display: flex; align-items: center; justify-content: flex-start; gap: 14px;
+  height: auto; min-height: 82px; padding: 18px 20px; border-radius: 0;
+  text-align: left; color: var(--ink); transition: background-color 160ms ease-out;
+}
+.app .toolItem:nth-child(even) { border-left: 1px solid var(--line); }
+.app .toolItem:nth-child(n+3) { border-top: 1px solid var(--line); }
+.app .toolItem:hover:not(:disabled) { background: var(--blue); color: var(--ink); }
+.toolIcon {
+  display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none;
+  border-radius: 10px; background: var(--soft); color: var(--brand);
+}
+.app .toolItem:hover:not(:disabled) .toolIcon { background: var(--paper); }
+.toolText { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.toolText strong { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.toolText small { font-size: 13px; font-weight: 450; color: var(--dim); line-height: 1.4; }
+.toolArrow { color: var(--dim); transition: transform 160ms ease-out, color 160ms ease-out; }
+.app .toolItem:hover:not(:disabled) .toolArrow { color: var(--brand); transform: translateX(3px); }
+.homeNote {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap;
+  margin-top: 16px; font-size: 13px; color: var(--dim);
+}
+.app .homeNote button { height: auto; padding: 2px 0; font-size: 13px; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+.app .backHome { color: var(--ink); font-weight: 650; padding-left: 4px; margin-right: 10px; flex: none; white-space: nowrap; }
 .firstSearch { display: grid; grid-template-columns: 1.6fr 1fr auto; gap: 10px; }
 .firstSearch input, .firstSearch .primary { height: 52px; font-size: 1rem; }
 .firstSearch input { padding-left: 42px; min-width: 0; color: var(--ink); font-weight: 500; }
@@ -319,6 +353,7 @@ footer.foot { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--l
 @media(max-width: 395px) {
   .toolbox { display:grid;grid-template-columns:1fr 1fr; }
   .toolbox button { flex-direction:row; height:42px; }
+  .toolbox .backHome { grid-column: 1 / -1; justify-content: flex-start; border-bottom: 1px solid var(--line); }
 }
 .quick { padding: 26px 0; }
 .quick h2 svg { color: var(--brand); }
@@ -354,9 +389,15 @@ footer.foot { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--l
 .plan .resetExclusions { width: 100%; font-size: 13px; margin-top: 5px; }
 .plan .primary[aria-pressed=true] { color: var(--brand); background: var(--blue); border: 1px solid var(--brand); }
 @media (max-width: 780px) {
-  .lookup { padding: 32px 0 26px; }
-  .lookup h1 { font-size: 1.5rem; }
+  .lookup { padding: 36px 0 24px; }
+  .lookup h1 { font-size: 1.55rem; }
   .lookup > p { margin-bottom: 18px; font-size: 14px; }
+  .toolHub { margin-top: 8px; padding-top: 22px; }
+  .toolGrid { grid-template-columns: 1fr; }
+  .app .toolItem { min-height: 70px; padding: 14px 16px; }
+  .app .toolItem:nth-child(even) { border-left: 0; }
+  .app .toolItem:nth-child(n+2) { border-top: 1px solid var(--line); }
+  .app .backHome { margin-right: 0; }
   .firstSearch { grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
   .firstSearch .primary { padding: 0 13px; font-size: 14px; }
   .firstSearch input, .firstSearch .primary { height: 46px; }

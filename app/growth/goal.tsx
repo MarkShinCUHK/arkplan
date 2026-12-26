@@ -36,7 +36,8 @@ export function GoalAmount({ goal, change, disabled, entry, current }: Controls 
   const value = goal[mode];
   return <label className={entry ? s.entryBudget : s.budget}>
     <Icon size={entry ? 19 : 17} />
-    <input aria-label={name} inputMode={gold ? "numeric" : "decimal"} disabled={disabled}
+    <input id={entry ? "entry-goal-amount" : "plan-goal-amount"} name={entry ? "entryGoal" : "planGoal"}
+      aria-label={name} inputMode={gold ? "numeric" : "decimal"} disabled={disabled}
       aria-invalid={belowCurrent(goal, current)} aria-describedby={belowCurrent(goal, current) ? "target-warning" : undefined}
       placeholder={name + (entry ? " (선택)" : " 입력")}
       value={gold && value ? num(Number(value)) : value.replace(/^\d+/, n => num(Number(n)))}
