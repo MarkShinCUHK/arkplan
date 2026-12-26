@@ -1,0 +1,85 @@
+import { gemCost } from "./gems";
+import { bestCosts, initialRefining, type Refining, type RefinementCost } from "./refine";
+export { expectedTries, refineCost } from "./refine";
+import { coresPerTry, fee, phaseStep } from "./infusion";
+import { estimate } from "./power";
+import { isRelic, isWeapon, Market, Profile, Quote, Upgrade } from "./types";
+
+function phaseCost(row: Upgrade, market: Market, owned: boolean): Quote {
+  const special = isRelic(row.index);
+  const material = special ? "보구 마력핵" : "장신구 마력핵";
+  let tries = row.from === 0 ? 1 : 0;
+  for (let stage = Math.max(1, row.from); stage < row.to; stage++) {
+    const { jump: chance, limit } = phaseStep(stage);
+    tries += (1 - (1 - chance) ** limit) / chance;
+  }
+  const base = tries * (special ? 3000 : fee);
+  const value = base + tries * market.prices[material] * coresPerTry;
+  const total = owned ? base : value;
+  return {
+    value: Number.isFinite(value) ? Math.round(value) : null,
+    gold: Number.isFinite(total) ? Math.round(total) : null,
+    detail: "평균 " + tries.toFixed(1) + "회 · " + material + " " + Math.round(tries * 10) + "개 · 위상 기본 효과만 반영"
+  };
+}
+
+export function quote(p: Profile, market: Market, row: Upgrade, owned: boolean,
+  settings = initialRefining, reuse = false, computed?: RefinementCost): Quote & { refinement?: RefinementCost; source?: string } {
+  const steps = row.to - row.from;
+  switch (row.kind) {
+    case "polish": {
+      const g = p.gear.find(g => g.id === row.index)!;
+      const fee = (isWeapon(g.id) ? 5000 : 1500) * (g.grade === "고대" ? 3 : 1);
+      return {
+        gold: fee * steps,
+        detail: g.grade + " " + g.level + " → " + (g.level + 5 * steps) + " · 동일 부위·등급 장비 " + steps + "개 소모"
+      };
+    }
+    case "slot": return { gold: null, detail: "각인 비법서와 실링 소모 · " + steps + "단계 확정 성장" };
+    case "phase": {
+      const cost=phaseCost(row,market,owned);
+      if (p.role==="dealer" && p.gear.find(g=>g.id===row.index)?.effects?.length)
+        cost.detail=cost.detail.replace("위상 기본 효과만 반영","저장 옵션 유지");
+      return cost;
+    }
+    case "refine": {
+      const refinement = computed ?? bestCosts(row, market, owned, settings).at(-1)!;
+      return { gold: refinement.gold, value: refinement.value, detail: refinement.detail, refinement };
+    }
+    case "gem": {
+      const cost = gemCost(p, market, row, reuse, settings.deepCraft);
+      return { gold: cost.gold, detail: cost.detail, source: cost.method };
+    }
+    case "book": {
+      const item = "유물 " + row.name + " 각인서";
+      const price = market.prices[item];
+      const count = steps * 5;
+      return {
+        gold: price ? Math.round(price * count) : null,
+        detail: item + " " + count + "개" + (market.flagged.includes(item) ? " · 시세 이상, 가격 확인 필요"
+          : !price ? " · 시세 없음" : " · 보유분 미차감")
+      };
+    }
+  }
+}
+
+export function evaluate(p: Profile, market: Market, row: Upgrade, owned: boolean, manual?: number,
+  settings = initialRefining, reuse = false, computed?: RefinementCost) {
+  const result = estimate(p, [row]);
+  const cost = quote(p, market, row, owned, settings, reuse, computed);
+  const gold = manual ?? cost.gold;
+  const value = manual ?? (cost.value === undefined ? gold : cost.value);
+  const efficiency = row.kind !== "polish" && value !== null && result.gain > 0 ? value / result.gain : null;
+  return { ...row, ...result, ...cost, manual: manual !== undefined, gold, value, efficiency };
+}
+
+export type Comparison = ReturnType<typeof evaluate>;
+
+export function allTargets(p: Profile, market: Market, base: Upgrade, owned: boolean,
+  prices: Record<string, number | undefined> = {}, settings: Refining = initialRefining, reuse = false) {
+  const costs = base.kind === "refine" ? bestCosts({...base, to:base.max}, market, owned, settings) : null;
+  return Array.from({ length: base.max - base.min + 1 }, (_, i) => {
+    const to = base.min + i;
+    return evaluate(p, market, { ...base, to }, owned, prices[base.id + ":" + to], settings, reuse, costs?.[i]);
+  });
+}
