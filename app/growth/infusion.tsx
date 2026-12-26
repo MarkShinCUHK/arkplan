@@ -153,7 +153,7 @@ function Transmute({ targets, support, relic, phase, xp, retry, stock, change, r
             </dl></>}
           {move && <p>다른 다섯 칸은 그대로입니다. 변성 결과를 입력하고 남은 횟수와 보유량을 줄이면 다음 선택이 바뀝니다.</p>}
         </>}
-        <p>이미 쓴 주입비는 제외합니다. 보유 제어기는 0 G, 구매분은 크리스탈 사용량만 골드로 환산합니다. 실패 후에는 변성 없이 직접 주입하는 조건이며 위상·주문서는 비용에서 제외합니다.</p>
+        <p>이미 쓴 주입비는 뺍니다. 보유 제어기는 0 G, 구매분은 크리스탈 가격만 골드로 환산합니다. 실패 뒤에는 변성 없이 다시 주입하는 기준이며 위상·주문서는 비용에서 제외합니다.</p>
       </div>
     </div>
     <div className={s.quickFoot}>
@@ -172,7 +172,7 @@ function Info({ close }: { close: () => void }) {
       <h3>성공 기준</h3>
       <p>줄마다 종류와 등급, 위상 즉시 상승이 독립이라고 가정합니다. 중복 옵션은 허용하되 한 줄은 한 조건에만 씁니다. 옵션은 순서와 무관하며, 선택한 등급 이상이면 성공입니다.</p>
       <p>목표 옵션이 나오면 저장하고, 이후에는 덮어쓰지 않고 남은 위상만 올립니다. 종류가 다른 더 좋은 조합은 자동으로 인정하지 않습니다. 변성은 아직 저장하지 않은 세 줄에서만 따로 계산합니다.</p>
-      <p>딜러는 자체 계산식, 서포터는 로아스플릿 추정식을 사용합니다. 옵션은 공개 장비 수치와 로아베스팅의 1위상 표를 기준으로 계산합니다. 단계당 기초 수치의 15%를 더하고 표시 단위로 버립니다. 실제 전투력과 차이가 날 수 있습니다.</p>
+      <p>딜러는 딜러 공식 v0.3.2, 서포터는 로아스플릿 추정식을 씁니다. 옵션 수치는 공개 장비 데이터와 로아베스팅 1위상 표 기준입니다. 단계당 기초 수치의 15%를 더하고 표시 단위로 버리므로 실제 전투력과 조금 다를 수 있습니다.</p>
       <p>위상 경험치는 직접 입력하지 않으면 0입니다. 미주입은 첫 주입으로 1단계가 된다고 가정합니다. 이미 목표인 경우에는 비용이 들지 않습니다.</p>
       <h3>주문서와 시세</h3>
       <p>4·6등급은 공개된 주문서 화면 기준입니다. 나머지 등급은 전투정보실에서 관측한 조합을 추정한 값으로, 툴팁을 확인한 경우에만 구매를 비교합니다. 장신구 종류마다 가격은 다릅니다.</p>
@@ -288,11 +288,11 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
   }
   const headline = noGoal ? "목표 옵션을 골라 주세요" : achieved ? "이미 목표 달성" :
     !canBuy ? "직접 주입 비용" : c.block ? c.block : loading ? "시세 조회 중" : !c.winner ? "가격 입력 필요" :
-    c.difference === 0 ? "기대 비용 동일" : c.winner.name + " 유리";
+    c.difference === 0 ? "비용 같음" : c.winner.name + " 유리";
 
   return <section className={s.quick + " " + f.root} aria-label="장신구 마력 주입 비교">
     <div className={s.between}>
-      <h2><WandSparkles size={21} />마력 주입과 변성</h2>
+      <h2><WandSparkles size={21} />마력 주입 · 변성</h2>
       <div className={f.actions}>
         <button className={s.icon} title="시세 새로고침" aria-label="시세 새로고침" disabled={loading}
           onClick={() => { setLoading(true); setRefresh(n => n+1); }}><RefreshCw size={17} /></button>
@@ -407,7 +407,7 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
               <span>{tier}등급 주문서</span><b>{price ? gold(price) : "가격 입력"}</b>
             </div>}
             {c.hybrid !== null && <div data-win={!negativeScroll && c.winner?.name === "보유분 소진 후 구매"}>
-              <span>보유분 소진 후 구매</span><b>{gold(c.hybrid)}</b>
+              <span>보유분 쓴 뒤 구매</span><b>{gold(c.hybrid)}</b>
             </div>}
           </div>
           {canBuy && c.block && <p className={f.warning}>{!checked && !known ? "확인 전에는 구매 추천을 보류합니다." :
@@ -415,7 +415,7 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
           {canBuy && !c.block && !c.winner && !loading && <p className={f.warning}>누락된 시세에 양수 가격을 입력해 주세요.</p>}
           {c.hybrid !== null && <p>최대 {num(c.full)}회 주입 후 실패하면 주문서를 구매합니다.
             {!c.saved && phase + c.full > scroll.phase && " 구매 시 그동안 오른 위상이 낮아질 수 있습니다."}</p>}
-          <h3>직접 주입 예상 소모량</h3>
+          <h3>직접 주입 평균 소모</h3>
           <dl>
             {mode !== 1 && <div><dt>1회 옵션 성공률</dt><dd>{c.saved ? "이미 충족" : percent(c.chance)}</dd></div>}
             <div><dt>평균 주입 횟수</dt><dd>{amount(c.tries)}회</dd></div>
@@ -423,9 +423,9 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
             <div><dt>필요 마력핵</dt><dd>{amount(c.tries * coresPerTry)}개</dd></div>
             <div><dt>추가 구매량</dt><dd>{amount(c.missing)}개</dd></div>
             <div><dt>추가 구매비</dt><dd>{gold(c.purchase)}</dd></div>
-            <div><dt>보유분 내 목표 달성률</dt><dd>{percent(c.success)}</dd></div>
+            <div><dt>보유분으로 뜰 확률</dt><dd>{percent(c.success)}</dd></div>
           </dl>
-          {canBuy && !c.block && (c.direct !== null || c.breakEven !== null) && <><h3>직접 주입과 즉시 구매 손익분기점</h3>
+          {canBuy && !c.block && (c.direct !== null || c.breakEven !== null) && <><h3>주입 vs 주문서 손익분기점</h3>
             <dl>
               {c.direct !== null && <div><dt>주문서 가격</dt><dd>{gold(c.direct)}</dd></div>}
               {c.breakEven !== null && <div><dt>마력핵 1개</dt><dd>{amount(c.breakEven)} G</dd></div>}
@@ -437,7 +437,7 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
         </>}
         {achieved && !noGoal && <p><CircleCheck size={16} /> 현재 설정으로 추가 주입이나 주문서 구매가 필요 없습니다.</p>}
         <p>주입 1회당 {relic ? "보구" : "장신구"} 마력핵 10개 + {num(charge)} G · 변성 별도</p>
-        <p>보유분은 0 G로 계산합니다. {canBuy ? "주문서를 쓰면 기존 옵션과 위상이 교체되고 위상 경험치가 초기화됩니다." : "이 부위는 거래소 주문서 비교 대상이 아닙니다."}</p>
+        <p>보유 마력핵은 0 G로 계산합니다. {canBuy ? "주문서를 쓰면 기존 옵션과 위상이 바뀌고 경험치가 초기화됩니다." : "이 부위는 주문서 비교 대상이 아닙니다."}</p>
       </div>
     </div>
     {pending && <Transmute key={slot} targets={canCompare ? goal : []} support={support} relic={relic}
@@ -445,7 +445,7 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
       change={v=>setControllers(controllers.map((n,i)=>i===controllerIndex?v:n))}
       rate={crystals} setRate={setCrystals} power={power} />}
     <section className={f.subtool} aria-label="마력 성장 우선순위">
-      <h2>위상과 옵션, 어느 쪽부터?</h2>
+      <h2>위상 vs 옵션, 뭐부터 올릴까?</h2>
       <div className={f.body + " " + f.space}>
         <div className={f.verdict}>
           <strong>{priority}</strong>

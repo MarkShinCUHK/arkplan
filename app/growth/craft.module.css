@@ -1,15 +1,16 @@
 .items, .inputs, .table > div { display:grid; gap:12px; grid-template-columns:repeat(3,minmax(0,1fr)); }
-.items { margin:20px 0; padding:4px; gap:4px; background:var(--line); border-radius:7px; }
-.items button { padding-inline:4px; min-height:42px; font-size:.875rem; white-space:normal; word-break:keep-all; }
-.items button[aria-pressed=true] { color:var(--brand); background:var(--paper); }
+.items { margin:20px 0; padding:4px; gap:4px; background:var(--line); border-radius:9px; }
+.items button { padding-inline:4px; min-height:40px; font-size:.875rem; white-space:normal; word-break:keep-all; border-radius:6px; }
+.items button[aria-pressed=true] { color:var(--brand); background:var(--paper); box-shadow: 0 1px 3px #1020391c; }
+[data-night=true] .items button[aria-pressed=true] { box-shadow: 0 0 0 1px var(--border); }
 .inputs label { display:grid; gap:6px; font-size:.875rem; }
-.inputs input { text-align:right; font-variant-numeric:tabular-nums; min-width:0; width:100%; padding:8px; border-radius:5px; height:40px; }
-.result { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; padding:14px; gap:8px; margin:20px 0 10px; background:var(--blue); color:var(--brand); border-radius:6px; }
+.inputs input { text-align:right; font-variant-numeric:tabular-nums; min-width:0; width:100%; padding:8px; border-radius:7px; height:40px; }
+.result { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; padding:14px 16px; gap:8px; margin:20px 0 10px; background:var(--blue); border:1px solid var(--border); color:var(--brand); border-radius:10px; }
 .result strong { font-size:1.125rem; }
-.table { font-variant-numeric:tabular-nums; margin-block:18px; }
-.table > div { text-align:right; padding:12px 8px; border-bottom:1px solid var(--line); align-items:baseline; }
-.table > div[data-best=true] { color:var(--mint); }
-.table > div:first-child { background:var(--soft); font-size:.875rem; }
+.table { font-variant-numeric:tabular-nums; margin-block:18px; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--paper); }
+.table > div { text-align:right; padding:12px 14px; border-top:1px solid var(--line); align-items:baseline; }
+.table > div[data-best=true] { color:var(--mint); background:var(--soft); font-weight:600; }
+.table > div:first-child { border-top:0; background:var(--soft); font-size:.8125rem; color:var(--dim); }
 .table > div > :first-child { text-align:left; }
 .table small { grid-column:1/-1; display:block; text-align:left; color:var(--dim); margin-top:4px; font-size:.8125rem; }
 .note { font-size:.875rem; color:var(--dim); line-height:1.65; }

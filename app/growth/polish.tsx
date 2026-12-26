@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Gem } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { firstPolish, polishFactor, polishGroup, polishOdds, polishPool } from "@/lib/growth/polish";
 import { candidates } from "@/lib/growth/power";
 import { evaluate } from "@/lib/growth/cost";
@@ -71,9 +71,9 @@ export function Polish({profile, market, initialSlot, initialLine}: Props) {
   }
   const values = (o: typeof target) => [...o.values,o.flash].map((x,i)=>
     <option key={i} value={i}>{i===6 ? "번뜩임 " : ""}+{x}{o.suffix}</option>);
-  return <section className={s.quick + " " + f.root} aria-label="고대 연마 옵션">
+  return <section className={s.quick + " " + f.root} aria-label="고대 연마">
     <div className={s.between}>
-      <h2><Gem size={21}/>고대 연마 옵션</h2>
+      <h2><Sparkles size={20}/>고대 연마</h2>
       {profile ? <b className={f.meta}>{profile.name} · {support ? "서포터" : "딜러"}</b> :
         <div className={s.segment}>
           <button aria-pressed={!support} onClick={()=>setRole("dealer")}>딜러</button>
@@ -126,7 +126,7 @@ export function Polish({profile, market, initialSlot, initialLine}: Props) {
       </div>
       <div className={f.results} aria-live="polite">
         <div className={f.verdict}>
-          <strong>{done ? "이미 목표 달성" : locked ? "변환 불가 가정" : num(gold)+" G 예상"}</strong>
+          <strong>{done ? "이미 목표 달성" : locked ? "변환 불가 (잠금)" : num(gold)+" G 예상"}</strong>
           <span>{target.name} +{minStep===6 ? target.flash : target.values[minStep]}{target.suffix} 이상
             {active && (odds.success < 1 ? " · 목표 또는 잠금까지" : " · 목표 달성까지")}</span>
         </div>
@@ -136,19 +136,19 @@ export function Polish({profile, market, initialSlot, initialLine}: Props) {
             <div><dt>첫 시도</dt><dd>{percent(odds.first)}</dd></div>
             <div><dt>보유 조율석 내 달성</dt><dd>{percent(odds.within)}</dd></div>
             <div><dt>계속 시도 시 달성</dt><dd>{percent(odds.success)}</dd></div>
-            {odds.success < 1 && <div><dt>다른 효과로 잠김</dt><dd>{percent(1-odds.success)}</dd></div>}
+            {odds.success < 1 && <div><dt>다른 옵션으로 잠김</dt><dd>{percent(1-odds.success)}</dd></div>}
             <div><dt>평균 변환 횟수</dt><dd>{amount(odds.stones)}회</dd></div>
             {opening && <div><dt>해당 줄 개방 1회</dt><dd>{num(startFee)} G</dd></div>}
             <div><dt>변환 수수료 합계</dt><dd>{num(odds.stones * fee)} G</dd></div>
           </dl>
-          <h3>효과만 바꾼 예상 전투력</h3>
+          <h3>옵션만 바꿨을 때 전투력 변화</h3>
           {first && first.coverage>0 && <dl>
-            <div><dt>첫 개방 · 산정 가능 효과 기여분</dt><dd>{signed(first.knownGain)}</dd></div>
-            <div><dt>전투력 미산정 효과 등장률</dt><dd>{percent(1-first.coverage)}</dd></div>
+            <div><dt>첫 개방 평균 상승 (계산 가능분)</dt><dd>{signed(first.knownGain)}</dd></div>
+            <div><dt>계산 제외 효과 확률</dt><dd>{percent(1-first.coverage)}</dd></div>
           </dl>}
           {expected !== null ? <>
             <dl><div><dt>종료 시 평균 변화</dt><dd>{signed(expected)}</dd></div>
-              {unit && <div><dt>전투력 1당 수수료</dt><dd>{num(unit)} G</dd></div>}</dl>
+              {unit && <div><dt>1당 수수료</dt><dd>{num(unit)} G</dd></div>}</dl>
             {expected <= 0 ? <p className={f.warning}>현재 효과 유지가 유리합니다.</p> :
               best && unit && <p>{ready ? "" : "고대 가정 시 "}{best.name} {categories[best.kind]} 다음 단계({num(best.efficiency!)} G/점)보다
                 {" "}{unit < best.efficiency! ? "수수료 기준 효율이 높습니다." : "수수료 기준 효율이 낮습니다."}</p>}
@@ -161,7 +161,7 @@ export function Polish({profile, market, initialSlot, initialLine}: Props) {
     </div>
     <h3>{line}번째 줄 등장 효과</h3>
     <div className={f.distribution}>
-      <table><thead><tr><th>종류</th><th>확률</th><th>일반 수치</th><th>번뜩임</th><th>예상 전투력<br/>일반 평균 / 번뜩임</th></tr></thead>
+      <table><thead><tr><th>종류</th><th>확률</th><th>일반 수치</th><th>번뜩임</th><th>전투력 변화<br/>평균 / 번뜩임</th></tr></thead>
         <tbody>{pool.map((o,i)=>{
           const avg = o.values.reduce((n,v)=>n+(delta({name:o.name,value:v}) ?? 0),0)/6;
           const peak = delta({name:o.name,value:o.flash});
@@ -173,8 +173,8 @@ export function Polish({profile, market, initialSlot, initialLine}: Props) {
         })}</tbody>
       </table>
     </div>
-    <p className={f.meta}>일반 수치는 5등분한 경계값 6개가 균등하게 나옵니다. 번뜩임은 5%로 발생하며 이후 유지됩니다.
-      딜러는 무기 공격력·기본 공격력·힘/민첩/지능·극대화·숙련도를 자체 계산식으로 비교합니다. 서포터의 연마 옵션별 전투력은 아직 미산정입니다.</p>
+    <p className={f.meta}>일반 수치는 5등분한 경계값 6개가 같은 확률로 나옵니다. 번뜩임은 5%로 뜨며 이후 유지됩니다.
+      딜러는 딜러 공식 v0.3.2로 무기·기본 공격력, 주스탯, 극대화, 숙련도를 계산합니다. 서포터의 연마 옵션별 전투력은 아직 미산정입니다.</p>
     <div className={s.quickFoot + " " + f.space}>
       <a href="https://lostark.game.onstove.com/Probability/장비,%20장신구%20연마" target="_blank" rel="noreferrer">공식 연마 확률</a>
       <a href="https://lostark.game.onstove.com/GameGuide/Pages/연마" target="_blank" rel="noreferrer">연마 가이드</a>

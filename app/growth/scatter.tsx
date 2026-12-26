@@ -33,13 +33,13 @@ export function Scatter({ rows, reveal }: { rows: Comparison[]; reveal: (r: Comp
     groups.set(key, [...(groups.get(key) ?? []), p.row]);
   }
   const cursor = groups.get(active) ?? Array.from(groups.values())[0];
-  const xTitle = metric === "gold" ? "추가 지출" : "전투력 1당 총비용";
+  const xTitle = metric === "gold" ? "추가 골드" : "1당 골드";
   const ticks = [0, .25, .5, .75, 1];
   const format = (x: number) => x < 10000 ? num(x) : +(x / 10000).toFixed(1) + "만";
   return (
     <div className={s.chart}>
       <div className={s.between}>
-        <strong>골드 성장 · 전투력 상승</strong>
+        <strong>비용 대비 전투력 상승</strong>
         <div className={s.segment}>
           <button aria-pressed={metric === "gold"} onClick={() => setMetric("gold")}>비용</button>
           <button aria-pressed={metric === "efficiency"} onClick={() => setMetric("efficiency")}>효율</button>

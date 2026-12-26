@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, ExternalLink, Flag, Target, TrendingUp, Wallet } from "lucide-react";
+import { ExternalLink, Flag, Target, TrendingUp, Wallet } from "lucide-react";
 import { digits, Modal, num, power } from "./shared";
 import s from "./planner.module.css";
 
@@ -32,7 +32,7 @@ export function GoalAmount({ goal, change, disabled, entry, current }: Controls 
   const { mode } = goal;
   const gold = mode === "budget";
   const Icon = gold ? Wallet : mode === "target" ? Target : TrendingUp;
-  const name = gold ? (entry ? "예산 골드" : "보유 골드") : mode === "target" ? "목표 전투력" : "전투력 상승량";
+  const name = gold ? "예산 골드" : mode === "target" ? "목표 전투력" : "전투력 상승량";
   const value = goal[mode];
   return <label className={entry ? s.entryBudget : s.budget}>
     <Icon size={entry ? 19 : 17} />
@@ -84,7 +84,7 @@ export function RaidPresets({ goal, change, current, disabled }: Controls & { cu
         </button>)}
     </div>
     <button type="button" className={s.allRaids} onClick={() => setOpen(true)}>
-      전체 보기<ChevronRight size={15} />
+      전체 컷<ExternalLink size={12} className={s.popIcon} aria-hidden="true" />
     </button>
     {open && <Modal title="난이도별 입장 전투력" onClose={() => setOpen(false)}>
       <div className={s.raidList}>

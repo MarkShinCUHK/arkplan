@@ -1,12 +1,12 @@
 import { dealerVersion } from "@/lib/growth/dealer";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import {
   ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, ChartScatter, Check, ChevronDown, ChevronLeft, ChevronRight, Gem,
   CirclePlus, Coins, ExternalLink, ListChecks, Plus, RotateCcw, SlidersHorizontal, Sparkles,
-  Swords, TableProperties, TrendingUp, X, ChartNoAxesCombined
+  Swords, TableProperties, TrendingUp, X
 } from "lucide-react";
-import { categories, isProgress, Kind, Snapshot } from "@/lib/growth/types";
+import { categories, isProgress, isRelic, Kind, Snapshot } from "@/lib/growth/types";
 import { allTargets, Comparison } from "@/lib/growth/cost";
 import { candidates } from "@/lib/growth/power";
 import { powerPlanner, suggest, total } from "@/lib/growth/plan";
@@ -24,7 +24,11 @@ import s from "./planner.module.css";
 
 type Sort = "gain" | "gold" | "efficiency";
 type Filter = "all" | "gold" | "progress";
-const filters = { all: "전체", gold: "골드 성장", progress: "플레이 성장" };
+const filters = { all: "전체", gold: "골드", progress: "연마·슬롯" };
+const shortKind: Record<Kind, string> = {
+  polish: "연마", slot: "각인 슬롯", refine: "재련",
+  phase: "마력 주입", book: "유각", gem: "보석"
+};
 const pageSize = 10;
 
 function updated(date: string | null) {
@@ -47,7 +51,7 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
   return (
     <Modal title={label(row)} onClose={close}>
       <div className={s.details}>
-        <div>{row.from} → {row.to}단계 · 예상 전투력 +{power(row.gain)} ({row.percent.toFixed(2)}%)</div>
+        <div>{row.from} → {row.to}단계 · 전투력 +{power(row.gain)} ({row.percent.toFixed(2)}%)</div>
         <p>{row.detail}</p>
         {gem && <div className={f.gemDetail}>
           <div>목표 보석 바로 구매<b>{money(gem.direct)}</b></div>
@@ -62,14 +66,16 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
         </div>}
         {row.kind === "polish" &&
           <button className={s.primary} onClick={() => { close(); showPolish(row.index, row.to); }}>
-            <Sparkles size={16} />고대 연마 옵션과 변환 비용
+            <Sparkles size={16} />고대 연마 옵션 · 변환 비용 보기
           </button>}
         {row.kind === "phase" &&
           <button className={s.primary} onClick={() => { close(); compare(row.index, row.to); }}>
-            <Sparkles size={16} />보유 마력핵과 주문서 비용 비교
+            <Sparkles size={16} />{isRelic(row.index) || row.index === 26
+              ? "마력핵 직접 주입 · 변성 비용 보기"
+              : "마력핵 직접 주입 vs 주문서 비용 비교"}
           </button>}
         {paths.length > 1 && <div className={s.ladder}>
-          <div><b>목표</b><b>예상 상승</b><b>누적 골드</b><b>계획</b></div>
+          <div><b>목표</b><b>전투력 상승</b><b>누적 골드</b><b>담기</b></div>
           {paths.map(path => <button key={path.to} aria-label={label(path) + " " + path.to + "단계 계획에 적용"}
             aria-pressed={path.to === row.to} onClick={() => apply(path)}>
             <span>{path.from} → {path.to}</span>
@@ -82,12 +88,12 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
         </div>}
         {row.kind !== "slot" &&
           <form onSubmit={e => { e.preventDefault(); if (price) change(Number(price)); }}>
-            <label>목표까지 필요한 총 골드
+            <label>직접 입력할 총 골드
               <input inputMode="numeric" value={price ? num(+price) : ""}
                 placeholder="골드 직접 입력" onChange={e => setPrice(digits(e.target.value))} />
             </label>
             <div className={s.between}>
-              <button type="button" onClick={() => change()}><RotateCcw size={15} />기본값 복원</button>
+              <button type="button" onClick={() => change()}><RotateCcw size={15} />시세로 복원</button>
               <button className={s.primary} disabled={!price}>적용</button>
             </div>
           </form>}
@@ -96,10 +102,11 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
   );
 }
 
-export function Dashboard({ data, initialGoal, compare, showPolish, settings, update }: {
+export function Dashboard({ data, initialGoal, compare, showPolish, settings, update, tab = "main" }: {
   settings: Refining; update: (next:Refining)=>void;
   data: Snapshot; initialGoal: Goal; compare: (slot: number, phase: number) => void;
   showPolish: (slot: number, line: number) => void;
+  tab?: "main" | "gems";
 }) {
   const { profile: p, market } = data;
   const dealerMode = p.role === "dealer";
@@ -183,6 +190,15 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
     if (x === null || y === null) return x === y ? b.gain - a.gain : x === null ? 1 : -1;
     return (asc ? x - y : y - x) || b.gain - a.gain;
   });
+  const gemRows = rows.filter(r => r.kind === "gem")
+    .map(r => preview.find(item => item.id === r.id) ?? r)
+    .sort((a, b) => b.gain - a.gain);
+  const stageModes: { id: StageMode; text: string; title: string }[] = [
+    { id: "best", text: budget ? "예산" : "추천", title: budget ? "예산 기준 추천 단계" : "추천 단계" },
+    { id: "step", text: "+1단계", title: "현재보다 한 단계 위" },
+    { id: "max", text: "최대", title: "최대 단계" }
+  ];
+  const modeIdx = Math.max(0, stageModes.findIndex(m => m.id === mode));
   const pageCount = Math.ceil(list.length / pageSize);
   const current = Math.max(0, Math.min(page, pageCount - 1));
   const editingRow = (editPlan ? chosen : list).find(r => r.id === editing);
@@ -194,8 +210,8 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   const free = p.rosterSlots?.filter(l=>l===0).length ?? 0;
   const shared = p.gems.length-bound.length;
   function category(row: Comparison) {
-    if (row.kind!=="gem") return categories[row.kind];
-    return p.gems.find(g=>g.id===row.index)?.source==="character" ? "캐릭터 귀속 교체" : "원정대 보석";
+    if (row.kind!=="gem") return shortKind[row.kind];
+    return p.gems.find(g=>g.id===row.index)?.source==="character" ? "귀속 교체" : "원정대 보석";
   }
   const best = paths.filter(r => !isProgress(r.kind) && r.efficiency !== null && r.gold! <= limit)
     .sort((a,b) => a.efficiency! - b.efficiency!)[0];
@@ -275,109 +291,179 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
           </div>
         </div>
         <div className={s.metric}><span>아이템 레벨</span><strong>{power(p.level)}</strong>
-          {plan.level !== p.level && <small>예상 {power(plan.level)}</small>}</div>
-        <div className={s.metric}><span><Swords size={15} />현재 전투력</span><strong>{power(p.power)}</strong>
-          <small>{dealerMode ? "자체 계산식 v"+dealerVersion.split("-")[0] : "로아스플릿 · 서포터"}</small></div>
-        <ArrowRight className={s.forward} size={22} />
-        <div className={s.metric}><span><TrendingUp size={16} />예상 전투력</span>
+          {plan.level !== p.level && <small>변경 후 {power(plan.level)}</small>}</div>
+        <div className={s.metric}><span><Swords size={14} />현재 전투력</span><strong>{power(p.power)}</strong>
+          <small>{dealerMode ? "딜러 공식 v"+dealerVersion.split("-")[0] : "서포터 · 로아스플릿"}</small></div>
+        <ArrowRight className={s.forward} size={20} />
+        <div className={s.metric}><span><TrendingUp size={15} />변경 후 전투력</span>
           <strong>{power(plan.power)}</strong><small>+{power(plan.gain)} ({plan.percent.toFixed(2)}%)</small></div>
       </section>
 
       <RaidPresets current={p.power} goal={goal} change={next => { changeGoal(next); setAuto(true); }} />
       <div className={s.layout}>
+        {tab === "gems" ? (
+          <section id="gems-view" className={s.compare}>
+            <div className={s.compareHead}>
+              <h2><Gem size={19} />보석 <span>{p.gems.length}</span></h2>
+              <span className={s.gemMeta}>
+                {p.gemsIncomplete ? "보석 정보 불일치 (추천 제외)" : `원정대 ${shared}개 · 귀속 ${bound.length}개`}
+              </span>
+            </div>
+            <div className={s.gemWorkspace}>
+              <div className={s.gemOpts}>
+                {!p.gemsIncomplete && !!bound.length && (
+                  <label>
+                    <input type="checkbox" checked={replaceBound} disabled={free < bound.length}
+                      onChange={e => { setReplaceBound(e.target.checked); setPage(0); }} />귀속 보석 교체
+                  </label>
+                )}
+                {!!shared && !p.gemsIncomplete && (
+                  <label>
+                    <input type="checkbox" checked={reuse} onChange={e => setReuse(e.target.checked)} />낀 보석으로 합성
+                  </label>
+                )}
+                <label>
+                  <input type="checkbox" checked={!!settings.deepCraft}
+                    onChange={e => update({ ...settings, deepCraft: e.target.checked })} />1렙부터 합성
+                </label>
+              </div>
+              {!!bound.length && !p.gemsIncomplete && (
+                <p className={f.helper}>
+                  귀속 {bound.map(g => g.level).sort((a, b) => b - a).join(" / ")}레벨 · {free < bound.length
+                    ? "공유 슬롯에 미배치 보석이 있어 교체 추천 제외"
+                    : replaceBound ? "현재 레벨 대비 교체 차이만 반영" : "기존 보석 유지"}
+                </p>
+              )}
+              {gemRows.length === 0 ? (
+                <div className={s.empty}>올릴 수 있는 보석이 없습니다.</div>
+              ) : (
+                <div className={s.tableWrap}>
+                  <table className={s.table}>
+                    <thead><tr>
+                      <th>보석</th><th>단계</th>
+                      <th>전투력 상승</th><th>추가 골드</th><th>1당 골드</th>
+                      <th>담기</th>
+                    </tr></thead>
+                    <tbody>{gemRows.map(r => {
+                      const picked = selected.has(r.id);
+                      return (
+                        <tr key={r.id} id={r.id} data-picked={picked} data-focus={focus === r.id}>
+                          <td><button className={s.item} onClick={() => edit(r)} title={r.detail}>
+                            <Mark row={r} /><span><b className={s.popTitle}>{r.name}<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></b><small data-kind={r.kind}>{category(r)}</small></span>
+                          </button></td>
+                          <td><div className={s.target} data-pending={!!changes[r.id]}>{r.from}<ChevronRight size={13} />
+                            <select aria-label={label(r) + " 목표"} value={r.to} onChange={e => {
+                              setTargets({ ...targets, [r.id]: Number(e.target.value) });
+                            }}>{Array.from({ length: r.max - r.min + 1 }, (_, i) =>
+                              <option key={i} value={i + r.min}>{i + r.min}</option>)}</select>
+                          </div>
+                            {r.max > r.min && <button className={s.expand} onClick={() => edit(r)}>
+                              단계 비교<ExternalLink size={11} className={s.popIcon} aria-hidden="true" />
+                            </button>}
+                          </td>
+                          <td><b className={s.gain}>+{power(r.gain)}</b><small>{power(r.power)}</small></td>
+                          <td><button className={s.price} onClick={() => edit(r)} title={r.detail}>
+                            {r.gold !== null ? num(r.gold) : "가격 입력"}
+                            <small>{r.manual ? "직접 입력" : r.gold == null ? "시세 확인 필요" : r.source ?? "최저가"}</small>
+                          </button></td>
+                          <td data-unit="1당 골드">{r.efficiency !== null ? num(r.efficiency) : "-"}</td>
+                          <td><button className={s.pick} aria-pressed={picked} aria-label={label(r) + (picked ? " 빼기" : " 담기")}
+                            title={picked ? "계획에서 빼기" : "계획에 담기"} onClick={() => toggle(r)}>
+                            {picked ? <Check size={16} /> : <Plus size={16} />}
+                          </button></td>
+                        </tr>
+                      );
+                    })}</tbody>
+                  </table>
+                </div>
+              )}
+              {!p.gemsIncomplete && (
+                <div className={s.rosterCard}>
+                  <RosterGems profile={p} market={market} reuse={reuse} deepCraft={settings.deepCraft} />
+                </div>
+              )}
+            </div>
+          </section>
+        ) : (
         <section id="comparison" className={s.compare}>
-          <div className={s.between}>
-            <h2>성장 경로 비교 <span>{list.length}</span></h2>
+          <div className={s.compareHead}>
+            <h2>업그레이드 목록 <span>{list.length}</span></h2>
+            <div className={s.tabbar} role="group" aria-label="항목 분류">
+              {(Object.keys(filters) as Filter[]).map(f => (
+                <button key={f} aria-pressed={filter === f} onClick={() => {
+                  setFilter(f); setKind(""); setPage(0); setFocus(""); setPlanFirst(f === "all");
+                  setSort(f === "gold" ? "efficiency" : "gain"); setAsc(f === "gold");
+                }}>{filters[f]}</button>
+              ))}
+            </div>
             <div className={s.segment}>
-              <button aria-pressed={!chart} onClick={() => setChart(false)}><TableProperties size={16} />표</button>
-              <button aria-pressed={chart} onClick={() => setChart(true)}><ChartScatter size={16} />그래프</button>
+              <button aria-pressed={!chart} onClick={() => setChart(false)}><TableProperties size={15} />표</button>
+              <button aria-pressed={chart} onClick={() => setChart(true)}><ChartScatter size={15} />그래프</button>
             </div>
           </div>
-          <div className={s.tabbar}>
-            {(Object.keys(filters) as Filter[]).map(f => (
-              <button key={f} aria-pressed={filter === f} onClick={() => {
-                setFilter(f); setKind(""); setPage(0); setFocus(""); setPlanFirst(f === "all");
-                setSort(f === "gold" ? "efficiency" : "gain"); setAsc(f === "gold");
-              }}>{filters[f]}</button>
-            ))}
-          </div>
-          {filter!=="progress" && <div className={f.extra}>
-            <button aria-pressed={kind==="gem"} onClick={()=>{
-              setKind(kind==="gem"?"":"gem");setPage(0);setFocus("");setPlanFirst(false);setAffordable(false);
-            }}><Gem size={16}/>보석 {p.gems.length}개</button>
-            <span>{p.gemsIncomplete ? "장착 정보 불일치 · 보석 추천 제외" : "원정대 "+shared+"개 · 캐릭터 귀속 "+bound.length+"개"}</span>
-            {!p.gemsIncomplete && !!bound.length && (kind==="gem" || replaceBound) && <label>
-              <input type="checkbox" checked={replaceBound} disabled={free<bound.length}
-                onChange={e=>{ setReplaceBound(e.target.checked); setPage(0); }}/>귀속 보석 교체 포함</label>}
-            {!!shared && !p.gemsIncomplete && (kind==="gem" || reuse) && <label><input type="checkbox" checked={reuse}
-              onChange={e=>setReuse(e.target.checked)}/>장착 보석 합성 허용</label>}
-            {(kind==="gem" || settings.deepCraft) && <label><input type="checkbox" checked={!!settings.deepCraft}
-              onChange={e=>update({...settings,deepCraft:e.target.checked})}/>1레벨부터 합성 비교</label>}
-            {kind==="gem" && !p.gemsIncomplete && <>
-              {!!bound.length && <p className={f.helper}>귀속 {bound.map(g=>g.level).sort((a,b)=>b-a).join(" / ")}레벨 · {free<bound.length ?
-                "공유 슬롯에 미배치 보석이 있어 교체 추천 제외" : replaceBound ? "현재 레벨 대비 교체 차이만 반영" : "기존 보석 유지"}</p>}
-              <RosterGems profile={p} market={market} reuse={reuse} deepCraft={settings.deepCraft}/>
-            </>}
-          </div>}
           <div className={s.tools}>
             <div className={s.stageControls}>
-              <select className={s.mode} aria-label="목표 단계 기준" value={mode} onChange={e => {
-                setMode(e.target.value as StageMode); setTargets({}); setPage(0); setFocus("");
-              }}>
-                <option value="best">{budget ? "예산별 목표" : "추천 목표"}</option>
-                <option value="step">한 단계씩</option>
-                <option value="max">최대 단계</option>
-              </select>
+              <div className={s.stepSwitch} role="group" aria-label="목표 단계 기준"
+                style={{ "--step-idx": modeIdx } as CSSProperties}>
+                <span className={s.stepThumb} aria-hidden="true" />
+                {stageModes.map(item => (
+                  <button key={item.id} type="button" title={item.title} aria-pressed={mode === item.id}
+                    onClick={() => { setMode(item.id); setTargets({}); setPage(0); setFocus(""); }}>
+                    {item.text}
+                  </button>
+                ))}
+              </div>
               <button className={s.primary} disabled={!changeCount} aria-describedby="stage-status"
+                title={changeCount ? "미리보기 단계를 계획에 반영합니다" : "표에서 목표 단계를 바꾼 뒤 눌러 주세요"}
                 onClick={() => setApplied(stageChanges(recommended, preview))}>
-                <Check size={16} />계획에 적용
+                <Check size={15} />단계 반영
               </button>
             </div>
-            <div className={s.selectBox}><SlidersHorizontal size={15} />
-              <select aria-label="성장 종류" value={kind} onChange={e => {
+            <div className={s.selectBox}><SlidersHorizontal size={14} />
+              <select aria-label="분류 선택" value={kind} onChange={e => {
                 setKind(e.target.value as Kind | ""); setPage(0);
               }}>
-                <option value="">모든 종류</option>
+                <option value="">전체 분류</option>
                 {(Object.keys(categories) as Kind[]).filter(k => filter === "all" || isProgress(k) === (filter === "progress"))
-                  .map(k => <option key={k} value={k}>{categories[k]}</option>)}
+                  .map(k => <option key={k} value={k}>{shortKind[k]}</option>)}
               </select>
             </div>
             {filter !== "progress" &&
-              <label><input type="checkbox" checked={owned} onChange={e => {
+              <label title="재료와 마력핵 가격을 빼고 누름 골드만 계산합니다"><input type="checkbox" checked={owned} onChange={e => {
                 setOwned(e.target.checked); setPage(0);
-              }} />필수 재련 재료·마력핵 전량 보유</label>}
+              }} />재련 재료·마력핵 보유</label>}
             {!!budget && <label><input type="checkbox" checked={affordable} onChange={e => {
               setAffordable(e.target.checked); setPage(0);
             }} />예산 이내</label>}
             {optimizing && chosen.length > 0 &&
               <label><input type="checkbox" checked={planFirst} onChange={e => {
                 setPlanFirst(e.target.checked); setPage(0);
-              }} />계획 우선</label>}
+              }} />담은 항목 위</label>}
           </div>
           <div className={s.stageStatus} id="stage-status" role="status" data-pending={!!changeCount}>
             {changeCount ? <>
-              <strong>미리보기 · 선택 항목 {changeCount}개 변경</strong>
-              <span>예상 전투력 <b>{power(previewTotal.power)}</b></span>
-              <span>추가 지출 <b>{previewTotal.missing ? "가격 확인 필요" : num(previewTotal.gold) + " G"}</b></span>
+              <strong>{changeCount}개 단계 변경 대기 중</strong>
+              <span>변경 후 <b>{power(previewTotal.power)}</b></span>
+              <span>추가 골드 <b>{previewTotal.missing ? "가격 확인 필요" : num(previewTotal.gold) + " G"}</b></span>
               {!previewTotal.missing && previewTotal.gold > limit &&
                 <strong className={s.over}>예산 {num(previewTotal.gold - limit)} G 초과</strong>}
               {target !== null && previewTotal.power < target &&
                 <strong className={s.over}>목표까지 {power(target - previewTotal.power)} 부족</strong>}
-            </> : !chosen.length ? "계획에 선택한 항목이 없습니다."
-              : !list.some(r => selected.has(r.id)) ? "현재 조건에 해당하는 계획 항목이 없습니다."
-              : customized ? <><Check size={15}/>계획에 적용됨 · 예상 전투력 {power(plan.power)}</>
-              : "선택한 항목의 단계가 계획과 같습니다."}
+            </> : !chosen.length ? "항목의 + 버튼으로 담거나, 강화 계획에 예산·목표를 넣어 보세요."
+              : !list.some(r => selected.has(r.id)) ? "현재 필터에 맞는 담은 항목이 없습니다."
+              : customized ? <><Check size={14}/>수동 조정됨 · 변경 후 {power(plan.power)}</>
+              : "표의 단계가 강화 계획과 같습니다."}
           </div>
 
-          {!list.length ? <div className={s.empty}>조건에 맞는 성장 경로가 없습니다.</div>
+          {!list.length ? <div className={s.empty}>조건에 맞는 항목이 없습니다.</div>
             : chart ? <Scatter rows={list} reveal={reveal} />
             : <>
               <div className={s.tableWrap}>
                 <table className={s.table}>
                   <thead><tr>
-                    <th>성장 항목</th><th>현재 → 목표</th>
-                    {heading("gain", "예상 상승")}{heading("gold", "추가 지출")}{heading("efficiency", "1당 총비용")}
-                    <th>계획</th>
+                    <th>항목</th><th>단계</th>
+                    {heading("gain", "전투력 상승")}{heading("gold", "추가 골드")}{heading("efficiency", "1당 골드")}
+                    <th>담기</th>
                   </tr></thead>
                   <tbody>{list.slice(current * pageSize, (current + 1) * pageSize).map(r => {
                     const picked = selected.has(r.id);
@@ -386,8 +472,8 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
                         <td><button className={s.item} onClick={() => r.kind==="refine" ?
                           setExpanded(expanded===r.id?"":r.id) : edit(r)} title={r.detail}
                           aria-expanded={r.kind==="refine" ? expanded===r.id : undefined}>
-                          <Mark row={r} /><span><b>{r.name}</b><small data-kind={r.kind}>{category(r)}</small>
-                            {r.kind==="refine" && <span className={s.combinations}>재료 조합<ChevronDown size={13}/></span>}
+                          <Mark row={r} /><span><b className={s.popTitle}>{r.name}{r.kind!=="refine" && <ExternalLink size={11} className={s.popIcon} aria-hidden="true" />}</b><small data-kind={r.kind}>{category(r)}</small>
+                            {r.kind==="refine" && <span className={s.combinations}>조합 보기<ChevronDown size={13}/></span>}
                           </span>
                         </button></td>
                         <td><div className={s.target} data-pending={!!changes[r.id]}>{r.from}<ChevronRight size={13} />
@@ -399,27 +485,27 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
                         </div>
                           {changes[r.id] && <small className={s.oldTarget}>계획 {selected.get(r.id)}단계</small>}
                           {r.max > r.min && <button className={s.expand} title="단계별 비용과 상승량 비교"
-                            aria-label={label(r) + " 단계별 비교"} onClick={() => edit(r)}>
-                            <ChartNoAxesCombined size={13} />단계별
+                            aria-label={label(r) + " 단계 비교"} onClick={() => edit(r)}>
+                            단계 비교<ExternalLink size={11} className={s.popIcon} aria-hidden="true" />
                           </button>}
                         </td>
                         <td><b className={s.gain}>+{power(r.gain)}</b><small>{power(r.power)}</small></td>
                         <td><button className={s.price} onClick={() => edit(r)} title={r.detail}>
                           {r.gold !== null ? num(r.gold) : r.kind === "slot" ? "비법서" : "가격 입력"}
                           <small>{r.value!==r.gold ? "총 "+money(r.value) : r.manual ? "직접 입력" : r.kind === "slot" ? "실링" : r.kind === "polish" ? "동일 장비 필요"
-                            : r.gold == null ? "시세 확인 필요" : r.source ?? (r.kind === "phase" || r.kind === "refine" ? "기댓값" : "최저가 기준")}</small>
+                            : r.gold == null ? "시세 확인 필요" : r.source ?? (r.kind === "phase" || r.kind === "refine" ? "평균" : "최저가")}</small>
                         </button></td>
-                        <td data-unit={isProgress(r.kind) ? "" : "1당 총비용"}>{isProgress(r.kind) ? <span className={s.play}>플레이</span>
+                        <td data-unit={isProgress(r.kind) ? "" : "1당 골드"}>{isProgress(r.kind) ? <span className={s.play}>비골드</span>
                           : r.efficiency !== null ? num(r.efficiency) : "-"}</td>
-                        <td><button className={s.pick} aria-pressed={picked} aria-label={label(r) + (picked ? " 빼기" : " 추가")}
-                          title={picked ? "계획에서 빼기" : "계획에 추가"} onClick={() => toggle(r)}>
-                          {picked ? <Check size={17} /> : <Plus size={17} />}
+                        <td><button className={s.pick} aria-pressed={picked} aria-label={label(r) + (picked ? " 빼기" : " 담기")}
+                          title={picked ? "계획에서 빼기" : "계획에 담기"} onClick={() => toggle(r)}>
+                          {picked ? <Check size={16} /> : <Plus size={16} />}
                         </button></td>
                       </tr>
                       {expanded===r.id && r.kind==="refine" && <tr className={s.combinationRow}><td colSpan={6}>
                         <Energy index={r.index} settings={settings} update={update}/>
-                        {r.manual && <p className={f.helper}>계획은 직접 입력한 총액 기준입니다.</p>}
-                        {allocation && <p className={f.helper}>{picked ? "계획에서 앞 부위에 사용한 재료를 뺀 기준입니다." : "선택 전 단독 비교입니다."}</p>}
+                        {r.manual && <p className={f.helper}>직접 입력한 총액으로 계산 중입니다.</p>}
+                        {allocation && <p className={f.helper}>{picked ? "앞 부위에서 쓴 재료를 뺀 기준입니다." : "담기 전 단독 기준입니다."}</p>}
                         <Strategies row={r} market={market} owned={owned} settings={previewStock?.before[r.id]??settings} expanded/>
                       </td></tr>}</Fragment>
                     );
@@ -434,74 +520,77 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
               </div>}
             </>}
         </section>
+        )}
 
         <aside className={s.side}>
           <section className={s.plan}>
             <div className={s.between}>
-              <h2><ListChecks size={21} />성장 계획 <span>{chosen.length}</span></h2>
-              <button className={s.icon} aria-label="계획 비우기" title="계획 비우기" disabled={!chosen.length && !auto}
-                onClick={() => { setPinned({}); setExcluded([]); setAuto(false); resetStages(); }}><RotateCcw size={16} /></button>
+              <h2><ListChecks size={19} />강화 계획 <span>{chosen.length}</span></h2>
+              <button className={s.icon} aria-label="초기화" title="계획 초기화" disabled={!chosen.length && !auto}
+                onClick={() => { setPinned({}); setExcluded([]); setAuto(false); resetStages(); }}><RotateCcw size={15} /></button>
             </div>
             <GoalModes goal={goal} change={changeGoal} />
             <GoalAmount goal={goal} change={changeGoal} current={p.power} />
-            <Inventory market={market} settings={settings} update={update}/>
             {goal.mode === "budget" && <div className={s.presets}>{[10,50,100,200].map(n =>
               <button key={n} onClick={() => changeGoal({...goal, budget: String(n * 10000)})}>{n}만</button>)}
             </div>}
             <button className={s.primary} disabled={!customized && (invalid || !goal[goal.mode] || (!auto && (!!plan.missing || plan.gold > limit)))}
-              aria-pressed={optimizing && !customized} title={customized ? "변경 전 단계로 복원" : optimizing ? "자동 추천 해제" : "자동 추천 켜기"}
+              aria-pressed={optimizing && !customized} title={customized ? "추천대로 되돌리기" : optimizing ? "자동 추천 끄기" : "자동 추천 켜기"}
               onClick={() => {
                 resetStages(); setPage(0);
                 if (!customized) { setAuto(!auto); setExcluded([]); setPlanFirst(true); }
               }}>
-              {customized ? <RotateCcw size={16} /> : optimizing ? <Check size={16} /> : <Sparkles size={16} />}
-              {customized ? (optimizing ? "추천 단계로 복원" : "기존 단계로 복원")
-                : goal.mode === "budget" ? (optimizing ? "예산 추천 켜짐" : "예산 내 조합 추천")
-                : (optimizing ? "비용 자동 추천" : "저비용 조합 찾기")}
+              {customized ? <RotateCcw size={15} /> : optimizing ? <Check size={15} /> : <Sparkles size={15} />}
+              {customized ? (optimizing ? "추천대로 되돌리기" : "원래대로 되돌리기")
+                : goal.mode === "budget" ? (optimizing ? "자동 추천 중" : "예산 맞춰 추천")
+                : (optimizing ? "자동 추천 중" : "최저가 조합 찾기")}
             </button>
+            {!customized && !invalid && !goal[goal.mode] &&
+              <p className={s.planHint}>{goal.mode === "budget" ? "예산을 넣으면 추천 조합을 담아 줍니다." : "목표를 넣으면 최저가 조합을 찾아 줍니다."}</p>}
             {optimizing && excluded.length > 0 &&
               <button className={s.resetExclusions} onClick={() => setExcluded([])}>
-                <RotateCcw size={14} />추천에서 제외한 {excluded.length}개 복원
+                <RotateCcw size={14} />제외한 {excluded.length}개 다시 포함
               </button>}
             {!customized && optimizing && budget && !plan.missing && chosen.length === manual.length && plan.gold < limit &&
-              <p className={s.note} role="status">남은 예산으로 추가할 수 있는 골드 성장이 없습니다.</p>}
+              <p className={s.note} role="status">남은 예산으로 더 올릴 항목이 없습니다.</p>}
+            <Inventory market={market} settings={settings} update={update}/>
             <div className={s.summary} aria-live="polite">
-              {dealerMode && optimizing && !customized && <p>조합이 많으면 비용과 상승량으로 후보를 추려 추천합니다. 실제 최적 조합과 다를 수 있습니다.</p>}
-              {allocation && <p>보유분은 계획 순서대로 한 번만 차감합니다. 여러 부위 추천은 평균 소모량 기준 추정입니다.</p>}
-              {(!market.updated || market.status==="partial") && <p className={s.over}>공식 시세 미수신 항목은 가격을 직접 입력해 주세요.</p>}
-              {invalid && <p className={s.over} id="target-warning">현재 전투력 {power(p.power)} 이상의 목표를 입력해 주세요.</p>}
+              {dealerMode && optimizing && !customized && <p>후보가 많으면 주요 항목만 추려 계산해 최저가와 다소 다를 수 있습니다.</p>}
+              {allocation && <p>보유 재료는 위 항목부터 순서대로 한 번만 차감합니다.</p>}
+              {(!market.updated || market.status==="partial") && <p className={s.over}>시세가 없는 항목은 가격을 직접 입력해 주세요.</p>}
+              {invalid && <p className={s.over} id="target-warning">현재 전투력 {power(p.power)} 이상을 입력해 주세요.</p>}
               {target !== null && <div>목표 전투력<b>{power(target)}</b></div>}
               {unreachable ? <>
-                <div>검색한 최대치<b>{power(planner.maximum)}</b></div>
-                <div className={s.over}>목표까지 부족<b>{power(target - planner.maximum)}</b></div>
-                <p className={s.over}>현재 조건에서 목표에 도달하는 조합을 찾지 못했습니다.</p>
+                <div>최대 도달치<b>{power(planner.maximum)}</b></div>
+                <div className={s.over}>부족한 점수<b>{power(target - planner.maximum)}</b></div>
+                <p className={s.over}>현재 조건으로는 목표 전투력에 닿지 않습니다.</p>
                 {!!manual.length && <div>고정 항목 비용<b>{num(plan.gold)} G</b></div>}
               </> : !invalid && <>
-                <div>예상 전투력<b>{power(plan.power)}</b></div>
-                <div>전투력 상승<b className={s.gain}>+{power(plan.gain)}</b></div>
-                {plan.value!==plan.gold && <div>보유분 포함 총비용<b>{money(plan.value)}</b></div>}
-                <div>{inverse && !customized && !dealerMode ? "예상 최소 지출" : "예상 추가 지출"}
+                <div>변경 후 전투력<b>{power(plan.power)}</b></div>
+                <div>상승량<b className={s.gain}>+{power(plan.gain)}</b></div>
+                {plan.value!==plan.gold && <div>재료 포함 총액<b>{money(plan.value)}</b></div>}
+                <div>{inverse && !customized && !dealerMode ? "최소 추가 골드" : "추가 골드"}
                   <b>{plan.missing ? "가격 확인 필요" : num(plan.gold) + " G"}</b></div>
                 {target !== null && !plan.missing && <p className={plan.power >= target ? s.gain : s.over}>
                   {target <= p.power ? "이미 목표 전투력 이상입니다."
                     : plan.power < target ? "목표까지 " + power(target - plan.power) + " 부족"
-                    : plan.power === target ? "목표 도달 예상" : "목표보다 " + power(plan.power - target) + " 높을 것으로 예상됩니다."}
+                    : plan.power === target ? "목표 도달 예상" : "목표보다 " + power(plan.power - target) + " 높습니다."}
                 </p>}
               </>}
-              {unpriced && <p>시세가 없는 단계는 추천에서 제외했습니다.</p>}
+              {unpriced && <p>시세가 없는 단계는 추천에서 뺐습니다.</p>}
               {chosen.some(row => row.kind === "refine" || row.kind === "phase") &&
-                <p>재련·주입은 평균 비용입니다. 실제 비용은 달라질 수 있습니다.</p>}
+                <p>재련·주입은 평균 비용입니다.</p>}
               {!!budget && !plan.missing && <div className={plan.gold > limit ? s.over : ""}>
-                {plan.gold > limit ? "예산 초과" : "남은 골드"}<b>{num(Math.abs(limit - plan.gold))} G</b></div>}
-              {!!plan.missing && <p className={s.over}>고정 항목 {plan.missing}건의 가격을 입력해야 비용을 계산할 수 있습니다.</p>}
-              {chosen.some(row => isProgress(row.kind)) && <p>동일 장비·비법서·실링은 별도로 필요합니다.</p>}
-              {inverse && manual.length > 0 && !unreachable && !plan.missing && <p>직접 고정한 항목을 포함한 비용입니다.</p>}
+                {plan.gold > limit ? "예산 초과" : "남은 예산"}<b>{num(Math.abs(limit - plan.gold))} G</b></div>}
+              {!!plan.missing && <p className={s.over}>직접 담은 항목 {plan.missing}건의 가격을 입력해 주세요.</p>}
+              {chosen.some(row => isProgress(row.kind)) && <p>동일 장비·비법서·실링은 별도 필요.</p>}
+              {inverse && manual.length > 0 && !unreachable && !plan.missing && <p>직접 담은 항목을 포함한 금액입니다.</p>}
             </div>
             {!!chosen.length && <ul className={s.chosen}>
               {chosen.map(row => <li key={row.id}>
                 <Mark row={row} />
-                <button onClick={() => edit(row, true)}><b>{row.name}</b>
-                  <small>{pinned[row.id] !== undefined ? "고정 · " : ""}{category(row)} {row.from} → {row.to}</small>
+                <button onClick={() => edit(row, true)}><b className={s.popTitle}>{row.name}<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></b>
+                  <small>{pinned[row.id] !== undefined ? "직접 담음 · " : ""}{category(row)} {row.from} → {row.to}</small>
                 </button>
                 <strong>{row.gold !== null ? num(row.gold) + " G" : row.kind === "slot" ? "비법서" : "미입력"}</strong>
                 <button className={s.icon} aria-label={label(row) + " 삭제"} onClick={() => toggle(row)}><X size={15} /></button>
@@ -509,14 +598,14 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
             </ul>}
           </section>
           <section className={s.highlights}>
-            <h3><TrendingUp size={18} />주목할 성장</h3>
-            {best && <Highlight title="골드 효율 1위" row={best} click={r => selected.get(r.id) === r.to ? toggle(r) : pin(r)}
+            <h3><TrendingUp size={17} />먼저 볼 항목</h3>
+            {best && <Highlight title="가성비 1위" row={best} click={r => selected.get(r.id) === r.to ? toggle(r) : pin(r)}
               picked={chosen.some(r => r.id === best.id && r.to === best.to)} />}
-            {top && <Highlight title="플레이 상승량 1위" row={top} click={r => selected.get(r.id) === r.to ? toggle(r) : pin(r)} picked={selected.get(top.id) === top.to} />}
+            {top && <Highlight title="상승량 1위 · 비골드" row={top} click={r => selected.get(r.id) === r.to ? toggle(r) : pin(r)} picked={selected.get(top.id) === top.to} />}
           </section>
           <div className={s.foot}>
-            <div><Coins size={14} />시세 기준 · 한국 시간</div>
-            재료 {updated(market.updated)}<br />보석 {updated(market.gemsUpdated??null)}<br />유물 각인서 {updated(market.booksUpdated)}
+            <div><Coins size={14} />시세 갱신 (KST)</div>
+            재료 {updated(market.updated)} · 보석 {updated(market.gemsUpdated??null)}<br />유각 {updated(market.booksUpdated)}
           </div>
         </aside>
       </div>
@@ -535,10 +624,10 @@ function Highlight({ title, row, click, picked }: {
 }) {
   return (
     <button className={s.highlight} aria-pressed={picked} onClick={() => click(row)}
-      aria-label={title + " " + label(row) + (picked ? " 빼기" : " 추가")}>
+      aria-label={title + " " + label(row) + (picked ? " 빼기" : " 담기")}>
       <span><small>{title}</small><b>{label(row)}</b><small>{row.from} → {row.to}단계</small></span>
       <strong>+{power(row.gain)}</strong>
-      {picked ? <Check size={17} /> : <CirclePlus size={17} />}
+      {picked ? <Check size={16} /> : <CirclePlus size={16} />}
     </button>
   );
 }

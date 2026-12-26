@@ -1,6 +1,6 @@
 .storage, .compare { width: 100%; min-width: 0; font-size: .875rem; line-height:1.5; color:var(--ink); text-align:left; }
-.storage { grid-column:1/-1; border-block:1px solid var(--line); margin-top:12px; }
-.storage summary, .compare summary { list-style:none; display:flex; gap:7px; align-items:center; min-height:42px; font-weight:650; color:var(--brand); cursor:pointer; }
+.storage { grid-column:1/-1; border-block:1px solid var(--line); margin-top:10px; }
+.storage summary, .compare summary { list-style:none; display:flex; gap:7px; align-items:center; min-height:38px; font-weight:650; color:var(--brand); cursor:pointer; }
 .storage summary::-webkit-details-marker, .compare summary::-webkit-details-marker { display:none; }
 .storage[open] summary svg:last-child, .compare details[open] summary svg { transform:rotate(180deg); }
 .storage summary span { margin-left:auto; font-weight:500; font-size:.8125rem; }
@@ -34,7 +34,7 @@
 .sequence > div { display:grid; grid-template-columns:64px 1fr auto; gap:8px; align-items:baseline; padding:10px 0; font-weight:500; }
 .sequence > div + div { border-top:1px solid var(--line); }
 .compare .warn { color:var(--red); }
-.extra { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; font-size:.875rem; margin:8px 0; }
+.extra { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; font-size:.8125rem; margin:2px 0; }
 .extra button { color:var(--brand); padding-inline:5px; height:32px; }
 .extra button[aria-pressed=true] { background:var(--blue); }
 .extra label { display:flex; align-items:center; gap:6px; }

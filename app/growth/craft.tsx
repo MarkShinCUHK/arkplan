@@ -46,7 +46,7 @@ export function Craft() {
   }
   return <section className={s.quick}>
     <div className={s.between}>
-      <h2><Factory size={20}/>영지 제작과 거래소 구매</h2>
+      <h2><Factory size={20}/>영지 제작</h2>
       <button className={s.icon} aria-label="제작 조건 초기화" title="제작 조건 초기화" onClick={()=>set(defaults)}><RotateCcw size={17}/></button>
     </div>
     <div className={f.items}>{recipes.map((r,i)=>
@@ -59,22 +59,24 @@ export function Craft() {
     </div>
     {!!count && best ? <>
       <div className={f.result} aria-live="polite"><span><b>{title(best)}</b> · 제작 {num(best.runs)}회 · 구매 {num(best.remaining)}개</span>
-        <strong>추가 지출 {money(best.cash)}</strong></div>
-      <p>기대 총비용 {money(best.value)} · {best.runs ? "전량 구매보다 "+money(purchase.value-best.value)+" 절약" :
-        "보유한 결정은 그대로 유지"}{best.leftover>0 && " · 남는 완제품 "+best.leftover+"개"}</p>
+        <strong>추가 골드 {money(best.cash)}</strong></div>
+      <p>총비용 {money(best.value)} · {best.runs ? "전량 구매보다 "+money(purchase.value-best.value)+" 절약" :
+        "보유 결정은 그대로 둠"}{best.leftover>0 && " · 남는 완제품 "+best.leftover+"개"}</p>
       <div className={f.table}>
-        <div><b>방식</b><b>총비용</b><b>추가 지출</b></div>
+        <div><b>방식</b><b>총비용</b><b>추가 골드</b></div>
         {ways.map(r=><div data-best={best.runs===r.runs} key={r.runs}>
           <span>{title(r)}<small>제작 {num(r.runs)}회 · 구매 {num(r.remaining)}개</small></span>
           <span>{money(r.value)}</span><b>{money(r.cash)}</b>
           {r.runs>0 && <small>결정 {num(r.amount)}개 소모 · {num(r.bundles)}묶음 구매 · 남는 결정 {num(r.unused)}개 · 수수료 {money(r.fees)} · 기본 활동력 {num(r.activity)}</small>}
         </div>)}
       </div>
-    </> : <p role="status">{!count ? "필요 수량을 입력해 주세요." : market===undefined ? "공식 거래소 조회 중" : "완제품과 결정 가격을 확인해 주세요."}</p>}
+    </> : <p role="status">{!count ? "필요 수량을 입력해 주세요." : market===undefined ? "거래소 시세 조회 중" : "완제품과 결정 가격을 확인해 주세요."}</p>}
     <div className={f.note}>
       <p>기본 1회: 결정 {item.crystals}개와 {num(fee)} G로 10개 제작 · 활동력 360 · 75분</p>
-      <p>총비용에는 보유한 결정의 시세도 포함합니다. 추가 지출은 결정 100개 단위 구매 기준입니다. 대성공·잔여품 판매는 제외하며, 제작 가능 횟수와 할인된 수수료는 영지에 따라 다릅니다.</p>
-      <p>성장 계획은 거래소 가격 기준입니다. {market?.crystalTime && market.updated && "공식 시세 "+new Date(Math.min(Date.parse(market.updated),Date.parse(market.crystalTime))).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul"})+" KST"}</p>
+      <p>총비용은 보유 결정 가격까지 포함합니다. 추가 골드는 결정 100개 묶음 구매 기준이며, 대성공·남은 재료 판매는 제외합니다. 할인 수수료와 제작 한도는 영지에 따라 다릅니다.</p>
+      <p>스펙업 비교는 거래소 가격 기준입니다. {market?.crystalTime && market.updated && "시세 "+new Date(Math.min(Date.parse(market.updated),Date.parse(market.crystalTime))).toLocaleString("ko-KR",{
+        month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Seoul"
+      })+" KST"}</p>
       <a href={"https://loatool.taeu.kr/calculator/craft/"+item.ref} target="_blank" rel="noreferrer">제작 기준 · 로아도구</a>
       <a href={"https://lostark.game.onstove.com/News/Notice/Views/"+(id===0?"13631":"13623")} target="_blank" rel="noreferrer">공식 변경 내역</a>
     </div>
