@@ -1,6 +1,6 @@
 import { load } from "cheerio/slim";
 import { kinds, type Effect } from "./infusion";
-import { Equipment, Profile, slots, type AvatarInfo, type SkillGem } from "./types";
+import { Equipment, Profile, slots, type AvatarInfo, type GridCore, type SkillGem } from "./types";
 
 type Field = { type: string; value: string | {
   leftStr0?: string;
@@ -186,7 +186,7 @@ export function parseProfile(html: string): Profile {
   const role = ["절실한 구원", "만개", "축복의 오라", "해방자"].includes(style) ? "support" : "dealer";
   return {
     name, power, level, gear, ...equipped, engravings, style, role,
-    ...(role === "dealer" ? dealerFields($,data,style) : {}),
+    ...profileFields($,data,style,role),
     server: $(".profile-character-info__server").first().text().replace("@", "").trim(),
     job: $(".profile-character-info__img img").first().attr("alt") ?? "",
     portrait: portrait.startsWith("https://cdn-lostark.game.onstove.com/armory/") ? portrait : ""
@@ -202,7 +202,7 @@ export async function fetchProfile(name: string) {
   if (!res.ok) throw new Error("Armory unavailable");
   return parseProfile(await res.text());
 }
-function dealerFields($: ReturnType<typeof load>, data: Armory, style: string) {
+function profileFields($: ReturnType<typeof load>, data: Armory, style: string, role: Profile["role"]) {
   function box(item: Record<string, Field | null> | undefined, key: string) {
     for (const field of Object.values(item ?? {})) {
       if (field?.type !== "ItemPartBox" || typeof field.value !== "object") continue;
@@ -245,9 +245,11 @@ function dealerFields($: ReturnType<typeof load>, data: Armory, style: string) {
   });
   let finalFlat = 0, finalPct = 0, weaponFlat = 0, weaponPct = 0;
   const list = $(".arkgrid__core-effect");
+  const gridCores: GridCore[] = [];
   const cores = list.find(".core_list > li").toArray().map(el=>{
     const node = $(el);
-    const grid = data.ArkGrid?.[node.find("[data-item]").attr("data-item") ?? ""];
+    const key = node.find("[data-item]").attr("data-item") ?? "";
+    const grid = data.ArkGrid?.[key];
     const name = node.find(".core_name").text().trim();
     const point = amount(node.find(".core_point").text(),/(\d+)P/);
     const title = grid?.Element_001?.value;
@@ -255,6 +257,23 @@ function dealerFields($: ReturnType<typeof load>, data: Armory, style: string) {
     const condition = box(grid,"코어 옵션 발동 조건");
     const isActive = (!condition.includes("전용") || (!!style && plain(condition).includes(style))) &&
       !condition.includes("redDot");
+    const stages = plain(box(grid,"코어 옵션")).split(/(?=\[\d+P\])/).flatMap(line=>{
+      const m = line.match(/^\[(\d+)P\]\s*([\s\S]*)/);
+      return m ? [{point:Number(m[1]),text:m[2].trim()}] : [];
+    });
+    const supply = amount(plain(box(grid,"코어 공급 의지력")),/(\d+)/);
+    const slots = Array.from({length:4},(_,i)=>{
+      const gem = data.ArkGrid?.[key + "_00" + i];
+      if (!gem) return null;
+      const raw = plain(box(gem,"젬 효과"));
+      const title = gem.Element_001?.value;
+      return {
+        name:plain(gem.Element_000?.value), icon:icon(typeof title==="object" ? title.slotData?.iconPath : undefined),
+        will:amount(raw,/필요 의지력\s*:\s*(\d+)/), points:amount(raw,/포인트\s*:\s*(\d+)/),
+        effects:Array.from(raw.matchAll(/\[([^\]]+)\]\s*Lv\.\s*(\d+)/g),m=>({name:m[1].trim(),level:Number(m[2])}))
+      };
+    });
+    gridCores.push({name,point,grade,isActive,supply,stages,slots});
     if (isActive && name.endsWith(": 공격")) {
       for (const text of plain(box(grid,"코어 옵션")).split("\n")) {
         const stage = amount(text,/\[(\d+)P\]/);
@@ -274,6 +293,13 @@ function dealerFields($: ReturnType<typeof load>, data: Armory, style: string) {
     }
     return {name,point,grade,isActive};
   });
+  const levels: Record<string, number> = {};
+  list.find(".effect_list > li").each((_,el)=>{
+    const label = $(el).children("span").text();
+    levels[label.split("Lv.")[0].trim()] = amount(label,/Lv\.\s*(\d+)/);
+  });
+  const grid = {cores:gridCores,levels};
+  if (role==="support") return {grid};
   const gemEffects = list.find(".effect_list > li").toArray().map(el=>({
     category:"ark_grid", name:$(el).children("span").text().split("Lv.")[0].trim(),
     value:amount($(el).find(".gem-tooltip").text(),/\+([\d.]+)%/)
@@ -288,5 +314,5 @@ function dealerFields($: ReturnType<typeof load>, data: Armory, style: string) {
       paradisePower:amount(plain(box(orb,"보주 효과")),/낙원력\s*[:：]\s*(\d+)/),
       fixedDamage:amount(plain(box(orb,"보주 효과")),/(\d+)(?:의)?\s*(?:추가\s*)?고정 피해/) } : null
   };
-  return {combat,gemBasePct,avatarSlots};
+  return {combat,gemBasePct,avatarSlots,grid};
 }

@@ -723,6 +723,10 @@ footer.foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--l
   white-space:normal; border-right:0; font-weight:400;
 }
 .table tbody .combinationRow:hover { background:var(--soft); }
+.manualCores summary { color:var(--brand); cursor:pointer; font-weight:600; }
+.manualCores p { margin:6px 0; }
+.app .manualCores button { width:100%; height:auto; padding:8px 0; border-top:1px solid var(--line); border-radius:0; flex-wrap:wrap; font-size:13px; }
+.manualCores button b { color:var(--ink); margin-right:auto; }
 .table tbody .combinationRow td:first-child > label { max-width:310px; }
 .table tbody .combinationRow td:first-child > div { padding-bottom:0; }
 .table tbody .combinationRow td:first-child > div > div button:not([aria-pressed=true]) { background:var(--paper); }

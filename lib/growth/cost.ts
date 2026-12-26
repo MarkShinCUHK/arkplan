@@ -43,7 +43,7 @@ export function quote(p: Profile, market: Market, row: Upgrade, owned: boolean,
       const cur = list[row.from], nxt = list[row.to];
       return {
         gold: null,
-        detail: (cur ? cur.label : "") + " → " + (nxt ? nxt.label : row.to) + " · 젬 가공·구매 비용 직접 입력"
+        detail: (cur ? cur.label : "") + " → " + (nxt ? nxt.label : row.to) + " · 젬 효과 유지, 코어 변경 비용 직접 입력"
       };
     }
     case "avatar": {

@@ -40,7 +40,18 @@ export type SkillGem = {
 export type AvatarSlot = "무기" | "머리" | "상의" | "하의";
 export type AvatarInfo = { slot: AvatarSlot; pct: number };
 
+export type GridGem = {
+  name: string; icon: string; will: number; points: number;
+  effects: { name: string; level: number }[];
+};
+export type GridCore = {
+  name: string; grade: string; point: number; supply: number; isActive: boolean;
+  stages: { point: number; text: string }[];
+  slots: (GridGem | null)[];
+};
+
 export type Profile = {
+  grid?: { cores: GridCore[]; levels: Record<string, number> };
   combat?: Pick<CombatPowerInput, "characterLevel" | "profileAttackPower" | "profileBaseAttackPower" |
     "combatStats" | "attackContext" | "avatarMainStatPct" | "arkGrid" | "orbSpec">;
   gemBasePct?: Record<number, number>;
@@ -63,6 +74,8 @@ export type Profile = {
 export type AvatarPrice = { name: string; price: number; icon?: string };
 
 export type Market = {
+  gridPrices?: Record<string, number>;
+  gridUpdated?: string;
   prices: Record<string, number>;
   flagged: string[];
   updated: string | null;
@@ -75,6 +88,7 @@ export type Market = {
 
 export type Snapshot = { profile: Profile; market: Market };
 export type Upgrade = {
+  gridSwap?: { ratio: number; grade: string; goal: number; slot: number; pheons:number };
   id: string;
   kind: Kind;
   index: number;

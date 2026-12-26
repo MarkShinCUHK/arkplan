@@ -1,6 +1,7 @@
 import type { Market } from "./types";
 
 export type Item = {
+  Grade?: string;
   Icon?: string;
   Name: string;
   BundleCount?: number;

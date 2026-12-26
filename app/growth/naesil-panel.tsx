@@ -274,7 +274,7 @@ export function ArkGridGemPanel({ profile, defaultOpen = false }: { profile: Pro
       </summary>
       <div className={s.gemSimBody}>
         <p className={s.naesilNote}>
-          젬 가공(깎기) 평균 골드 데이터는 아직 준비 중이라, 코어 행에서 가공비를 직접 입력하거나 아래에서 젬 수치 변화만 바로 비교할 수 있습니다.
+          코어 포인트는 그대로 두고 젬 효과의 증감만 따로 계산합니다.
         </p>
         <div className={s.gemSimInputs}>
           <input type="number" step="0.1" placeholder="보스 피해 +%" aria-label="아크 그리드 보스 피해 변화"

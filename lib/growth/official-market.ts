@@ -3,7 +3,7 @@ import { scrollPrices } from "./scroll-market";
 import { supplies } from "./refine";
 import type { AvatarPrice, AvatarSlot, Market } from "./types";
 
-type Group = "material" | "gem" | "book" | "scroll" | "life";
+type Group = "material" | "gem" | "book" | "scroll" | "life" | "grid";
 const avatarCategoryCodes: Record<AvatarSlot, number> = {
   "무기": 20005, "머리": 20010, "상의": 20050, "하의": 20060
 };
@@ -44,14 +44,17 @@ export function createMarketReader(key: () => string | undefined, request = fetc
     return options;
   }
   async function read(group:Group):Promise<Feed> {
-    const pattern = {material:/재련\s*재료|성장\s*재료/, gem:/^보석$/,book:/각인서/,scroll:/주문서/,life:/^생활$/}[group];
+    const pattern = {material:/재련\s*재료|성장\s*재료/, grid:/성장\s*재료/, gem:/^보석$/,book:/각인서/,scroll:/주문서/,life:/^생활$/}[group];
     const parent = (await codes()).find(c=>pattern.test(c.CodeName));
     if (!parent) throw Error("Unknown market category");
-    const category = group==="material" ? parent.Subs?.find(c=>c.CodeName==="슬롯 성장 재료") ?? parent : parent;
+    const category = group==="grid" ? parent.Subs?.find(c=>c.CodeName==="아크 그리드 재료") :
+      group==="material" ? parent.Subs?.find(c=>c.CodeName==="슬롯 성장 재료") ?? parent : parent;
+    if (!category) throw Error("Unknown market category");
     const items:Item[] = [];
     for (let n=1; n<=12; n++) {
       const data = await api<Page>("items",{
         CategoryCode:category.Code, PageNo:n, Sort:"GRADE", SortCondition:"DESC",
+        ...(group==="grid" ? {ItemName:"젬"} : {}),
         ...(group==="book" ? {ItemGrade:"유물"} : {}),
         ...(group==="life" ? {ItemName:"생명의 결정"} : {})
       });
@@ -60,6 +63,8 @@ export function createMarketReader(key: () => string | undefined, request = fetc
       for (const item of data.Items) {
         if (typeof item.Name!=="string" || !(item.CurrentMinPrice>0)) continue;
         item.Name=item.Name.trim();
+        if (group==="grid" && (!/^(고급|희귀|영웅)$/.test(item.Grade ?? "") ||
+          !/^(질서|혼돈)의 젬 : /.test(item.Name) || item.BundleCount!==1)) continue;
         if (group==="life" && (item.Name!=="생명의 결정" || item.BundleCount!==100)) continue;
         if (group==="material" && !required.has(item.Name)) continue;
         if (group==="gem" && !gems.has(item.Name)) continue;
@@ -97,10 +102,15 @@ export function createMarketReader(key: () => string | undefined, request = fetc
   }
   async function getMarket(full=true):Promise<Market> {
     if (!key()) return {...normalizeMarket(),status:"missing-key"};
-    const [materials,books,gem] = await Promise.all([feed("material"),full?feed("book"):undefined,full?feed("gem"):undefined]);
+    const [materials,books,gem,grid] = await Promise.all([feed("material"),full?feed("book"):undefined,
+      full?feed("gem"):undefined,full?feed("grid"):undefined]);
     const merged = normalizeMarket({items:[...materials?.items??[],...gem?.items??[]],updateTime:materials?.updateTime??""},books);
     merged.updated = materials?.updateTime??null;
     merged.gemsUpdated = gem?.updateTime??null;
+    if (grid) {
+      merged.gridPrices = Object.fromEntries(grid.items.map(i=>[i.Grade+" "+i.Name,i.CurrentMinPrice]));
+      merged.gridUpdated = grid.updateTime;
+    }
     merged.status = retryAt>Date.now() ? "limited" : !materials && !books && !gem ? "unavailable" :
       (!materials || [...required].some(k=>!merged.prices[k]) || (full && (!books || !gem))) ? "partial" : "ready";
     return merged;

@@ -39,6 +39,7 @@ export function coreSteps(name: string): CoreMilestone[] {
     const pts = gradeTable[grade];
     if (!pts) continue;
     for (const [pt, val] of Object.entries(pts).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+      if (grade==="전설" && Number(pt)>14) continue;
       raw.push({ grade, point: Number(pt), bonusPct: val, label: `${grade} ${pt}P` });
     }
   }
@@ -150,12 +151,14 @@ function prepare(p: Profile) {
     const cores = base.arkGrid?.cores ? [...base.arkGrid.cores] : undefined;
     const avatarPct = p.avatarSlots?.length === 4 ? p.avatarSlots.map(a => a.pct) : undefined;
     let avatarChanged = false;
-    const next = {...base,equipmentSlots,gems,engravings,
+    const next = {...base,equipmentSlots,gems,engravings,gridRatio:1,
       ...(cores ? {arkGrid:{...base.arkGrid,cores}} : {})};
     let levels = 0;
     for (const row of new Map(rows.map(r=>[r.id,r])).values()) {
       const {kind,index,to} = row;
-      if (kind==="slot" || kind==="book") {
+      if (row.gridSwap) {
+        next.gridRatio=row.gridSwap.ratio;
+      } else if (kind==="slot" || kind==="book") {
         engravings[index] = {...engravings[index],[kind==="slot"?"enhanceLevel":"level"]:to};
       } else if (kind==="gem") {
         const i = gemIndex.get(index)!;
@@ -205,12 +208,13 @@ function prepare(p: Profile) {
 
   // Scale observed CP (minus flat orb bonus) by the modeled equipped-stat ratio.
   // Eliminates Open API Stats["공격력"] unexposed mainStat% inflation (dMS).
-  function compare(next:CombatPowerInput) {
+  function compare(next:CombatPowerInput & {gridRatio?:number}) {
     const after=calculateCombatPower(next, EQUIPPED_COEFFS);
     const orbBefore=before.breakdown.orbFlatCombatPower??0;
     const orbAfter=after.breakdown.orbFlatCombatPower??0;
     const multBefore=before.unroundedVisibleTotal-orbBefore;
-    const multAfter=after.unroundedVisibleTotal-orbAfter;
+    // A stochastic swap contributes its conditional mean, excluding the fixed orb.
+    const multAfter=(after.unroundedVisibleTotal-orbAfter)*(next.gridRatio??1);
     const powerRaw=multBefore>0?Math.max(0,p.power-orbBefore)*(multAfter/multBefore)+orbAfter:p.power;
     const power=roundHalfUp2(powerRaw);
     const gain=roundHalfUp2(power-p.power);
