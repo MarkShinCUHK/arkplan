@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import Image from "next/image";
-import { BookOpenText, ExternalLink, Gem, Hammer, ScrollText, Sparkles, WandSparkles, X } from "lucide-react";
+import { BookOpenText, ExternalLink, Gem, Hammer, LayoutGrid, ScrollText, Shirt, Sparkles, WandSparkles, X } from "lucide-react";
 import { categories, type Upgrade } from "@/lib/growth/types";
 import s from "./planner.module.css";
 
@@ -38,10 +38,13 @@ export const num = (n: number) => Math.round(n).toLocaleString("ko-KR");
 export const power = (n: number) => n.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const digits = (value: string) => value.replace(/[^0-9]/g, "").slice(0, 12);
 
-const symbols = { slot: ScrollText, book: BookOpenText, gem: Gem, polish: Sparkles, refine: Hammer, phase: WandSparkles };
+const symbols = {
+  slot: ScrollText, book: BookOpenText, gem: Gem, polish: Sparkles,
+  refine: Hammer, phase: WandSparkles, core: LayoutGrid, avatar: Shirt
+};
 
 export function Mark({ row }: { row: Upgrade }) {
-  const Icon = symbols[row.kind];
+  const Icon = symbols[row.kind] ?? Sparkles;
   return (
     <span className={s.mark} data-kind={row.kind}>
       {row.icon ? <Image unoptimized src={row.icon} width={36} height={36} alt="" /> : <Icon size={20} />}
@@ -50,5 +53,5 @@ export function Mark({ row }: { row: Upgrade }) {
 }
 
 export function label(row: Upgrade) {
-  return row.name + " " + categories[row.kind];
+  return row.name.endsWith(categories[row.kind]) ? row.name : row.name + " " + categories[row.kind];
 }

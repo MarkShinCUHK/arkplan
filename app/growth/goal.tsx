@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ExternalLink, Flag, Target, TrendingUp, Wallet } from "lucide-react";
+import { ChevronRight, ExternalLink, Flag, Target, TrendingUp, Wallet, X } from "lucide-react";
 import { digits, Modal, num, power } from "./shared";
 import s from "./planner.module.css";
 
@@ -42,6 +42,12 @@ export function GoalAmount({ goal, change, disabled, entry, current }: Controls 
       placeholder={name + (entry ? " (선택)" : " 입력")}
       value={gold && value ? num(Number(value)) : value.replace(/^\d+/, n => num(Number(n)))}
       onChange={e => change({ ...goal, [mode]: gold ? digits(e.target.value) : decimal(e.target.value) })} />
+    {value && !disabled && (
+      <button type="button" className={s.clearGoal} aria-label={name + " 지우기"} title="지우기"
+        onClick={e => { e.preventDefault(); change({ ...goal, [mode]: "" }); }}>
+        <X size={14} />
+      </button>
+    )}
     {gold && <b>G</b>}
   </label>;
 }

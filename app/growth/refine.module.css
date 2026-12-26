@@ -3,7 +3,11 @@
 .storage summary, .compare summary { list-style:none; display:flex; gap:7px; align-items:center; min-height:38px; font-weight:650; color:var(--brand); cursor:pointer; }
 .storage summary::-webkit-details-marker, .compare summary::-webkit-details-marker { display:none; }
 .storage[open] summary svg:last-child, .compare details[open] summary svg { transform:rotate(180deg); }
-.storage summary span { margin-left:auto; font-weight:500; font-size:.8125rem; }
+.storage summary span { margin-left:auto; font-weight:650; font-size:.8125rem; }
+.stockNeed { color: var(--red); }
+.stockDone { color: var(--brand); }
+.resetStock { margin-top: 8px; padding: 0 10px !important; height: 32px; border: 1px solid var(--border); border-radius: 6px; background: var(--soft); color: var(--ink); }
+.resetStock:disabled { opacity: .45; }
 .inventory { display:grid; gap:6px; }
 .inventory > div { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:center; gap:6px; text-align:right; }
 .inventory span:first-child { text-align:left; }

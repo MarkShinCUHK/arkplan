@@ -5,8 +5,8 @@ import { isProgress, Profile } from "./types";
 
 export function total(p: Profile, rows: Comparison[]) {
   const gold = rows.reduce((sum, row) => sum + (row.gold ?? 0), 0);
-  const missing = rows.filter(row => row.gold == null && row.kind !== "slot").length;
-  const value = rows.some(row=>row.value===null && row.kind!=="slot") ? null :
+  const missing = rows.filter(row => row.gold == null && !isProgress(row.kind)).length;
+  const value = rows.some(row=>row.value===null && !isProgress(row.kind)) ? null :
     rows.reduce((sum,row)=>sum+(row.value??0),0);
   return { ...estimate(p, rows), gold, missing, value };
 }

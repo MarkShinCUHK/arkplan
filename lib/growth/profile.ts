@@ -1,6 +1,6 @@
 import { load } from "cheerio/slim";
 import { kinds, type Effect } from "./infusion";
-import { Equipment, Profile, slots, type SkillGem } from "./types";
+import { Equipment, Profile, slots, type AvatarInfo, type SkillGem } from "./types";
 
 type Field = { type: string; value: string | {
   leftStr0?: string;
@@ -94,7 +94,7 @@ function equipment(data: Armory): Equipment[] {
         entry.effects = parseEffects(field.value.Element_001 ?? "");
         const values = Array.from(body.replaceAll(",", "").matchAll(/\+([\d.]+)/g), m => Number(m[1]));
         if (entry.effects && values.length === 3) entry.effectValues = values;
-        entry.extraMain = Array.from(body.replaceAll(",", "").matchAll(/지능\s*\+(\d+)/g))
+        entry.extraMain = Array.from(body.replaceAll(",", "").matchAll(/(?:힘|민첩|지능)\s*\+(\d+)/g))
           .reduce((sum, match) => sum + Number(match[1]), 0);
       }
     }
@@ -214,8 +214,27 @@ function dealerFields($: ReturnType<typeof load>, data: Armory, style: string) {
   const stat = (name: string) => amount($(".profile-ability-battle").text(), new RegExp(name+"\\s*(\\d+)"));
   const item = (id:number) => Object.entries(data.Equip ?? {}).find(([k])=>Number(k.split("_").at(-1))===id)?.[1];
   const orb = item(33);
-  const avatarMainStatPct = [12,13,14,15].reduce((sum,id)=>sum+Math.max(...[id,id+7].map(i=>
-    amount(plain(box(item(i),"기본 효과")),/(?:힘|민첩|지능)\s*\+([\d.]+)%/))),0);
+  const avatarDefs: { slot: AvatarInfo["slot"]; ids: number[] }[] = [
+    { slot: "무기", ids: [12, 19] },
+    { slot: "머리", ids: [13, 20] },
+    { slot: "상의", ids: [14, 21] },
+    { slot: "하의", ids: [15, 22] }
+  ];
+  const avatarSlots: AvatarInfo[] = avatarDefs.map(({ slot, ids }) => ({
+    slot,
+    pct: Math.max(...ids.map(i => amount(plain(box(item(i), "기본 효과")), /(?:힘|민첩|지능)\s*\+([\d.]+)%/)))
+  }));
+  // Handle one-piece 상하의 세트 equipped on slot 14/21 (gives 2% 영웅 / 4% 전설 combined).
+  const bodyLabel = [14, 21].map(i => {
+    const val = item(i)?.Element_001?.value;
+    return typeof val === "object" ? plain(val.leftStr0) : "";
+  }).join(" ");
+  if (avatarSlots[2].pct > 2 || (bodyLabel.includes("상하의") && avatarSlots[2].pct >= 2 && avatarSlots[3].pct === 0)) {
+    const half = avatarSlots[2].pct / 2;
+    avatarSlots[2] = { slot: "상의", pct: half };
+    avatarSlots[3] = { slot: "하의", pct: half };
+  }
+  const avatarMainStatPct = avatarSlots.reduce((sum, a) => sum + a.pct, 0);
   const gemBasePct: Record<number,number> = {};
   $("[data-gemtooltip]").each((_,el)=>{
     try {
@@ -269,5 +288,5 @@ function dealerFields($: ReturnType<typeof load>, data: Armory, style: string) {
       paradisePower:amount(plain(box(orb,"보주 효과")),/낙원력\s*[:：]\s*(\d+)/),
       fixedDamage:amount(plain(box(orb,"보주 효과")),/(\d+)(?:의)?\s*(?:추가\s*)?고정 피해/) } : null
   };
-  return {combat,gemBasePct};
+  return {combat,gemBasePct,avatarSlots};
 }

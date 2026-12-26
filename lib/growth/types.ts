@@ -8,8 +8,8 @@ export const slots: Record<number, string> = {
 };
 
 export const categories = {
-  polish: "장비 연마", slot: "각인 슬롯", refine: "슬롯 재련",
-  phase: "마력 주입", book: "유물 각인서", gem: "스킬 보석"
+  polish: "장비 연마", slot: "각인 슬롯", core: "아크 그리드", avatar: "아바타",
+  refine: "슬롯 재련", phase: "마력 주입", book: "유물 각인서", gem: "스킬 보석"
 };
 export type Kind = keyof typeof categories;
 export type Role = "dealer" | "support";
@@ -37,10 +37,14 @@ export type SkillGem = {
   id: number; level: number; skill: string; icon: string;
   source: "roster" | "character"; tradable: boolean; socket: "피해" | "가속";
 };
+export type AvatarSlot = "무기" | "머리" | "상의" | "하의";
+export type AvatarInfo = { slot: AvatarSlot; pct: number };
+
 export type Profile = {
   combat?: Pick<CombatPowerInput, "characterLevel" | "profileAttackPower" | "profileBaseAttackPower" |
     "combatStats" | "attackContext" | "avatarMainStatPct" | "arkGrid" | "orbSpec">;
   gemBasePct?: Record<number, number>;
+  avatarSlots?: AvatarInfo[];
   name: string;
   server: string;
   job: string;
@@ -56,6 +60,8 @@ export type Profile = {
   gemsIncomplete?: boolean;
 };
 
+export type AvatarPrice = { name: string; price: number; icon?: string };
+
 export type Market = {
   prices: Record<string, number>;
   flagged: string[];
@@ -64,6 +70,7 @@ export type Market = {
   status?: "ready" | "partial" | "missing-key" | "unavailable" | "limited";
   icons?: Record<string,string>;
   gemsUpdated?: string | null;
+  avatars?: Record<string, AvatarPrice>;
 };
 
 export type Snapshot = { profile: Profile; market: Market };

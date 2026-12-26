@@ -1,4 +1,4 @@
-import { dealerVersion } from "@/lib/growth/dealer";
+import { coreSteps, dealerVersion } from "@/lib/growth/dealer";
 import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import {
@@ -13,21 +13,22 @@ import { powerPlanner, suggest, total } from "@/lib/growth/plan";
 import { allocate, finiteStock, stockPlan } from "@/lib/growth/resource-plan";
 import { comparisonRows, stageChanges, withStages, type StageMode } from "@/lib/growth/stages";
 import { gemCost } from "@/lib/growth/gems";
-import { type Refining } from "@/lib/growth/refine";
+import { type Refining, initialRefining } from "@/lib/growth/refine";
 import { Energy, Inventory, Strategies, money } from "./refine-controls";
 import f from "./refine.module.css";
 import { digits, label, Mark, Modal, ModelLink, num, power } from "./shared";
-import { belowCurrent, type Goal, GoalAmount, GoalModes, RaidPresets } from "./goal";
+import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, RaidPresets } from "./goal";
 import { Scatter } from "./scatter";
 import { RosterGems } from "./roster-gems";
+import { ArkGridGemPanel, NaesilPanel } from "./naesil-panel";
 import s from "./planner.module.css";
 
 type Sort = "gain" | "gold" | "efficiency";
 type Filter = "all" | "gold" | "progress";
-const filters = { all: "전체", gold: "골드", progress: "연마·슬롯" };
+const filters = { all: "전체", gold: "골드", progress: "내실" };
 const shortKind: Record<Kind, string> = {
-  polish: "연마", slot: "각인 슬롯", refine: "재련",
-  phase: "마력 주입", book: "유각", gem: "보석"
+  polish: "연마", slot: "각인 슬롯", core: "아크 그리드", avatar: "아바타",
+  refine: "재련", phase: "마력 주입", book: "유각", gem: "보석"
 };
 const pageSize = 10;
 
@@ -39,6 +40,18 @@ function updated(date: string | null) {
   });
 }
 
+function formatStage(p: Snapshot["profile"], row: Pick<Comparison, "kind" | "index">, stage: number) {
+  if (row.kind === "core") {
+    const core = p.combat?.arkGrid?.cores?.[row.index];
+    return (core ? coreSteps(core.name)[stage]?.label : undefined) ?? String(stage);
+  }
+  if (row.kind === "avatar") {
+    if (p.avatarSlots?.length === 4) return stage === 0 ? "없음" : stage === 1 ? "영웅 1%" : "전설 2%";
+    return "+" + stage + "%";
+  }
+  return String(stage);
+}
+
 function CostDialog({ row, close, change, paths, apply, limit, compare, showPolish, data, reuse, deepCraft }: {
   data: Snapshot; reuse: boolean; deepCraft?: boolean;
   row: Comparison; close: () => void; change: (n?: number) => void;
@@ -48,10 +61,11 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
 }) {
   const [price, setPrice] = useState(row.gold?.toString() ?? "");
   const gem = row.kind==="gem" ? gemCost(data.profile,data.market,row,reuse,deepCraft) : null;
+  const stageSuffix = row.kind === "avatar" || row.kind === "core" ? "" : "단계";
   return (
     <Modal title={label(row)} onClose={close}>
       <div className={s.details}>
-        <div>{row.from} → {row.to}단계 · 전투력 +{power(row.gain)} ({row.percent.toFixed(2)}%)</div>
+        <div>{formatStage(data.profile, row, row.from)} → {formatStage(data.profile, row, row.to)}{stageSuffix} · 전투력 +{power(row.gain)} ({row.percent.toFixed(2)}%)</div>
         <p>{row.detail}</p>
         {gem && <div className={f.gemDetail}>
           <div>목표 보석 바로 구매<b>{money(gem.direct)}</b></div>
@@ -78,15 +92,15 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
           <div><b>목표</b><b>전투력 상승</b><b>누적 골드</b><b>담기</b></div>
           {paths.map(path => <button key={path.to} aria-label={label(path) + " " + path.to + "단계 계획에 적용"}
             aria-pressed={path.to === row.to} onClick={() => apply(path)}>
-            <span>{path.from} → {path.to}</span>
+            <span>{formatStage(data.profile, path, path.from)} → {formatStage(data.profile, path, path.to)}</span>
             <span className={s.gain}>+{power(path.gain)}</span>
             <span className={(path.gold ?? 0) > limit ? s.over : ""}>
-              {path.gold === null ? path.kind === "slot" ? "비법서" : "미입력" : num(path.gold)}
+              {path.gold === null ? isProgress(path.kind) ? "내실" : "미입력" : num(path.gold)}
             </span>
             <Plus size={16} />
           </button>)}
         </div>}
-        {row.kind !== "slot" &&
+        {!isProgress(row.kind) &&
           <form onSubmit={e => { e.preventDefault(); if (price) change(Number(price)); }}>
             <label>직접 입력할 총 골드
               <input inputMode="numeric" value={price ? num(+price) : ""}
@@ -213,6 +227,9 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
     if (row.kind!=="gem") return shortKind[row.kind];
     return p.gems.find(g=>g.id===row.index)?.source==="character" ? "귀속 교체" : "원정대 보석";
   }
+  function stageLabel(r: Comparison, stage: number) {
+    return formatStage(p, r, stage);
+  }
   const best = paths.filter(r => !isProgress(r.kind) && r.efficiency !== null && r.gold! <= limit)
     .sort((a,b) => a.efficiency! - b.efficiency!)[0];
   const top = rows.filter(r => isProgress(r.kind)).sort((a,b) => b.gain - a.gain)[0];
@@ -280,7 +297,8 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
     <>
       <section className={s.profile} aria-label="캐릭터 현황">
         <div className={s.identity}>
-          {p.portrait && <div className={s.portrait}>
+          {p.portrait && <div className={s.portrait}
+            data-portrait={p.job === "도화가" || p.job === "기상술사" || p.job === "환수사" ? "yozz" : p.job === "차원술사" ? "dim" : undefined}>
             <Image unoptimized width={86} height={86} alt="" src={p.portrait} />
           </div>}
           <div>
@@ -440,6 +458,8 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
                 setPlanFirst(e.target.checked); setPage(0);
               }} />담은 항목 위</label>}
           </div>
+          {filter === "progress" && <NaesilPanel profile={p} />}
+          {(kind === "core" || (filter === "gold" && !kind)) && <ArkGridGemPanel key={kind} profile={p} defaultOpen={kind === "core"} />}
           <div className={s.stageStatus} id="stage-status" role="status" data-pending={!!changeCount}>
             {changeCount ? <>
               <strong>{changeCount}개 단계 변경 대기 중</strong>
@@ -476,14 +496,17 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
                             {r.kind==="refine" && <span className={s.combinations}>조합 보기<ChevronDown size={13}/></span>}
                           </span>
                         </button></td>
-                        <td><div className={s.target} data-pending={!!changes[r.id]}>{r.from}<ChevronRight size={13} />
-                          <select aria-label={label(r) + " 목표"} value={r.to} onChange={e => {
+                        <td><div className={r.kind === "core" || (r.kind === "avatar" && p.avatarSlots?.length === 4) ? s.target + " " + s.targetCore : s.target} data-pending={!!changes[r.id]}>
+                          <span>{stageLabel(r, r.from)}<ChevronRight size={13} /></span>
+                          <select aria-label={label(r) + " 목표"} value={r.to}
+                            className={r.kind === "core" || (r.kind === "avatar" && p.avatarSlots?.length === 4) ? s.coreSelect : undefined}
+                            onChange={e => {
                             const to = Number(e.target.value);
                             setTargets({ ...targets, [r.id]: to });
                           }}>{Array.from({ length: r.max - r.min + 1 }, (_, i) =>
-                            <option key={i} value={i+r.min}>{i+r.min}</option>)}</select>
+                            <option key={i} value={i+r.min}>{stageLabel(r, i+r.min)}</option>)}</select>
                         </div>
-                          {changes[r.id] && <small className={s.oldTarget}>계획 {selected.get(r.id)}단계</small>}
+                          {changes[r.id] && <small className={s.oldTarget}>계획 {stageLabel(r, selected.get(r.id)!)}</small>}
                           {r.max > r.min && <button className={s.expand} title="단계별 비용과 상승량 비교"
                             aria-label={label(r) + " 단계 비교"} onClick={() => edit(r)}>
                             단계 비교<ExternalLink size={11} className={s.popIcon} aria-hidden="true" />
@@ -491,11 +514,12 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
                         </td>
                         <td><b className={s.gain}>+{power(r.gain)}</b><small>{power(r.power)}</small></td>
                         <td><button className={s.price} onClick={() => edit(r)} title={r.detail}>
-                          {r.gold !== null ? num(r.gold) : r.kind === "slot" ? "비법서" : "가격 입력"}
+                          {r.gold !== null ? num(r.gold) : r.kind === "slot" ? "비법서" : isProgress(r.kind) ? "내실" : "가격 입력"}
                           <small>{r.value!==r.gold ? "총 "+money(r.value) : r.manual ? "직접 입력" : r.kind === "slot" ? "실링" : r.kind === "polish" ? "동일 장비 필요"
+                            : r.kind === "core" ? "젬 비용 입력" : r.kind === "avatar" ? (r.gold !== null ? r.source ?? "거래소 최저가" : "아바타 시세 입력")
                             : r.gold == null ? "시세 확인 필요" : r.source ?? (r.kind === "phase" || r.kind === "refine" ? "평균" : "최저가")}</small>
                         </button></td>
-                        <td data-unit={isProgress(r.kind) ? "" : "1당 골드"}>{isProgress(r.kind) ? <span className={s.play}>비골드</span>
+                        <td data-unit={isProgress(r.kind) ? "" : "1당 골드"}>{isProgress(r.kind) ? <span className={s.play}>내실</span>
                           : r.efficiency !== null ? num(r.efficiency) : "-"}</td>
                         <td><button className={s.pick} aria-pressed={picked} aria-label={label(r) + (picked ? " 빼기" : " 담기")}
                           title={picked ? "계획에서 빼기" : "계획에 담기"} onClick={() => toggle(r)}>
@@ -526,8 +550,18 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
           <section className={s.plan}>
             <div className={s.between}>
               <h2><ListChecks size={19} />강화 계획 <span>{chosen.length}</span></h2>
-              <button className={s.icon} aria-label="초기화" title="계획 초기화" disabled={!chosen.length && !auto}
-                onClick={() => { setPinned({}); setExcluded([]); setAuto(false); resetStages(); }}><RotateCcw size={15} /></button>
+              <button type="button" className={s.resetPlanBtn} title="계획과 입력 숫자 모두 초기화"
+                disabled={!chosen.length && !auto && !goal.budget && !goal.target && !goal.gain &&
+                  !Object.keys(prices).length && !Object.keys(settings.stock).length &&
+                  !Object.keys(settings.prices).length && !Object.keys(settings.energy).length}
+                onClick={() => {
+                  setPinned({}); setExcluded([]); setAuto(false); setPrices({});
+                  setGoal({ ...initialGoal, mode: goal.mode });
+                  update(initialRefining);
+                  resetStages();
+                }}>
+                <RotateCcw size={13} />초기화
+              </button>
             </div>
             <GoalModes goal={goal} change={changeGoal} />
             <GoalAmount goal={goal} change={changeGoal} current={p.power} />
@@ -583,25 +617,25 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
               {!!budget && !plan.missing && <div className={plan.gold > limit ? s.over : ""}>
                 {plan.gold > limit ? "예산 초과" : "남은 예산"}<b>{num(Math.abs(limit - plan.gold))} G</b></div>}
               {!!plan.missing && <p className={s.over}>직접 담은 항목 {plan.missing}건의 가격을 입력해 주세요.</p>}
-              {chosen.some(row => isProgress(row.kind)) && <p>동일 장비·비법서·실링은 별도 필요.</p>}
+              {chosen.some(row => isProgress(row.kind)) && <p>동일 장비·비법서·실링·내실 비용은 별도.</p>}
               {inverse && manual.length > 0 && !unreachable && !plan.missing && <p>직접 담은 항목을 포함한 금액입니다.</p>}
             </div>
             {!!chosen.length && <ul className={s.chosen}>
               {chosen.map(row => <li key={row.id}>
                 <Mark row={row} />
                 <button onClick={() => edit(row, true)}><b className={s.popTitle}>{row.name}<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></b>
-                  <small>{pinned[row.id] !== undefined ? "직접 담음 · " : ""}{category(row)} {row.from} → {row.to}</small>
+                  <small>{pinned[row.id] !== undefined ? "직접 담음 · " : ""}{category(row)} {stageLabel(row, row.from)} → {stageLabel(row, row.to)}</small>
                 </button>
-                <strong>{row.gold !== null ? num(row.gold) + " G" : row.kind === "slot" ? "비법서" : "미입력"}</strong>
+                <strong>{row.gold !== null ? num(row.gold) + " G" : row.kind === "slot" ? "비법서" : isProgress(row.kind) ? "내실" : "미입력"}</strong>
                 <button className={s.icon} aria-label={label(row) + " 삭제"} onClick={() => toggle(row)}><X size={15} /></button>
               </li>)}
             </ul>}
           </section>
           <section className={s.highlights}>
             <h3><TrendingUp size={17} />먼저 볼 항목</h3>
-            {best && <Highlight title="가성비 1위" row={best} click={r => selected.get(r.id) === r.to ? toggle(r) : pin(r)}
+            {best && <Highlight title="가성비 1위" row={best} p={p} click={r => selected.get(r.id) === r.to ? toggle(r) : pin(r)}
               picked={chosen.some(r => r.id === best.id && r.to === best.to)} />}
-            {top && <Highlight title="상승량 1위 · 비골드" row={top} click={r => selected.get(r.id) === r.to ? toggle(r) : pin(r)} picked={selected.get(top.id) === top.to} />}
+            {top && <Highlight title="상승량 1위 · 내실" row={top} p={p} click={r => selected.get(r.id) === r.to ? toggle(r) : pin(r)} picked={selected.get(top.id) === top.to} />}
           </section>
           <div className={s.foot}>
             <div><Coins size={14} />시세 갱신 (KST)</div>
@@ -619,13 +653,14 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   );
 }
 
-function Highlight({ title, row, click, picked }: {
-  title: string; row: Comparison; click: (row: Comparison) => void; picked: boolean;
+function Highlight({ title, row, p, click, picked }: {
+  title: string; row: Comparison; p: Snapshot["profile"]; click: (row: Comparison) => void; picked: boolean;
 }) {
+  const suffix = row.kind === "avatar" || row.kind === "core" ? "" : "단계";
   return (
     <button className={s.highlight} aria-pressed={picked} onClick={() => click(row)}
       aria-label={title + " " + label(row) + (picked ? " 빼기" : " 담기")}>
-      <span><small>{title}</small><b>{label(row)}</b><small>{row.from} → {row.to}단계</small></span>
+      <span><small>{title}</small><b>{label(row)}</b><small>{formatStage(p, row, row.from)} → {formatStage(p, row, row.to)}{suffix}</small></span>
       <strong>+{power(row.gain)}</strong>
       {picked ? <Check size={16} /> : <CirclePlus size={16} />}
     </button>

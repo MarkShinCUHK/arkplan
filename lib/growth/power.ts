@@ -1,6 +1,6 @@
 import { Engraving, isRelic, isWeapon, Kind, Profile, Role, slots, Upgrade } from "./types";
 
-import { dealer as dealerEngine, engravingPercent } from "./dealer";
+import { coreSteps, currentCoreStep, dealer as dealerEngine, engravingPercent } from "./dealer";
 import { amplification, phase } from "./gear-values";
 
 // Kept for the legacy audit script and support model, not the live dealer calculation.
@@ -71,6 +71,30 @@ export function candidates(p: Profile, replaceBound = false): Upgrade[] {
     if (p.gemsIncomplete || !Number.isInteger(g.level) || g.level < 1 || g.level > 12) continue;
     if (g.source === "character" && (!replaceBound || unused < bound)) continue;
     add("gem", g.id, g.skill + " · " + g.socket, g.icon, g.level, 12);
+  }
+  if (p.role === "dealer") {
+    const cores = p.combat?.arkGrid?.cores ?? [];
+    cores.forEach((core, i) => {
+      if (core.isActive === false) return;
+      const steps = coreSteps(core.name);
+      const from = currentCoreStep(core.name, core.grade ?? "", core.point ?? 0);
+      if (steps.length > 0 && from >= 0 && from < steps.length - 1) {
+        add("core", i, core.name.replace(/\s*코어\s*:\s*/, " · "), "", from, steps.length - 1);
+      }
+    });
+    if (p.avatarSlots?.length === 4) {
+      p.avatarSlots.forEach((a, i) => {
+        const from = Math.round(a.pct);
+        if (from >= 0 && from < 2) {
+          add("avatar", i, a.slot + " 아바타", "", from, 2);
+        }
+      });
+    } else {
+      const avatar = Math.round(p.combat?.avatarMainStatPct ?? 0);
+      if (avatar >= 0 && avatar < 8) {
+        add("avatar", 0, "아바타 주스탯 %", "", avatar, 8);
+      }
+    }
   }
   return rows;
 }

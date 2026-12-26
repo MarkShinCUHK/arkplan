@@ -1,9 +1,12 @@
 import { gemName, normalizeMarket, type Item, type Feed } from "./market";
 import { scrollPrices } from "./scroll-market";
 import { supplies } from "./refine";
-import type { Market } from "./types";
+import type { AvatarPrice, AvatarSlot, Market } from "./types";
 
 type Group = "material" | "gem" | "book" | "scroll" | "life";
+const avatarCategoryCodes: Record<AvatarSlot, number> = {
+  "무기": 20005, "머리": 20010, "상의": 20050, "하의": 20060
+};
 type Category = { Code: number; CodeName: string; Subs?: Category[] };
 type Page = { TotalCount: number; PageSize: number; Items: Item[] | null };
 const endpoint = "https://developer-lostark.game.onstove.com/markets/";
@@ -113,5 +116,48 @@ export function createMarketReader(key: () => string | undefined, request = fetc
     const crystals=normalizeMarket(life);
     return {...market,prices:{...market.prices,...crystals.prices},crystalTime:life?.updateTime??null};
   }
-  return {getMarket,fetchScrolls,getCraftMarket};
+  const avatarCache = new Map<string, { at: number; price: AvatarPrice | null }>();
+  const avatarPending = new Map<string, Promise<AvatarPrice | null>>();
+  async function getAvatarMarket(
+    charClass: string,
+    requests: { slot: AvatarSlot; grade: "영웅" | "전설" }[]
+  ): Promise<Record<string, AvatarPrice>> {
+    const out: Record<string, AvatarPrice> = {};
+    if (!key() || !charClass || !requests.length || Date.now() < retryAt) return out;
+    const unique = new Map(requests.map(r => [`${r.slot}:${r.grade}`, r]));
+    await Promise.all(Array.from(unique.entries()).map(async ([suffix, { slot, grade }]) => {
+      const cacheKey = `${charClass}:${suffix}`;
+      const cached = avatarCache.get(cacheKey);
+      if (cached && Date.now() - cached.at < 180_000) {
+        if (cached.price) out[suffix] = cached.price;
+        return;
+      }
+      let task = avatarPending.get(cacheKey);
+      if (!task) {
+        task = api<Page>("items", {
+          CategoryCode: avatarCategoryCodes[slot],
+          CharacterClass: charClass,
+          ItemGrade: grade,
+          PageNo: 1,
+          Sort: "CURRENT_MIN_PRICE",
+          SortCondition: "ASC"
+        }).then(data => {
+          const best = (data.Items ?? []).find(i => typeof i?.Name === "string" && i.CurrentMinPrice > 0);
+          const price: AvatarPrice | null = best
+            ? { name: best.Name.trim(), price: Math.round(best.CurrentMinPrice), icon: best.Icon }
+            : null;
+          avatarCache.set(cacheKey, { at: Date.now(), price });
+          return price;
+        }).catch(() => {
+          avatarCache.set(cacheKey, { at: Date.now() - 150_000, price: null });
+          return null;
+        }).finally(() => avatarPending.delete(cacheKey));
+        avatarPending.set(cacheKey, task);
+      }
+      const found = await task;
+      if (found) out[suffix] = found;
+    }));
+    return out;
+  }
+  return {getMarket,fetchScrolls,getCraftMarket,getAvatarMarket};
 }

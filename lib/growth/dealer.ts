@@ -1,4 +1,4 @@
-import { calculateCombatPower, DEFAULT_COEFFICIENTS, roundHalfUp2, type CombatPowerInput,
+import { calculateCombatPower, calibrate, DEFAULT_COEFFICIENTS, roundHalfUp2, type CombatPowerInput,
   type EquipmentSlotSpec, type OptionEffect } from "../score";
 import { statsByItem } from "../score/gear";
 import { amplification, effectValue, phase } from "./gear-values";
@@ -10,6 +10,91 @@ const EQUIPPED_COEFFS = {
   useProfileAttackPower: false,
   useProfileBaseAttackPower: false,
 };
+
+export type CoreMilestone = { grade: string; point: number; bonusPct: number; label: string };
+const coreGradeOrder = ["전설", "유물", "고대"];
+
+export function coreSteps(name: string): CoreMilestone[] {
+  const byType = DEFAULT_COEFFICIENTS.arkGrid.corePointBonusByType ?? {};
+  const addMap = DEFAULT_COEFFICIENTS.arkGrid.coreAdditiveEffectsByType ?? {};
+  let bestKey = "";
+  let gradeTable: Record<string, Record<string, number>> | undefined;
+  for (const key of Object.keys(byType)) {
+    if (name.includes(key) && key.length > bestKey.length) {
+      bestKey = key;
+      gradeTable = byType[key];
+    }
+  }
+  if (!gradeTable) {
+    for (const key of Object.keys(addMap)) {
+      if (name.includes(key) && key.length > bestKey.length) {
+        bestKey = key;
+        gradeTable = addMap[key].byGradeAndPoint;
+      }
+    }
+  }
+  if (!gradeTable) return [];
+  const raw: CoreMilestone[] = [];
+  for (const grade of coreGradeOrder) {
+    const pts = gradeTable[grade];
+    if (!pts) continue;
+    for (const [pt, val] of Object.entries(pts).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+      raw.push({ grade, point: Number(pt), bonusPct: val, label: `${grade} ${pt}P` });
+    }
+  }
+  // Keep strictly increasing milestones so every step up improves Combat Power.
+  const out: CoreMilestone[] = [];
+  for (const m of raw) {
+    const prev = out.at(-1);
+    if (!prev || m.bonusPct > prev.bonusPct + 1e-9) out.push(m);
+  }
+  return out;
+}
+
+export function currentCoreStep(name: string, grade: string, point: number): number {
+  const steps = coreSteps(name);
+  if (!steps.length) return -1;
+  const rank = coreGradeOrder.indexOf(grade);
+  let idx = 0;
+  for (let i = 0; i < steps.length; i++) {
+    const s = steps[i];
+    const sr = coreGradeOrder.indexOf(s.grade);
+    if (sr < rank || (sr === rank && s.point <= point)) idx = i;
+  }
+  return idx;
+}
+
+export type InferredExtras = {
+  unexpBaseAtkPct: number;
+  apiMainStatInflationPct: number | null;
+  petHint: string;
+};
+
+export type NaesilDelta = {
+  baseAtkPctDelta?: number;
+  mainStatPctDelta?: number;
+  mainFlatDelta?: number;
+  combatStatDelta?: number;
+  arkGridBossPctDelta?: number;
+  arkGridAddPctDelta?: number;
+  arkGridAtkPctDelta?: number;
+  orb?: { name: string; paradisePower?: number; fixedDamage?: number } | null;
+};
+
+export const PART2_ORBS = [
+  { name: "뇌운의 보주", kind: "paradise" as const },
+  { name: "운율의 파도 보주", kind: "fixed" as const },
+  { name: "확산하는 안개의 보주", kind: "fixed" as const },
+  { name: "타오르는 태양의 보주", kind: "fixed" as const },
+  { name: "생명의 대지 보주", kind: "fixed" as const }
+];
+
+export const PET_TIERS = [
+  { id: "none", label: "미보유", pct: 0 },
+  { id: "rare", label: "희귀", pct: 0.4 },
+  { id: "epic", label: "영웅", pct: 0.7 },
+  { id: "legend", label: "전설", pct: 1.0 }
+] as const;
 
 export const dealerVersion = DEFAULT_COEFFICIENTS.formulaVersion;
 export function gemAttack(p: Profile, level: number) {
@@ -62,7 +147,11 @@ function prepare(p: Profile) {
   function change(rows:Upgrade[]) {
     const equipmentSlots = [...base.equipmentSlots!];
     const gems = [...base.gems!], engravings = [...base.engravings!];
-    const next = {...base,equipmentSlots,gems,engravings};
+    const cores = base.arkGrid?.cores ? [...base.arkGrid.cores] : undefined;
+    const avatarPct = p.avatarSlots?.length === 4 ? p.avatarSlots.map(a => a.pct) : undefined;
+    let avatarChanged = false;
+    const next = {...base,equipmentSlots,gems,engravings,
+      ...(cores ? {arkGrid:{...base.arkGrid,cores}} : {})};
     let levels = 0;
     for (const row of new Map(rows.map(r=>[r.id,r])).values()) {
       const {kind,index,to} = row;
@@ -71,6 +160,17 @@ function prepare(p: Profile) {
       } else if (kind==="gem") {
         const i = gemIndex.get(index)!;
         gems[i] = {...gems[i],level:to,baseAttackBonusPct:gemAttack(p,to)};
+      } else if (kind==="avatar") {
+        if (avatarPct && index >= 0 && index < avatarPct.length) {
+          avatarPct[index] = to;
+          avatarChanged = true;
+        } else {
+          next.avatarMainStatPct = to;
+        }
+      } else if (kind==="core" && cores && cores[index]) {
+        const steps = coreSteps(cores[index].name);
+        const step = steps[to];
+        if (step) cores[index] = {...cores[index], grade: step.grade, point: step.point};
       } else {
         const i = gearIndex.get(index)!;
         const g = p.gear[i], slot = {...equipmentSlots[i]};
@@ -98,6 +198,7 @@ function prepare(p: Profile) {
         }
       }
     }
+    if (avatarChanged && avatarPct) next.avatarMainStatPct = avatarPct.reduce((sum, v) => sum + v, 0);
     if (levels) next.itemAvgLevel=Math.floor((p.gear.reduce((s,g)=>s+g.level,0)+levels)*100/p.gear.length)/100;
     return next;
   }
@@ -127,7 +228,101 @@ function prepare(p: Profile) {
     const extra:EquipmentSlotSpec={slotType:"연마 비교",polishingEffects:old?[next,{...old,value:-old.value}]:[next]};
     return compare({...base,equipmentSlots:[...base.equipmentSlots!,extra]}).gain;
   }
-  return {base,before,change,compare,roll,polish};
+  function infer(): InferredExtras {
+    let unexpBaseAtkPct = 0;
+    let apiMainStatInflationPct: number | null = null;
+    try {
+      const cal = calibrate(base, p.power, EQUIPPED_COEFFS);
+      unexpBaseAtkPct = Math.round(cal.inferredParameter * 10000) / 100;
+      const apiAtk = p.combat?.profileAttackPower;
+      if (apiAtk && apiAtk > 0) {
+        const calibrated = calculateCombatPower(base, EQUIPPED_COEFFS, cal);
+        const eqAtk = calibrated.effectiveBaseAttackPower;
+        if (eqAtk > 0) {
+          let agAtkPct = 0;
+          for (const eff of base.arkGrid?.gemEffects ?? []) {
+            if (eff.name.replace(/\s/g, "") === "공격력" && eff.isPercent !== false) agAtkPct += eff.value;
+          }
+          const finalMult = 1 + ((base.attackContext?.finalPct ?? 0) + agAtkPct) / 100;
+          const finalFlat = base.attackContext?.finalFlat ?? 0;
+          const basicEq = eqAtk / finalMult - finalFlat;
+          const basicApi = apiAtk / finalMult - finalFlat;
+          if (basicEq > 0 && basicApi > 0) {
+            const amp = 1 + (base.attackAmplification ?? 0) / DEFAULT_COEFFICIENTS.attackAmplificationDivisor;
+            const totalBasePct = calibrated.visibleBaseAttackPctBonus + cal.inferredParameter;
+            const orbRule = base.orbSpec?.name?.includes("뇌운")
+              ? DEFAULT_COEFFICIENTS.orb?.flatBaseAtkByName?.["뇌운의 보주"] : undefined;
+            const orbFlat = orbRule
+              ? Math.floor(orbRule.base + orbRule.perParadisePower * (base.orbSpec?.paradisePower ?? 0) + 1e-9)
+              : 0;
+            let flatExtra = orbFlat;
+            for (const sl of base.equipmentSlots ?? []) {
+              for (const ln of [...(sl.polishingEffects ?? []), ...(sl.magicInfusions ?? [])]) {
+                if (ln.name.replace(/\s/g, "") === "기본공격력" && ln.isPercent === false) flatExtra += ln.value;
+              }
+            }
+            const pureEq = basicEq / (amp * (1 + totalBasePct)) - flatExtra;
+            const pureApi = basicApi / (amp * (1 + totalBasePct)) - flatExtra;
+            if (pureEq > 0 && pureApi > 0) {
+              const avatar = base.avatarMainStatPct ?? 0;
+              const dms = ((pureApi / pureEq) ** 2 - 1) * (100 + avatar);
+              apiMainStatInflationPct = Math.round(dms * 100) / 100;
+            }
+          }
+        }
+      }
+    } catch {
+      unexpBaseAtkPct = 0;
+    }
+    const petHint = unexpBaseAtkPct < 0.35 ? "끓어오르는 힘 미보유 추정"
+      : unexpBaseAtkPct < 0.65 ? "희귀 이상 추정 (동료 포함)"
+      : unexpBaseAtkPct < 0.95 ? "희귀·영웅 또는 동료 합산 추정"
+      : "전설 가능 (동료 합산)";
+    return { unexpBaseAtkPct, apiMainStatInflationPct, petHint };
+  }
+  function simulateNaesil(delta: NaesilDelta) {
+    const inferred = infer();
+    const cal = {
+      couplingMode: "base_atk_pct" as const,
+      inferredParameter: inferred.unexpBaseAtkPct / 100,
+      observedCombatPower: p.power
+    };
+    const nextCtx = { ...(base.attackContext ?? {}) };
+    nextCtx.basePct = (nextCtx.basePct ?? 0) + (delta.baseAtkPctDelta ?? 0);
+    nextCtx.mainFlat = (nextCtx.mainFlat ?? 0) + (delta.mainFlatDelta ?? 0);
+    const cs = { ...(base.combatStats ?? {}) };
+    if (delta.combatStatDelta) cs.prowess = (cs.prowess ?? 0) + delta.combatStatDelta;
+    const gemEffects = (base.arkGrid?.gemEffects ?? []).map(eff => ({ ...eff }));
+    const addGemEffect = (targetName: string, deltaVal: number | undefined) => {
+      if (!deltaVal) return;
+      const existing = gemEffects.find(eff => eff.name.replace(/\s/g, "") === targetName.replace(/\s/g, ""));
+      if (existing) existing.value += deltaVal;
+      else gemEffects.push({ category: "ark_grid", name: targetName, value: deltaVal, isPercent: true });
+    };
+    addGemEffect("보스 피해", delta.arkGridBossPctDelta);
+    addGemEffect("추가 피해", delta.arkGridAddPctDelta);
+    addGemEffect("공격력", delta.arkGridAtkPctDelta);
+    const next: CombatPowerInput = {
+      ...base,
+      avatarMainStatPct: Math.max(0, (base.avatarMainStatPct ?? 0) + (delta.mainStatPctDelta ?? 0)),
+      attackContext: nextCtx,
+      combatStats: cs,
+      arkGrid: { ...(base.arkGrid ?? {}), gemEffects },
+      ...(delta.orb !== undefined ? { orbSpec: delta.orb } : {})
+    };
+    const baseCal = calculateCombatPower(base, EQUIPPED_COEFFS, cal);
+    const nextCal = calculateCombatPower(next, EQUIPPED_COEFFS, cal);
+    const ratio = baseCal.unroundedTotal > 0 ? nextCal.unroundedTotal / baseCal.unroundedTotal : 1;
+    const orbBefore = baseCal.breakdown.orbFlatCombatPower ?? 0;
+    const orbAfter = nextCal.breakdown.orbFlatCombatPower ?? 0;
+    const multBefore = baseCal.unroundedTotal - orbBefore;
+    const multAfter = nextCal.unroundedTotal - orbAfter;
+    const powerRaw = multBefore > 0 ? Math.max(0, p.power - orbBefore) * (multAfter / multBefore) + orbAfter : p.power;
+    const power = roundHalfUp2(powerRaw);
+    const gain = roundHalfUp2(power - p.power);
+    return { power, gain, percent: p.power > 0 ? (powerRaw - p.power) * 100 / p.power : 0, ratio };
+  }
+  return {base,before,change,compare,roll,polish,infer,simulateNaesil};
 }
 const cache=new WeakMap<Profile, ReturnType<typeof prepare>>();
 export function dealer(p:Profile) {

@@ -3,7 +3,8 @@ import { bestCosts, initialRefining, type Refining, type RefinementCost } from "
 export { expectedTries, refineCost } from "./refine";
 import { coresPerTry, fee, phaseStep } from "./infusion";
 import { estimate } from "./power";
-import { isRelic, isWeapon, Market, Profile, Quote, Upgrade } from "./types";
+import { coreSteps } from "./dealer";
+import { isProgress, isRelic, isWeapon, Market, Profile, Quote, Upgrade } from "./types";
 
 function phaseCost(row: Upgrade, market: Market, owned: boolean): Quote {
   const special = isRelic(row.index);
@@ -36,6 +37,33 @@ export function quote(p: Profile, market: Market, row: Upgrade, owned: boolean,
       };
     }
     case "slot": return { gold: null, detail: "각인 비법서와 실링 소모 · " + steps + "단계 확정 성장" };
+    case "core": {
+      const core = p.combat?.arkGrid?.cores?.[row.index];
+      const list = core ? coreSteps(core.name) : [];
+      const cur = list[row.from], nxt = list[row.to];
+      return {
+        gold: null,
+        detail: (cur ? cur.label : "") + " → " + (nxt ? nxt.label : row.to) + " · 젬 가공·구매 비용 직접 입력"
+      };
+    }
+    case "avatar": {
+      const info = p.avatarSlots?.[row.index];
+      if (p.avatarSlots?.length === 4 && info) {
+        const grade = row.to >= 2 ? "전설" : "영웅";
+        const entry = market.avatars?.[info.slot + ":" + grade];
+        return {
+          gold: entry ? Math.round(entry.price) : null,
+          detail: entry
+            ? `${p.job} ${grade} ${info.slot} 최저가 · ${entry.name}`
+            : `${p.job} ${grade} ${info.slot} 거래소 시세 없음 (직접 입력)`,
+          source: entry ? "거래소 최저가" : undefined
+        };
+      }
+      return {
+        gold: null,
+        detail: "아바타 주스탯 +" + row.from + "% → +" + row.to + "% (부위별 최대 2%, 합계 최대 8%)"
+      };
+    }
     case "phase": {
       const cost=phaseCost(row,market,owned);
       if (p.role==="dealer" && p.gear.find(g=>g.id===row.index)?.effects?.length)
@@ -69,7 +97,7 @@ export function evaluate(p: Profile, market: Market, row: Upgrade, owned: boolea
   const cost = quote(p, market, row, owned, settings, reuse, computed);
   const gold = manual ?? cost.gold;
   const value = manual ?? (cost.value === undefined ? gold : cost.value);
-  const efficiency = row.kind !== "polish" && value !== null && result.gain > 0 ? value / result.gain : null;
+  const efficiency = !isProgress(row.kind) && value !== null && result.gain > 0 ? value / result.gain : null;
   return { ...row, ...result, ...cost, manual: manual !== undefined, gold, value, efficiency };
 }
 

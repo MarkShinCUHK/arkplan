@@ -27,12 +27,27 @@ const toolList = [
 type ToolId = (typeof toolList)[number]["id"];
 type ViewId = "home" | "main" | "gems" | "infuse" | "polish" | "craft";
 
-function toolFromUrl(): ViewId {
+function syncUrlWith(next: ViewId, charName?: string, replace = false) {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (charName) url.searchParams.set("name", charName);
+  else url.searchParams.delete("name");
+  const param = charName
+    ? (next === "main" || next === "home" ? null : next)
+    : (next === "main" ? "refine" : next === "home" ? null : next);
+  if (param) url.searchParams.set("tool", param);
+  else url.searchParams.delete("tool");
+  const target = url.pathname + url.search + url.hash;
+  if (replace) window.history.replaceState(null, "", target);
+  else window.history.pushState(null, "", target);
+}
+
+function viewFromUrl(hasName: boolean): ViewId {
   if (typeof window === "undefined") return "home";
   const key = new URLSearchParams(window.location.search).get("tool");
-  if (key === "refine") return "main";
   if (key === "gems" || key === "infuse" || key === "polish" || key === "craft") return key;
-  return "home";
+  if (key === "refine") return "main";
+  return hasName ? "main" : "home";
 }
 
 function Notice({ hidden, dismiss }: { hidden: boolean; dismiss: (hide: boolean) => void }) {
@@ -85,10 +100,13 @@ function Basis({ onClose }: { onClose: () => void }) {
         <p>장비 16부위 기본 능력치, 장비 기본 효과 %, 공격 증폭력, 기본 공격력(뇌운의 보주 포함), 혼돈의 별, 보석·각인·아크 그리드 효과를 합산해 강화 전후 비율을 구합니다. Open API 공격력의 미노출 주스탯 오차 영향을 받지 않습니다.</p>
         <p>서포터는 기존 로아스플릿 추정식으로 변경 전후 배율을 비교합니다. 재련은 (10,000 + 변경 후 증폭력 합계)를 (10,000 + 현재 합계)로 나눈 뒤 0.974제곱합니다.</p>
         <p>표의 각 행은 단독 변경 기준입니다. 여러 항목을 담으면 같은 종류 능력치와 각인 효과를 합친 뒤 다시 계산합니다.</p>
-        <h3>연마 · 각인 슬롯 (비골드)</h3>
+        <h3>내실 (연마 · 각인 슬롯 · 보주 · 펫 · 동료)</h3>
         <p>연마는 동일 티어·등급·부위 장비를 쓰며 단계당 아이템 레벨 +5, 딜러는 장비 수치표를 우선 씁니다. 표에 없거나 서포터는 25레벨당 기본 능력치 약 15% 상승으로 계산합니다. 고대 연마 탭에서 특수 효과와 변환 비용을 따로 볼 수 있습니다.</p>
         <p>각인 슬롯은 비법서와 실링으로 올리며, 유물 각인서 5권 읽기 단계와 별개입니다. 계수가 확인되지 않은 각인은 추천에서 뺍니다.</p>
+        <p>내실 탭에서는 현재 보유 중인 동료(전설 +0.10% · 영웅 +0.08%)와 펫 특기 도감(끓어오르는 힘 · 우월한 유전자)을 직접 입력해 브라우저에 저장한 뒤 보주·낙원력·카드 스탯 변화와 함께 비교할 수 있습니다.</p>
         <h3>골드 강화</h3>
+        <p>아바타는 착용 중인 무기·머리·상의·하의 부위 중 주스탯 2% 미만인 부위만 골라 직업별 공식 거래소 최저가(영웅 1% · 전설 2%)를 불러와 비교합니다. 상하의 일체형 세트는 상의·하의로 절반씩 나눠 계산합니다.</p>
+        <p>아크 그리드는 코어 등급·포인트 상승량을 비교할 수 있으며, 젬 가공·구매 평균 골드 데이터는 준비 중이라 가격을 직접 입력합니다.</p>
         <p>재련은 미사용, 매번 사용, 시도별 선택의 평균 비용을 비교합니다. 성공률은 단계마다 고정하며 선택 재료를 넣으면 성공률과 장인의 기운 증가량이 두 배가 됩니다. 기본 증가량은 성공률 ÷ 2.15 소수 둘째 자리 버림입니다.</p>
         <p>추가 골드는 보유 재료를 뺀 금액입니다. 효율(1당 골드)은 시세로 계산하며, 장인의 기운은 0%부터 시작합니다. 위 항목부터 보유 재료를 빼므로 실제 비용과 다를 수 있습니다.</p>
         <p>마력 주입은 경험치 0부터 계산합니다. 딜러는 확인된 저장 옵션도 위상에 맞춰 올리고, 서포터는 위상 기본 효과만 반영합니다.</p>
@@ -134,14 +152,7 @@ export default function GrowthPlanner() {
   const invalid = !loaded && belowCurrent(goal, profile?.power);
 
   function syncUrl(next: ViewId, replace = false) {
-    if (typeof window === "undefined" || loaded) return;
-    const url = new URL(window.location.href);
-    const param = next === "main" ? "refine" : next === "home" ? null : next;
-    if (param) url.searchParams.set("tool", param);
-    else url.searchParams.delete("tool");
-    const target = url.pathname + url.search + url.hash;
-    if (replace) window.history.replaceState(null, "", target);
-    else window.history.pushState(null, "", target);
+    syncUrlWith(next, loaded?.data.profile.name, replace);
   }
 
   function openStandaloneTool(id: ToolId) {
@@ -150,20 +161,21 @@ export default function GrowthPlanner() {
     else if (id === "infuse") compare();
     else if (id === "polish") showPolish();
     else setView("craft");
-    syncUrl(id === "refine" ? "main" : id);
+    syncUrlWith(id === "refine" ? "main" : id, loaded?.data.profile.name);
   }
 
   function goHome() {
     setLoaded(undefined);
     setView("home");
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("tool");
-      window.history.pushState(null, "", url.pathname + url.search + url.hash);
-    }
+    syncUrlWith("home", undefined);
   }
 
   useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    const params = new URLSearchParams(window.location.search);
+    const initialName = params.get("name")?.trim() ?? "";
+    const initial = viewFromUrl(!!initialName);
     const frame = requestAnimationFrame(() => {
       try {
         setDark(localStorage.getItem("arkplan-theme") === "dark");
@@ -171,21 +183,43 @@ export default function GrowthPlanner() {
       } catch {
         setHidden(false);
       }
-      const initial = toolFromUrl();
       if (initial !== "home") {
         if (initial === "infuse") setTool({ version: 1 });
         if (initial === "polish") setPolish({});
         setView(initial);
       }
+      if (initialName) {
+        setName(initialName);
+        setBusy(true);
+        fetch("/api/growth?name=" + encodeURIComponent(initialName), { signal: controller.signal })
+          .then(async res => {
+            const payload = await res.json() as Snapshot | { error?: string };
+            if (cancelled) return;
+            if (!res.ok || !("profile" in payload) || !payload.profile?.power) {
+              setView("home");
+              syncUrlWith("home", undefined, true);
+              return;
+            }
+            setLoaded({ data: payload, goal: initialGoal, version: 1 });
+            setView(initial === "home" ? "main" : initial);
+          })
+          .catch(() => { if (!cancelled) setView("home"); })
+          .finally(() => { if (!cancelled) setBusy(false); });
+      }
     });
     const onPop = () => {
-      const next = toolFromUrl();
+      const popParams = new URLSearchParams(window.location.search);
+      const popName = popParams.get("name")?.trim() ?? "";
+      const next = viewFromUrl(!!popName);
       if (next === "infuse") setTool(prev => prev ?? { version: 1 });
       if (next === "polish") setPolish(prev => prev ?? {});
+      if (!popName) setLoaded(undefined);
       setView(next);
     };
     window.addEventListener("popstate", onPop);
     return () => {
+      cancelled = true;
+      controller.abort();
       cancelAnimationFrame(frame);
       window.removeEventListener("popstate", onPop);
     };
@@ -208,28 +242,23 @@ export default function GrowthPlanner() {
     setBusy(false);
     if (result?.status !== "ready" || (!loaded && belowCurrent(goal, result.data.profile.power))) return;
     if (loaded && loaded.data.profile.name !== result.data.profile.name) setRefining(initialRefining);
-    if (!loaded) {
-      setView("main");
-      if (typeof window !== "undefined") {
-        const url = new URL(window.location.href);
-        url.searchParams.delete("tool");
-        window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-      }
-    }
+    const nextView = !loaded ? "main" : view;
+    if (!loaded) setView("main");
+    syncUrlWith(nextView, result.data.profile.name);
     setLoaded(prev => ({ data: result.data, goal: prev ? initialGoal : goal, version: (prev?.version ?? 0) + 1 }));
   }
 
   function compare(slot?: number, phase?: number) {
     setTool(prev => !prev || slot ? { slot, phase, version: (prev?.version ?? 0) + 1 } : prev);
     setView("infuse");
-    if (!loaded) syncUrl("infuse");
+    syncUrlWith("infuse", loaded?.data.profile.name);
     if (slot) requestAnimationFrame(() => document.getElementById("tools")?.scrollIntoView({block: "start"}));
   }
 
   function showPolish(slot?: number, line?: number) {
     if (!polish || slot !== undefined) setPolish({ slot, line });
     setView("polish");
-    if (!loaded) syncUrl("polish");
+    syncUrlWith("polish", loaded?.data.profile.name);
     if (slot !== undefined) requestAnimationFrame(() => document.getElementById("tools")?.scrollIntoView({block: "start"}));
   }
 
@@ -239,7 +268,7 @@ export default function GrowthPlanner() {
     <div className={s.feedback} id="name-feedback" role="status" aria-live="polite">
       {check?.status === "checking" && <span><LoaderCircle size={15} />캐릭터 확인 중</span>}
       {check?.status === "error" && <span className={s.over}>{check.message}</span>}
-      {profile && profile !== loaded?.data.profile && <span className={s.verified}>
+      {profile && profile.name !== loaded?.data.profile.name && <span className={s.verified}>
         <CircleCheck size={16} />{profile.name} · 현재 전투력 {power(profile.power)}
       </span>}
       {invalid && <span className={s.over} id="target-warning">현재 전투력 이상의 목표를 입력해 주세요.</span>}
@@ -325,10 +354,10 @@ export default function GrowthPlanner() {
           {!loaded && <button type="button" className={s.backHome} onClick={goHome}>
             <ArrowLeft size={16} />검색으로
           </button>}
-          <button aria-pressed={view === "main"} onClick={() => { setView("main"); if (!loaded) syncUrl("main"); }}>
+          <button aria-pressed={view === "main"} onClick={() => { setView("main"); syncUrl("main"); }}>
             {loaded ? <><TrendingUp size={17} />스펙업 비교</> : <><Hammer size={17} />슬롯 재련</>}
           </button>
-          <button aria-pressed={view === "gems"} onClick={() => { setView("gems"); if (!loaded) syncUrl("gems"); }}>
+          <button aria-pressed={view === "gems"} onClick={() => { setView("gems"); syncUrl("gems"); }}>
             <Gem size={17} />{loaded ? "보석" : "보석 합성"}
           </button>
           <button aria-pressed={view === "infuse"} onClick={() => compare()}>
@@ -337,7 +366,7 @@ export default function GrowthPlanner() {
           <button aria-pressed={view === "polish"} onClick={() => showPolish()}>
             <Sparkles size={17} />고대 연마
           </button>
-          <button aria-pressed={view === "craft"} onClick={() => { setView("craft"); if (!loaded) syncUrl("craft"); }}>
+          <button aria-pressed={view === "craft"} onClick={() => { setView("craft"); syncUrl("craft"); }}>
             <Factory size={17}/>영지 제작
           </button>
         </div>}

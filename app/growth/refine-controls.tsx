@@ -15,25 +15,27 @@ const actions = [
 
 export function Inventory({market, settings, update}: Controls) {
   const sum = supplies.filter(k=>settings.stock[k]).length;
+  const hasAny = sum > 0 || Object.keys(settings.prices).length > 0;
   const prices = {...market.prices, ...settings.prices};
   const box = [3*(prices["위대한 불씨"]??0),9*(prices["위대한 바늘"]??0)];
   function set(k: Supply, input: string, field: "stock" | "prices") {
     const next = { ...settings[field] };
-    const amount = field === "stock" ? Number(digits(input)) : Number(input);
+    const raw = field === "stock" ? Number(digits(input)) : Number(input);
+    const amount = Math.min(999_999_999, raw);
     if (amount > 0 && Number.isFinite(amount)) next[k] = amount;
     else delete next[k];
     update({ ...settings, [field]:next });
   }
   return <details className={f.storage}>
     <summary><PackageOpen size={17}/>현재 보유 재료 입력
-      <span>{sum ? sum+"종 입력됨" : ""}</span><ChevronDown size={16}/></summary>
+      <span className={sum ? f.stockDone : f.stockNeed}>{sum ? sum+"종 입력됨" : "입력 필요"}</span><ChevronDown size={16}/></summary>
     <div className={f.inventory}>
       <div><span>재료</span><span>보유량</span><span>개당 G</span></div>
       {supplies.map(k=><div key={k}>
         <span>{k.replace(/생명의 |루멘테르 |위대한 /g,"")}</span>
         <input inputMode="numeric" aria-label={k+" 보유량"} placeholder="0"
           value={settings.stock[k] ? num(settings.stock[k]!) : ""} onChange={e=>set(k,e.target.value,"stock")}/>
-        <input type="number" min="0" step="any" aria-label={k+" 개당 골드"}
+        <input type="number" min="0" max="999999999" step="any" aria-label={k+" 개당 골드"}
           placeholder={market.prices[k]?.toString() ?? "미수신"}
           value={settings.prices[k] ?? ""} onChange={e=>set(k,e.target.value,"prices")}/>
       </div>)}
@@ -46,7 +48,7 @@ export function Inventory({market, settings, update}: Controls) {
       <p>{box[0]===box[1] ? "두 선택의 구매가가 같습니다." :
         "둘 다 필요하다면 "+(box[0]>box[1]?"불씨":"바늘")+"의 구매가가 "+money(Math.abs(box[0]-box[1]))+" 더 높습니다."} 귀속 재료로 판매는 불가합니다.</p>
     </div>}
-    <button type="button" onClick={()=>update({...settings, stock:{}, prices:{}})}>
+    <button type="button" className={f.resetStock} disabled={!hasAny} onClick={()=>update({...settings, stock:{}, prices:{}})}>
       <RotateCcw size={14}/>보유량·단가 초기화
     </button>
   </details>;
