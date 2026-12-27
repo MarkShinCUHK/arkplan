@@ -30,6 +30,8 @@ export type Equipment = {
   attack: number;
   main: number;
   extraMain: number;
+  vitality?: number;
+  phasePct?: number;
 };
 
 export type Engraving = { name: string; slot: number; book: number };
@@ -51,6 +53,13 @@ export type GridCore = {
 };
 
 export type Profile = {
+  evidence?: {
+    rosterLevel: number;
+    health: number;
+    baseHealth: number;
+    healthPct: number;
+    points: number[];
+  };
   grid?: { cores: GridCore[]; levels: Record<string, number> };
   combat?: Pick<CombatPowerInput, "characterLevel" | "profileAttackPower" | "profileBaseAttackPower" |
     "combatStats" | "attackContext" | "avatarMainStatPct" | "arkGrid" | "orbSpec">;

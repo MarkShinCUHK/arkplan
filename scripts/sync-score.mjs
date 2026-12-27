@@ -14,7 +14,7 @@ const gear = JSON.parse(read("coeffs/part2-gear-stats-"+coefficients.patchDate+"
 if (coefficients.patchDate!==gear.patchDate || coefficients.gems.poolMode!=="additive") throw Error("Review planner assumptions");
 coefficients.validationMeta.unresolvedNotes = "";
 const files = {};
-for(const name of ["types","calculator","index"]) {
+for(const name of ["types","calculator","index","buildRules","build","roster","experimental"]) {
   files[name+".ts"] = read("packages/formula-js/src/"+name+".ts").replaceAll(/from '(\.\/\w+)\.js'/g,"from '$1'");
 }
 files["defaultCoeffs.ts"] = "import type { CoefficientTable } from './types';\nexport const DEFAULT_COEFFICIENTS: CoefficientTable = "+JSON.stringify(coefficients,null,2)+";";

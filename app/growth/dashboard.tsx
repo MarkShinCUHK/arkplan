@@ -1,3 +1,4 @@
+import { previewScore } from "@/lib/growth/projection";
 import { coreSteps, dealerVersion } from "@/lib/growth/dealer";
 import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import Image from "next/image";
@@ -188,6 +189,9 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   const rows = comparisonRows(groups, recommended, mode, targets, limit);
   const coreRows = rows.filter(r=>r.kind==="core");
   const plan = total(p, chosen);
+  const [compareScore,setCompareScore] = useState(false);
+  const betaScore = useMemo(() => compareScore && chosen.length ? previewScore(p,chosen) : null,
+    [compareScore,p,chosen]);
   const unreachable = !customized && planner && target !== null && target > planner.maximum;
   const unpriced = !customized && inverse && eligible.some(r => !isProgress(r.kind) && r.gold == null && pinned[r.id] === undefined);
   const filtered = rows.filter(r =>
@@ -634,6 +638,17 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
               </> : !invalid && <>
                 <div>변경 후 전투력<b>{power(plan.power)}</b></div>
                 <div>상승량<b className={s.gain}>+{power(plan.gain)}</b></div>
+                {!!chosen.length && <details className={s.scorePreview} open={compareScore}
+                  onToggle={e=>setCompareScore(e.currentTarget.open)}>
+                  <summary>새 전투력 계산식 비교 · 베타</summary>
+                  {!compareScore ? null : betaScore ? <>
+                    <div>기존 상승량<b>+{power(plan.gain)}</b></div>
+                    <div>새 식 상승량<b>{betaScore.gain>0?"+":""}{power(betaScore.gain)}</b></div>
+                    <div>새 식 적용 시<b>{power(betaScore.power)}</b></div>
+                    <p>lostark-score로 추정한 현재값 {power(betaScore.baseline)}에서 계산한 상승량을 공식 전투력에 더했습니다. 추천과 비용은 기존 기준입니다.</p>
+                  </> : <p>{chosen.some(row=>row.gridSwap) ? "젬 교체 기댓값이 포함된 계획은 비교할 수 없습니다." :
+                    "보석·장비 정보가 부족하거나 공격력과 전투력을 재현하기 어려운 세팅입니다. 기존 추정치를 참고하세요."}</p>}
+                </details>}
                 {plan.value!==plan.gold && <div>재료 포함 총액<b>{money(plan.value)}</b></div>}
                 <div>{inverse && !customized && !dealerMode ? "최소 추가 골드" : "추가 골드"}
                   <b>{plan.missing ? "가격 확인 필요" : num(plan.gold) + " G"}</b></div>

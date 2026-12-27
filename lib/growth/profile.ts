@@ -68,6 +68,7 @@ function equipment(data: Armory): Equipment[] {
       const title = plain(field.value.Element_000);
       const body = plain(field.value.Element_001);
       if (title === "기본 효과") {
+        entry.vitality = amount(body, /체력\s*\+(\d+)/);
         entry.attack = amount(body, /무기 공격력\s*\+(\d+)/);
         entry.main = amount(body, /(?:힘|민첩|지능)\s*\+(\d+)/);
       }
@@ -90,6 +91,7 @@ function equipment(data: Armory): Equipment[] {
         entry.amplification = amount(body, /공격 증폭력\s*\+(\d+)/);
       }
       if (title.includes("위상")) entry.phase = amount(title, /위상\s*(\d+)단계/);
+      if (title.includes("위상 기본 효과")) entry.phasePct = amount(body, /기본 공격력\s*\+([\d.]+)%/);
       if (title.includes("마력 주입 효과")) {
         entry.effects = parseEffects(field.value.Element_001 ?? "");
         const values = Array.from(body.replaceAll(",", "").matchAll(/\+([\d.]+)/g), m => Number(m[1]));
@@ -186,7 +188,7 @@ export function parseProfile(html: string): Profile {
   const role = ["절실한 구원", "만개", "축복의 오라", "해방자"].includes(style) ? "support" : "dealer";
   return {
     name, power, level, gear, ...equipped, engravings, style, role,
-    ...profileFields($,data,style,role),
+    ...profileFields($,data,style),
     server: $(".profile-character-info__server").first().text().replace("@", "").trim(),
     job: $(".profile-character-info__img img").first().attr("alt") ?? "",
     portrait: portrait.startsWith("https://cdn-lostark.game.onstove.com/armory/") ? portrait : ""
@@ -202,7 +204,7 @@ export async function fetchProfile(name: string) {
   if (!res.ok) throw new Error("Armory unavailable");
   return parseProfile(await res.text());
 }
-function profileFields($: ReturnType<typeof load>, data: Armory, style: string, role: Profile["role"]) {
+function profileFields($: ReturnType<typeof load>, data: Armory, style: string) {
   function box(item: Record<string, Field | null> | undefined, key: string) {
     for (const field of Object.values(item ?? {})) {
       if (field?.type !== "ItemPartBox" || typeof field.value !== "object") continue;
@@ -299,7 +301,18 @@ function profileFields($: ReturnType<typeof load>, data: Armory, style: string, 
     levels[label.split("Lv.")[0].trim()] = amount(label,/Lv\.\s*(\d+)/);
   });
   const grid = {cores:gridCores,levels};
-  if (role==="support") return {grid};
+  const invested = new Map<string,number>();
+  $(".item__info .name").each((_,el)=>{
+    const price = $(el).siblings(".point").text();
+    if (price.includes("포인트")) invested.set($(el).text().trim(), amount(price, /(\d+)\s*포인트/));
+  });
+  const evidence = {
+    rosterLevel:amount($(".level-info").text(), /원정대 레벨\s*Lv\.(\d+)/),
+    health:amount(basic,/최대 생명력\s*(\d+)/),
+    baseHealth:amount(basic,/체력으로 최대 생명력이\s*(\d+)/),
+    healthPct:amount(basic,/활성력으로 최대 생명력이\s*([\d.]+)%/),
+    points:["치명","특화","신속","기량"].map(k=>invested.get(k)??-1)
+  };
   const gemEffects = list.find(".effect_list > li").toArray().map(el=>({
     category:"ark_grid", name:$(el).children("span").text().split("Lv.")[0].trim(),
     value:amount($(el).find(".gem-tooltip").text(),/\+([\d.]+)%/)
@@ -311,8 +324,9 @@ function profileFields($: ReturnType<typeof load>, data: Armory, style: string, 
     combatStats:{crit:stat("치명"),specialization:stat("특화"),swiftness:stat("신속"),prowess:stat("기량")},
     avatarMainStatPct, attackContext:{finalFlat,finalPct:Math.round(finalPct*10000)/10000,weaponFlat,weaponPct}, arkGrid:{cores,gemEffects},
     orbSpec:orb ? { name:plain(orb.Element_000?.value),
+      season:amount(plain(box(orb,"보주 효과")),/시즌\s*(\d+)/),
       paradisePower:amount(plain(box(orb,"보주 효과")),/낙원력\s*[:：]\s*(\d+)/),
       fixedDamage:amount(plain(box(orb,"보주 효과")),/(\d+)(?:의)?\s*(?:추가\s*)?고정 피해/) } : null
   };
-  return {combat,gemBasePct,avatarSlots,grid};
+  return {combat,gemBasePct,avatarSlots,grid,evidence};
 }
