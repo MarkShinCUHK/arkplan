@@ -1,4 +1,4 @@
-// Generated from lostark-score 05d983a6d671ee7ca8489f3b1c307b110180038f by scripts/sync-score.mjs
+// Generated from lostark-score 090291b055687d6109fa7305a35d5952d558aeb6 by scripts/sync-score.mjs
 // 2026-12-23 Part 2, experimental. Values in basis points unless noted.
 export const BUILD_RULES = {
   // Dec 27: empirical weights for ambiguous AP inversions, not damage bonuses.
@@ -21,9 +21,11 @@ export const BUILD_RULES = {
     gainFit: 1.5,
     stepSd: 1,
     stepMax: 16,
+    // Members of one roster settle within this many points of its main stat.
+    mainSlack: 10,
     // Companion bonus in basis points, by share of rosters whose AP settles the state.
     companion: new Map([[0,.021],[34,.026],[36,.005],[44,.228],[50,.176],[54,.073],[56,.021],[60,.052],[62,.031],[64,.031],
-      [66,.005],[68,.005],[70,.036],[72,.021],[74,.026],[76,.010],[80,.047],[82,.005],[84,.031],[86,.005],[90,.078],[92,.005],[96,.010],[98,.010],[102,.010],[110,.005]]),
+      [66,.005],[68,.005],[70,.036],[72,.021],[74,.026],[76,.010],[78,.009],[80,.047],[82,.005],[84,.031],[86,.005],[90,.078],[92,.005],[96,.010],[98,.010],[102,.010],[108,.003],[110,.005]]),
     // Main-percentage gene, with the basic attack genes seen alongside it.
     genes: {
       1:{early:.2,late:.84,base:[[100,.92],[70,.05],[40,.01],[0,.02]]},
@@ -71,6 +73,8 @@ export const BUILD_RULES = {
   // Seven rosters solved from AP alone: five give 1.080000 +/- 1e-6.
   estherWeapon: 1.08,
   amplificationDivisor: 14000,
+  // Basic attack percentage that each gem adds, by level. A shared collection of 11 repeats it.
+  gemAttack: {6:.45, 7:.6, 8:.8, 9:1, 10:1.2, 11:1.4, 12:1.6} as Record<number,number>,
   gem: {4:248, 5:301, 6:357, 7:416, 8:477, 9:542, 10:610, 11:682, 12:719} as Record<number,number>,
   infusion: [
     [[11,15,18,37,50],[8,11,14,37,50]],

@@ -1,4 +1,4 @@
-// Generated from lostark-score 05d983a6d671ee7ca8489f3b1c307b110180038f by scripts/sync-score.mjs
+// Generated from lostark-score 090291b055687d6109fa7305a35d5952d558aeb6 by scripts/sync-score.mjs
 import { gridParts, ownMain, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 
@@ -31,17 +31,45 @@ export interface ProfileEvidence {
  * 160 means the pet line is absent. It does not say whether CP lost it too: that
  * needs AP and health, see resolveRoster. Permanent health is 1.4 or 2.
  */
-export function missingStatBonus(offsets: readonly number[], healthRate: number): MissingStats {
+export function missingStatBonus(offsets: readonly number[], healthRate: number,
+  potions?: readonly (number|null)[]): MissingStats {
   if (offsets.length!==4 || !offsets.every(Number.isFinite)) throw new RangeError('Invalid combat offsets');
+  const stated=cardStats(offsets,potions);
+  if (stated && stated.every(n=>n===0)) return petHealthAbsent(healthRate) && petStatAbsent(offsets) ? 335 : 175;
   const lines=offsets.slice(0,3);
   // 36 is a cap only when lines repeat it. Mixed with 32 it is a young roster on its way.
   const capped=Math.max(lines.filter(n=>n===28 || n===32).length,lines.filter(n=>n===36).length);
-  const petHealthGone=healthRate<.05 || Math.abs(healthRate-6)<.05 || (healthRate>2.05 && healthRate<3) ||
+  const petHealthGone=petHealthAbsent(healthRate);
+  // The pet can raise any line, prowess included.
+  if (!stated && (capped===3 || (capped>=2 && [28,32,36,40].includes(offsets[3])))) return petHealthGone && offsets.every(n=>n<=40) ? 335 : 175;
+  return offsets.every(n=>n>=40 && n<=90) && petHealthGone ? 160 : 0;
+}
+
+/** No pet health in this percentage. */
+function petHealthAbsent(healthRate:number): boolean {
+  return healthRate<.05 || Math.abs(healthRate-6)<.05 || (healthRate>2.05 && healthRate<3) ||
     // Only a 12% food over a profile that lost its roster effects.
     (healthRate>12.05 && healthRate<12.35) || Math.abs(healthRate-8)<.05;
-  // The pet can raise any line, prowess included.
-  if (capped===3 || (capped>=2 && [28,32,36,40].includes(offsets[3]))) return petHealthGone && offsets.every(n=>n<=40) ? 335 : 175;
-  return offsets.every(n=>n>=40 && n<=90) && petHealthGone ? 160 : 0;
+}
+
+/**
+ * Card collection in crit, spec and haste, from the potion amounts the stat tooltips
+ * state. A finished collection gives 44, 43 and 45. Prowess states 0 whatever was drunk,
+ * so it cannot be split. Null when a tooltip is missing or the lines do not add up.
+ */
+export function cardStats(offsets: readonly number[], potions?: readonly (number|null)[]): number[] | null {
+  if (!potions || offsets.length!==4 || potions.length<3 || staleStats(offsets)) return null;
+  const rest=offsets.slice(0,3).map((n,i)=>potions[i]==null ? NaN : n-potions[i]!);
+  if (!rest.every(Number.isFinite)) return null;
+  const top=Math.max(...offsets), index=offsets.indexOf(top);
+  if (index<3 && !petStatAbsent(offsets)) {
+    // The raised line keeps about as many card points as the other two.
+    const others=rest.filter((_,i)=>i!==index), like=(others[0]!+others[1]!)/2;
+    const pet=PET_STATS.find(n=>Math.abs(rest[index]!-n-like)<=9);
+    if (pet==null) return null;
+    rest[index]-=pet;
+  }
+  return rest.every(n=>n>=0 && n<=45) ? rest : null;
 }
 
 /** Health percentages seen without the flat 12000: permanent, pet and food parts. */
@@ -121,6 +149,8 @@ export interface RosterResult {
   buff?: {main:number; weapon:number; mainPct:number};
   /** AP looks one gem level behind the shared gems. Official CP then lags as well. */
   gemStale?: boolean;
+  /** The gem list came back empty, but AP still holds 11 gems of this level. Official CP then counts them too. */
+  gemsHeld?: number;
   /** Score gap to the best state that has another base bonus or main percentage. */
   margin?: number;
 }
@@ -267,6 +297,10 @@ function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near,
   const center=anchor==null ? centers[centers.length>>1] : {mean:anchor,sd:step ? priors.stepSd : priors.anchorSd};
   for (let i=0;i<width;i++) prior[i]=-.5*((H0+i-center.mean)/center.sd)**2;
 
+  // A display that dropped the roster effects holds companions alone. A total that no
+  // companions add up to still has the pet book in it, so nothing was dropped.
+  const dropped=(r:Reading,total:number)=>
+    (r.asleep || r.noGene) && !priors.companion.has(total-r.asleep) ? priors.reading.unlikely : 0;
   type Range=[number,number];
   const range=(x:typeof prep[number], r:typeof prep[number]['list'][number], total:number, mainPct:number):Range|null=>{
     if (r.asleep>total || (r.noGene && mainPct)) return null;
@@ -299,8 +333,9 @@ function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near,
         const span=range(x,r,total-stale,mainPct);
         if (!span) continue;
         any=true;
+        const base=r.score+dropped(r,total);
         for (let h=Math.max(0,span[0]-H0-EDGE);h<=Math.min(width-1,span[1]-H0+EDGE);h++) {
-          const score=H0+h<span[0] || H0+h>span[1] ? r.score+priors.edge : r.score;
+          const score=H0+h<span[0] || H0+h>span[1] ? base+priors.edge : base;
           if (score>best[h]) best[h]=score;
         }
       }
@@ -321,7 +356,7 @@ function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near,
     for (const r of x.list) {
       const span=range(x,r,c.total-c.stale,c.mainPct);
       if (!span || c.main<span[0]-EDGE || c.main>span[1]+EDGE) continue;
-      const score=c.main<span[0] || c.main>span[1] ? r.score+priors.edge : r.score;
+      const base=r.score+dropped(r,c.total), score=c.main<span[0] || c.main>span[1] ? base+priors.edge : base;
       if (!hit || score>hit.score) hit={...r,score};
     }
     return hit;
@@ -434,7 +469,42 @@ export function resolveRoster(all: readonly ProfileEvidence[]): RosterResult[] {
     // With every effect missing, 'off' means the book is in AP and only the pet is not.
     !r.estimate || allMissing(profiles[i]) || !(profiles[i].petInactive || profiles[i].petStatAbsent) || r.pet!=='off' ? r :
       {...r,pet:'unsynced',petAssumed:true,estimate:{...r.estimate,statBonus:cardLoss(profiles[i])+160}});
+  out=heldGems(profiles,shareMain(out));
   return shareCards(profiles,shareGems(profiles,out)).map(({fit:_,...rest})=>rest);
+}
+
+/**
+ * The additive main stat is one figure per roster. A member solved apart from the others
+ * settles a few points off it, because its AP is an integer and because an unfinished card
+ * collection hides less than the 350 a card-less display is credited with.
+ */
+function shareMain(out:Solved[]): Solved[] {
+  const count=new Map<number,number>();
+  for (const r of out) if (r.estimate) count.set(r.estimate.main,(count.get(r.estimate.main) ?? 0)+1);
+  const [first,second]=[...count].sort((a,b)=>b[1]-a[1]);
+  if (!first || first[1]<2 || second?.[1]===first[1]) return out;
+  const near=(e:HiddenState)=>Math.abs(e.main-first[0])<=priors.mainSlack ? {...e,main:first[0]} : e;
+  return out.map(r=>r.estimate ? {...r,estimate:near(r.estimate)} : r);
+}
+
+/**
+ * The API lists gems live, so a member whose gems were just taken off comes back without
+ * any while AP and official CP still hold them. A set of 11 equal gems that fills the gap
+ * to the siblings' state exactly names the old set. The estimate keeps the live, empty one.
+ */
+function heldGems(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] {
+  const shared=out.find(r=>r.estimate && r.fit!=null && r.fit>priors.poorFit)?.estimate;
+  if (!shared) return out;
+  return out.map((r,i)=>{
+    const e=profiles[i];
+    if (!r.estimate || r.fit!=null || e.build.gems.length) return r;
+    const levels=Object.entries(BUILD_RULES.gemAttack).flatMap(([level,basePct])=>{
+      const gems=Array.from({length:11},()=>({level:+level,basePct}));
+      const [next]=solve([{...e,build:{...e.build,gems}}],shared.main,{total:shared.baseBp+100,mainPct:shared.mainPct});
+      return next.estimate?.baseBp===shared.baseBp && (next.fit ?? priors.outlier)>=priors.goodFit ? [+level] : [];
+    });
+    return levels.length===1 ? {...r,gemStale:true,gemsHeld:levels[0]} : r;
+  });
 }
 
 /** Combat stats on display without the pet, and the roster's figure when its members agree. */

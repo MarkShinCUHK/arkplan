@@ -8,6 +8,7 @@ import { normalizeMarket } from "../lib/growth/market";
 import { infusionPower } from "../lib/growth/effect-power";
 import { polishFactor } from "../lib/growth/polish";
 import type { Profile } from "../lib/growth/types";
+import { evaluateBuild } from "../lib/score/experimental";
 
 // Anonymous pre-change totals. Only the shoulder needs individual base stats.
 function support(): Profile {
@@ -92,9 +93,19 @@ test("지원되는 서포터의 각인, 예산, 역산, 연마와 마력 주입�
 });
 
 test("펫 특성이 사라져도 공격력으로 구분되지 않을 때만 묻고, 재선택은 원본과 공식값을 바꾸지 않는다",()=>{
-  const p=support();
-  p.combat!.combatStats!.swiftness!-=160;
-  p.evidence!.health=Math.round(p.evidence!.baseHealth*(1+p.evidence!.healthPct/100));
+  const seen=support();
+  seen.combat!.combatStats!.swiftness!-=160;
+  seen.evidence!.health=Math.round(seen.evidence!.baseHealth*(1+seen.evidence!.healthPct/100));
+  // 공식 전투력이 두 해석 중 하나와 맞으면 묻지 않는다.
+  assert.equal(needsPetChoice(seen),false);
+  assert.equal(scoreModel(seen)?.state.statBonus,160);
+  // 펫 없이도 같은 값이 나오는 캐릭터는 해제 상태로 읽는다.
+  const model=scoreModel(seen)!;
+  const bare={...seen,power:evaluateBuild(model.build,{...model.state,statBonus:0}).power};
+  assert.equal(needsPetChoice(bare),false);
+  assert.equal(scoreModel(bare)?.state.statBonus,0);
+  // 둘 다 0.3% 넘게 벗어나면 추측하지 않고 묻는다.
+  const p={...seen,power:seen.power-55};
   assert.equal(needsPetChoice(p),true);
   assert.equal(previewScore(p,[]),null);
   const on=withPetChoice(p,"on"), off=withPetChoice(p,"off");
@@ -107,7 +118,6 @@ test("펫 특성이 사라져도 공격력으로 구분되지 않을 때만 묻�
   assert.ok(estimate(on,[row]).gain>estimate(off,[row]).gain);
   assert.equal(needsPetChoice(support()),false);
   assert.equal(needsPetChoice({...p,gemsIncomplete:true}),false);
-  assert.equal(needsPetChoice({...p,power:p.power-100}),true);
 });
 
 test("서포터 아크 그리드와 내실 비교가 같은 기준 장비에서 시작한다",()=>{
@@ -127,8 +137,11 @@ test("펫 선택은 함께 누락된 카드 도감 특성을 지우지 않는다
   resolved.gear[1].vitality!+=335;
   assert.equal(needsPetChoice(resolved),false);
   assert.equal(scoreModel(resolved)?.state.statBonus,335);
-  assert.equal(needsPetChoice(p),true);
-  assert.equal(scoreModel(withPetChoice(p,"off"))?.state.statBonus,175);
-  assert.equal(scoreModel(withPetChoice(p,"on"))?.state.statBonus,335);
+  assert.equal(needsPetChoice(p),false);
+  assert.equal(scoreModel(p)?.state.statBonus,335);
+  const unsure={...p,power:p.power-55};
+  assert.equal(needsPetChoice(unsure),true);
+  assert.equal(scoreModel(withPetChoice(unsure,"off"))?.state.statBonus,175);
+  assert.equal(scoreModel(withPetChoice(unsure,"on"))?.state.statBonus,335);
   assert.equal(withRosterEvidence(p,[p,{...p,name:"other",server:"other"}]),p);
 });

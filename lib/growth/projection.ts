@@ -67,7 +67,7 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
   };
 }
 
-// Only pre-change evidence enters the solver. The official CP is not an input.
+// Only pre-change evidence enters the solver. The official CP only settles the pet, see petFromPower.
 function evidence(p: Profile): ProfileEvidence | null {
   const info=p.evidence, input=dealer(p).base;
   const basic=input.profileBaseAttackPower, final=input.profileAttackPower;
@@ -99,6 +99,21 @@ export type PetChoice = "on" | "off";
 type Projection = { build:Build; state:HiddenState; before:ReturnType<typeof evaluateBuild> };
 type Reading = { ambiguous:false; auto:Projection } | { ambiguous:true; on:Projection; off:Projection };
 
+// A pet is worth over 2% of power, so a reading this close to the official figure settles it.
+const petMatch=.003;
+
+/** The pet reading that reproduces the official power, for a profile that displays no pet stat. */
+function petFromPower(p:Profile, input:ProfileEvidence, estimate:HiddenState): HiddenState | null {
+  const missing=input.missingStats;
+  if (!input.petInactive && !input.petStatAbsent && missing!==160 && missing!==335) return null;
+  const cards=missing>=175 ? 175 : 0;
+  const [best]=[cards,cards+160].map(statBonus=>{
+    const state={...estimate,statBonus};
+    return {state,error:Math.abs(evaluateBuild(input.build,state).power-p.power)/p.power};
+  }).sort((a,b)=>a.error-b.error);
+  return best.error<=petMatch ? best.state : null;
+}
+
 // Keep the character's permanent bonuses identical in both interpretations.
 // For example a missing card collection gives 175/335, not 0/160.
 function readProfile(p: Profile, others:ProfileEvidence[]=[]): Reading | null {
@@ -109,6 +124,8 @@ function readProfile(p: Profile, others:ProfileEvidence[]=[]): Reading | null {
     const {estimate}=result;
     if (!estimate || result.gemStale) return null;
     const project=(state:HiddenState)=>({build:input.build,state,before:evaluateBuild(input.build,state)});
+    const settled=petFromPower(p,input,estimate);
+    if (settled) return {ambiguous:false,auto:project(settled)};
     if (!result.petAmbiguous) return {ambiguous:false,auto:project(estimate)};
     const options=result.states.filter(s=>s.main===estimate.main && s.baseBp===estimate.baseBp &&
       s.mainPct===estimate.mainPct).sort((a,b)=>a.statBonus-b.statBonus);
