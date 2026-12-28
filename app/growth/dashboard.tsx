@@ -4,7 +4,7 @@ import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import {
   ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, ChartScatter, Check, ChevronDown, ChevronLeft, ChevronRight, Gem,
-  CirclePlus, Coins, ExternalLink, ListChecks, Plus, RotateCcw, SlidersHorizontal, Sparkles,
+  CirclePlus, Coins, ExternalLink, Layers3, ListChecks, Plus, RotateCcw, SlidersHorizontal, Sparkles,
   Swords, TableProperties, TrendingUp, X
 } from "lucide-react";
 import { categories, isProgress, isRelic, Kind, Snapshot } from "@/lib/growth/types";
@@ -22,7 +22,7 @@ import { belowCurrent, type Goal, GoalAmount, GoalModes, RaidPresets } from "./g
 import { Scatter } from "./scatter";
 import { RosterGems } from "./roster-gems";
 import { ArkGridGemPanel, NaesilPanel } from "./naesil-panel";
-import { GridRow } from "./grid-gems";
+import { GridPanel } from "./grid-gems";
 import { gridId } from "@/lib/growth/grid-gems";
 import type { Prices } from "@/lib/growth/grid-compare";
 import s from "./planner.module.css";
@@ -120,11 +120,12 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
   );
 }
 
-export function Dashboard({ data, initialGoal, compare, showPolish, settings, update, tab = "main" }: {
+export function Dashboard({ data, initialGoal, compare, showPolish, settings, update, showGrid, tab = "main" }: {
   settings: Refining; update: (next:Refining)=>void;
   data: Snapshot; initialGoal: Goal; compare: (slot: number, phase: number) => void;
   showPolish: (slot: number, line: number) => void;
-  tab?: "main" | "gems";
+  showGrid: () => void;
+  tab?: "main" | "gems" | "grid";
 }) {
   const { profile: p, market } = data;
   const model = scoreModel(p);
@@ -147,6 +148,10 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   const [reuse, setReuse] = useState(false);
   const [replaceBound, setReplaceBound] = useState(false);
   const [expanded, setExpanded] = useState("");
+  const [gridNext, setGridNext] = useState(false);
+  // Keep finished gem simulations while the user visits another menu.
+  const [gridSeen, setGridSeen] = useState(tab === "grid");
+  if (tab === "grid" && !gridSeen) setGridSeen(true);
   const [gridPick,setGridPick] = useState<{profile:Snapshot["profile"];row:Comparison}>();
   const swap = gridPick?.profile===p ? gridPick.row : undefined;
   const setSwap = (row?:Comparison)=>setGridPick(row ? {profile:p,row} : undefined);
@@ -338,7 +343,39 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
       </div>
       <RaidPresets current={p.power} goal={goal} change={next => { changeGoal(next); setAuto(true); }} />
       <div className={s.layout}>
-        {tab === "gems" ? (
+        {gridSeen && (
+          <section id="grid-view" className={s.compare} hidden={tab !== "grid"}>
+            <div className={s.compareHead}>
+              <h2><Layers3 size={19} />아크 그리드 <span>{p.grid?.cores.length ?? 0}</span></h2>
+              {!!p.grid?.cores.length && <div className={s.tabbar} role="group" aria-label="아크 그리드 비교">
+                {["젬 변경", "코어 활성화"].map((text, i) => <button key={text} type="button"
+                  aria-pressed={gridNext === !!i} onClick={() => setGridNext(!!i)}>{text}</button>)}
+              </div>}
+            </div>
+            <div className={s.gemWorkspace}>
+              {!p.grid?.cores.length ? <>
+                <div className={s.empty}>장착한 아크 그리드 코어 정보가 없습니다.</div>
+                <ArkGridGemPanel profile={p} />
+              </> : [false, true].map(next => <GridPanel key={String(next)} next={next} active={tab === "grid" && gridNext === next}
+                data={data} prices={gridPrices} budget={limit} plan={swap}
+                change={v => { setGridPrices(v); setSwap(undefined); }}
+                choose={r => {
+                  if (r) setPinned(prev => { const copy = { ...prev }; delete copy["core-" + r.index]; return copy; });
+                  setSwap(r);
+                }}>
+                {next && coreRows.length > 0 && <details className={s.manualCores}>
+                  <summary>코어 등급·포인트 직접 비교</summary>
+                  <p>젬 효과는 그대로 두고 코어만 바꾼 가정입니다. 같은 코어의 젬 교체안과 중복 적용하지 않습니다.</p>
+                  {coreRows.map(r => <button key={r.id} onClick={() => edit(r)}>
+                    <b>{r.name}</b><span>{stageLabel(r, r.from)} → {stageLabel(r, r.to)}</span>
+                    <strong className={s.gain}>+{power(r.gain)}</strong><ExternalLink size={13} />
+                  </button>)}
+                </details>}
+              </GridPanel>)}
+            </div>
+          </section>
+        )}
+        {tab === "grid" ? null : tab === "gems" ? (
           <section id="gems-view" className={s.compare}>
             <div className={s.compareHead}>
               <h2><Gem size={19} />보석 <span>{p.gems.length}</span></h2>
@@ -424,7 +461,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
         ) : (
         <section id="comparison" className={s.compare}>
           <div className={s.compareHead}>
-            <h2>업그레이드 목록 <span>{list.length+(gridVisible?2:0)}</span></h2>
+            <h2>업그레이드 목록 <span>{list.length+(gridVisible?1:0)}</span></h2>
             <div className={s.tabbar} role="group" aria-label="항목 분류">
               {(Object.keys(filters) as Filter[]).map(f => (
                 <button key={f} aria-pressed={filter === f} onClick={() => {
@@ -505,25 +542,18 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
                     <th>담기</th>
                   </tr></thead>
                   <tbody>
-                  {gridVisible && current===0 && [false,true].map(next=>{
-                    const id="grid-"+next;
-                    return <GridRow key={id} next={next} data={data} prices={gridPrices} budget={limit}
-                      change={v=>{setGridPrices(v);setSwap(undefined);}}
-                      plan={swap} expanded={expanded===id} onExpand={()=>setExpanded(expanded===id?"":id)}
-                      choose={r=>{
-                        if (r) setPinned(prev=>{const copy={...prev};delete copy["core-"+r.index];return copy;});
-                        setSwap(r);
-                      }}>
-                      {next && coreRows.length>0 && <details className={s.manualCores}>
-                        <summary>코어 등급·포인트 직접 비교</summary>
-                        <p>젬 효과는 그대로 두고 코어만 바꾼 가정입니다. 같은 코어의 젬 교체안과 중복 적용하지 않습니다.</p>
-                        {coreRows.map(r=><button key={r.id} onClick={()=>edit(r)}>
-                          <b>{r.name}</b><span>{stageLabel(r,r.from)} → {stageLabel(r,r.to)}</span>
-                          <strong className={s.gain}>+{power(r.gain)}</strong><ExternalLink size={13}/>
-                        </button>)}
-                      </details>}
-                    </GridRow>;
-                  })}
+                  {gridVisible && current===0 && <tr data-picked={!!swap}>
+                    <td><button type="button" className={s.item} onClick={showGrid}>
+                      <span className={s.mark} data-kind="core"><Layers3 size={18}/></span>
+                      <span><b>아크 그리드</b><small data-kind="core">젬 변경 · 코어 활성화</small></span>
+                    </button></td>
+                    <td>{swap ? swap.name : "메뉴에서 비교"}</td>
+                    <td>{swap ? <><b className={s.gain}>+{power(swap.gain)}</b><small>성공 평균</small></> : "—"}</td>
+                    <td>{swap?.gold!=null ? <>{num(swap.gold)}<small>평균 골드</small></> : "—"}</td>
+                    <td data-unit={swap?.efficiency ? "1당 골드" : ""}>{swap?.efficiency ? num(swap.efficiency) : "—"}</td>
+                    <td><button type="button" className={s.pick} aria-label="아크 그리드 메뉴 열기" title="아크 그리드 메뉴 열기"
+                      onClick={showGrid}><ChevronRight size={16}/></button></td>
+                  </tr>}
                   {list.slice(current * pageSize, (current + 1) * pageSize).map(r => {
                     const picked = selected.has(r.id);
                     return (

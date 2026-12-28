@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers2, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers2, Layers3, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
 import { Modal, ModelLink, power } from "./shared";
 import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, RaidPresets, raidSource } from "./goal";
 import { usePetCheck } from "./pet-check";
@@ -21,12 +21,13 @@ const noticeKey = "arkplan-notice-dealer-score-v1";
 const toolList = [
   { id: "refine", label: "슬롯 재련", desc: "무기·완갑·방어구 평균 비용", Icon: Hammer },
   { id: "gems", label: "보석 합성", desc: "바로 구매와 하위 합성 비교", Icon: Gem },
+  { id: "grid", label: "아크 그리드", desc: "캐릭터 조회 후 코어·젬 교체 비교", Icon: Layers3 },
   { id: "infuse", label: "마력 주입", desc: "위상·옵션 확률과 변성 비용", Icon: WandSparkles },
   { id: "polish", label: "고대 연마", desc: "효과 변환 확률과 기대 비용", Icon: Sparkles },
   { id: "craft", label: "영지 제작", desc: "완제품 구매와 직접 제작 비교", Icon: Factory }
 ] as const;
 type ToolId = (typeof toolList)[number]["id"];
-type ViewId = "home" | "main" | "gems" | "infuse" | "polish" | "craft";
+type ViewId = "home" | "main" | "gems" | "grid" | "infuse" | "polish" | "craft";
 
 function syncUrlWith(next: ViewId, charName?: string, replace = false) {
   if (typeof window === "undefined") return;
@@ -46,7 +47,7 @@ function syncUrlWith(next: ViewId, charName?: string, replace = false) {
 function viewFromUrl(hasName: boolean): ViewId {
   if (typeof window === "undefined") return "home";
   const key = new URLSearchParams(window.location.search).get("tool");
-  if (key === "gems" || key === "infuse" || key === "polish" || key === "craft") return key;
+  if (key === "gems" || key === "grid" || key === "infuse" || key === "polish" || key === "craft") return key;
   if (key === "refine") return "main";
   return hasName ? "main" : "home";
 }
@@ -142,7 +143,7 @@ export default function GrowthPlanner() {
 
   function openStandaloneTool(id: ToolId) {
     if (id === "refine") setView("main");
-    else if (id === "gems") setView("gems");
+    else if (id === "gems" || id === "grid") setView(id);
     else if (id === "infuse") compare();
     else if (id === "polish") showPolish();
     else setView("craft");
@@ -227,8 +228,8 @@ export default function GrowthPlanner() {
     setBusy(false);
     if (result?.status !== "ready" || (!loaded && belowCurrent(goal, result.data.profile.power))) return;
     if (loaded && loaded.data.profile.name !== result.data.profile.name) setRefining(initialRefining);
-    const nextView = !loaded ? "main" : view;
-    if (!loaded) setView("main");
+    const nextView = loaded || view === "grid" ? view : "main";
+    setView(nextView);
     syncUrlWith(nextView, result.data.profile.name);
     setLoaded(prev => ({ data: result.data, goal: prev ? initialGoal : goal, version: (prev?.version ?? 0) + 1 }));
   }
@@ -273,7 +274,7 @@ export default function GrowthPlanner() {
       </label>
       {!loaded && <GoalAmount entry current={profile?.power} goal={goal} change={setGoal} disabled={busy} />}
       <button className={s.primary} disabled={!name.trim() || busy || invalid} type="submit">
-        {busy ? "조회 중" : loaded ? "조회" : "스펙업 조회"}
+        {busy ? "조회 중" : loaded || view === "grid" ? "조회" : "스펙업 조회"}
       </button>
     </form>
   );
@@ -315,7 +316,7 @@ export default function GrowthPlanner() {
           <section className={s.toolHub} aria-label="단독 계산 도구">
             <div className={s.toolHubHead}>
               <h2>단독 계산 도구</h2>
-              <span>캐릭터 조회 없이 바로 계산</span>
+              <span>아크 그리드 외에는 조회 없이 바로 계산</span>
             </div>
             <div className={s.toolGrid}>
               {toolList.map(({ id, label, desc, Icon }) => (
@@ -346,6 +347,9 @@ export default function GrowthPlanner() {
           <button aria-pressed={view === "gems"} onClick={() => { setView("gems"); syncUrl("gems"); }}>
             <Gem size={17} />{loaded ? "보석" : "보석 합성"}
           </button>
+          <button aria-pressed={view === "grid"} onClick={() => { setView("grid"); syncUrl("grid"); }}>
+            <Layers3 size={17} />아크 그리드
+          </button>
           <button aria-pressed={view === "infuse"} onClick={() => compare()}>
             <WandSparkles size={17} />마력 주입
           </button>
@@ -358,9 +362,16 @@ export default function GrowthPlanner() {
         </div>}
         {view!=="craft" && pet.prompt}
         {view==="craft" && <Craft/>}
-        {(loaded || view !== "home") && <div hidden={view !== "main" && view !== "gems"}>
+        {(loaded || view !== "home") && <div hidden={view !== "main" && view !== "gems" && view !== "grid"}>
           {loaded ? <Dashboard key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} initialGoal={loaded.goal} compare={compare}
-            settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" ? "gems" : "main"} />
+            settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" || view === "grid" ? view : "main"}
+            showGrid={() => { setView("grid"); syncUrl("grid"); }} />
+            : view === "grid" ? <section className={s.lookup}>
+              <h1>아크 그리드</h1>
+              <p>캐릭터를 조회하면 장착한 코어와 젬으로 교체 비용과 전투력을 비교합니다.</p>
+              {searchForm}
+              {feedback}
+            </section>
             : view === "gems" ? <StandaloneGems /> : <Refinement settings={refining} update={setRefining} />}
         </div>}
         {polish && (loaded || view !== "home") && <div hidden={view !== "polish"}>

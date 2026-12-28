@@ -1,6 +1,5 @@
-.head td .trigger { display:block; height:auto; margin:auto; padding:0; font-size:13px; color:var(--ink); }
-.flip { transform:rotate(180deg); }
-.box { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; font-size:13px; line-height:1.55; color:var(--ink); }
+.box:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; font-size:13px; line-height:1.55; color:var(--ink); }
+.box small { display:block; margin-top:2px; font-size:12px; font-weight:400; color:var(--dim); }
 .box .tools { display:grid; grid-template-columns:1.3fr 1.3fr 1fr 1fr; gap:10px; }
 .tools label { display:grid; gap:4px; font-weight:600; min-width:0; }
 .box .tools select,.box input:not([type=checkbox]) { width:100%; min-width:0; height:34px; border-radius:6px; padding-left:9px; font-size:13px; color:var(--ink); }
@@ -56,7 +55,6 @@
   .box button.slot>span:nth-child(5) { text-align:right; }
   .box button.slot>span:nth-child(6) { grid-column:2/-1; text-align:right; }
   .box .reason { grid-column:1/-1; }
-  .head td .trigger { font-size:12px; }
   .box .top strong { margin-left:0; }
   .box .totals { font-size:12px; }
 }

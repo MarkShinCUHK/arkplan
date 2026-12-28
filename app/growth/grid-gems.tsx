@@ -1,6 +1,6 @@
 import { scoreModel } from "@/lib/growth/projection";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, CircleHelp, Gem, Layers3, Plus, RotateCcw } from "lucide-react";
+import { Check, CircleHelp, Plus, RotateCcw } from "lucide-react";
 import { asPlan, compareGrid, gridOptions, priceOf, priced, type GridOption, type Prices, type Priced } from "@/lib/growth/grid-compare";
 import { family, gridId, readCore, requirement, type GridSelection } from "@/lib/growth/grid-gems";
 import { cuts, gemKinds, trialCount, useful } from "@/lib/growth/grid-roll";
@@ -46,14 +46,14 @@ function useComparisons(p:Profile, next:boolean, enabled:boolean, minLevel:numbe
   return {results:state?.options===options?state.results:[],done:state?.options===options?state.done:0,total:options.length};
 }
 
-type RowProps = {
+type PanelProps = {
   children?:React.ReactNode;
-  data:Snapshot; next:boolean; expanded:boolean; onExpand:()=>void;
+  data:Snapshot; next:boolean; active:boolean;
   plan?:Comparison; choose:(r?:Comparison)=>void;
   prices:Prices; change:(prices:Prices)=>void; budget:number;
 };
 
-export function GridRow({data,next,expanded,onExpand,plan,choose,prices,change,budget,children}:RowProps) {
+export function GridPanel({data,next,active,plan,choose,prices,change,budget,children}:PanelProps) {
   const {profile:p,market}=data;
   const cores=p.grid!.cores;
   const [minLevel,setLevel]=useState(next?0:4);
@@ -65,7 +65,7 @@ export function GridRow({data,next,expanded,onExpand,plan,choose,prices,change,b
   const [grade,setGrade]=useState<number>();
   const [filter,setFilter]=useState(-1);
   const minPower=minimum==="" ? -Infinity : Number(minimum);
-  const {results,done,total}=useComparisons(p,next,expanded,minLevel,line,minPower);
+  const {results,done,total}=useComparisons(p,next,active,minLevel,line,minPower);
   const ready=done===total;
   const list=useMemo(()=>results.filter(r=>filter<0 || r.selection.core===filter)
     .map(r=>priced(p,market,prices,r)).sort((a,b)=>sortValue(a,byPower)-sortValue(b,byPower)),[results,p,market,prices,filter,byPower]);
@@ -96,29 +96,8 @@ export function GridRow({data,next,expanded,onExpand,plan,choose,prices,change,b
     reset(key);
     document.getElementById("grid-detail-"+next)?.scrollIntoView({block:"start"});
   }
-  const Icon=next?Layers3:Gem;
   const powerEnabled=p.role==="dealer" || !!scoreModel(p);
-  const target=current && (next?current.r.sum+" → "+current.r.next?.point+"P":"Lv."+minLevel+" 이상");
-  const countGems=cores.reduce((n,c)=>n+c.slots.filter(Boolean).length,0);
-  const summary=ready ? result : undefined;
-  const price=summary?.gold;
-  return <>
-    <tr data-picked={!!same} id={"grid-"+next} className={g.head}>
-      <td><button type="button" className={s.item} aria-expanded={expanded} onClick={onExpand}>
-        <span className={s.mark} data-kind="core"><Icon size={18}/></span>
-        <span><b>{heading}</b><span className={s.combinations}>{expanded?"접기":next?"교체 후보 비교":"장착 젬 "+countGems+"개"}<ChevronDown size={14}/></span></span>
-      </button></td>
-      <td><button type="button" className={g.trigger} onClick={onExpand}>
-        {summary && current ? target : next ? "다음 단계" : "유효 한 줄"}<small>{summary ? cuts[summary.grade].grade+" "+gemKinds[summary.selection.type].names[family(current.c)] : "등급별 비교"}</small>
-      </button></td>
-      <td>{summary?.scored && summary.gain!==null ? <><b className={summary.gain>0?s.gain:s.over}>{signed(summary.gain)}</b><small>성공 평균</small></> : expanded && !ready ? "계산 중" : "—"}</td>
-      <td><button className={s.price} onClick={onExpand}>{price!=null?num(price):"비용 비교"}<small>{price!=null?"평균 골드":"고급·희귀·영웅"}</small></button></td>
-      <td data-unit="1당 골드">{summary?.efficiency?num(summary.efficiency):"—"}</td>
-      <td>{pick && expanded ? <button className={s.pick} aria-pressed={!!same} aria-label={heading+(same?" 빼기":" 담기")} title={same?"계획에서 빼기":"교체안 담기"}
-        onClick={()=>choose(same?undefined:pick)}>{same?<Check size={16}/>:<Plus size={16}/>}</button> :
-        <button className={s.pick} aria-label={heading+(expanded?" 접기":" 펼치기")} onClick={onExpand}><ChevronDown size={16} className={expanded?g.flip:""}/></button>}</td>
-    </tr>
-    {expanded && <tr className={s.combinationRow}><td colSpan={6}><section className={g.box} aria-label={heading+" 비교"}>
+  return <section className={g.box} hidden={!active} aria-label={heading+" 비교"}>
       <div className={g.tools}>
         <label>코어<select value={filter} onChange={e=>{setFilter(+e.target.value);reset();}}>
           <option value={-1}>전체 코어</option>
@@ -221,6 +200,5 @@ export function GridRow({data,next,expanded,onExpand,plan,choose,prices,change,b
       </details>
       {!next && <ArkGridGemPanel profile={p}/>}
       {children}
-    </section></td></tr>}
-  </>;
+  </section>;
 }
