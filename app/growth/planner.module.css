@@ -589,7 +589,7 @@ footer.foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--l
 }
 @media (max-width: 1060px) {
   .layout { display: flex; flex-direction: column; align-items: stretch; }
-  .side { order: -1; }
+  .side:not([data-below=true]) { order: -1; }
   .highlights, .side > .foot { display: none; }
   .plan { display: grid; column-gap: 20px; grid-template-columns: 1fr 1fr; }
   .plan .between, .budget, .presets, .plan .primary, .plan .planHint, .plan .resetExclusions { grid-column: 1; }

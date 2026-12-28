@@ -1,5 +1,5 @@
 import { scoreModel } from "@/lib/growth/projection";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, CircleHelp, Plus, RotateCcw } from "lucide-react";
 import { asPlan, compareGrid, gridOptions, priceOf, priced, type GridOption, type Prices, type Priced } from "@/lib/growth/grid-compare";
 import { family, gridId, readCore, requirement, type GridSelection } from "@/lib/growth/grid-gems";
@@ -18,57 +18,79 @@ const title=(c:GridCore)=>c.name.split(" 코어")[0];
 const sortValue=(r:Priced,byPower:boolean)=>r.hits<20 || (r.scored && !(r.gain!>0)) ?
   Infinity : (byPower?r.efficiency:r.gold)??Infinity;
 
+// Switching between the current and rearranged grid must not repeat finished simulations.
+const none:GridOption[]=[];
+const finished=new WeakMap<Profile,Map<string,GridOption[]>>();
 function useComparisons(p:Profile, next:boolean, enabled:boolean, minLevel:number, line:string, minPower:number) {
   const options=useMemo(()=>gridOptions(p,{next,minLevel,line,minPower}),[p,next,minLevel,line,minPower]);
-  const cache=useRef<GridSelection[] | null>(null);
   const [state,setState]=useState<{options:GridSelection[]; done:number; results:GridOption[]}>();
   useEffect(()=>{
-    if (!enabled || cache.current===options) return;
+    if (!enabled) return;
+    const key=[next,minLevel,line,minPower].join("|"), kept=finished.get(p)??new Map<string,GridOption[]>();
+    finished.set(p,kept);
+    const known=kept.get(key);
 
     const iterator=compareGrid(p,options);
-    let timer:number;
+    let timer:number, shown=0;
     const run=()=>{
+      if (known) { setState({options,done:options.length,results:known}); return; }
       const deadline=performance.now()+10;
       let item=iterator.next();
       while (!item.done && performance.now()<deadline) item=iterator.next();
       if (item.done) {
-        cache.current=options;
+        kept.set(key,item.value);
         setState({options,done:options.length,results:item.value});
       } else {
-        const {done,results}=item.value;
-        setState({options,done,results:[...results]});
+        // Rendering every step would take longer than the simulation itself.
+        const now=performance.now(), {done,results}=item.value;
+        if (now-shown>250) {
+          shown=now;
+          setState({options,done,results:[...results]});
+        }
         timer=window.setTimeout(run,0);
       }
     };
-    timer=window.setTimeout(run,40);
+    timer=window.setTimeout(run,known?0:40);
     return ()=>window.clearTimeout(timer);
-  },[p,options,enabled]);
-  return {results:state?.options===options?state.results:[],done:state?.options===options?state.done:0,total:options.length};
+  },[p,options,enabled,next,minLevel,line,minPower]);
+  return {results:state?.options===options?state.results:none,done:state?.options===options?state.done:0,total:options.length};
 }
 
+export type BestCut = { ready:boolean; done:number; total:number; best?:Priced };
 type PanelProps = {
   children?:React.ReactNode;
   data:Snapshot; next:boolean; active:boolean;
+  /** Run the simulations even while the panel is hidden, for the summary. */
+  compute:boolean;
+  /** Reports the lowest cost per point of combat power. */
+  onBest:(next:boolean,best:BestCut)=>void;
+  /** Turns a result into the row the plan shows. */
+  toPlan:(r:Comparison)=>Comparison | undefined;
   plan?:Comparison; choose:(r?:Comparison)=>void;
   prices:Prices; change:(prices:Prices)=>void; budget:number;
 };
 
-export function GridPanel({data,next,active,plan,choose,prices,change,budget,children}:PanelProps) {
+export function GridPanel({data,next,active,compute,onBest,toPlan,plan,choose,prices,change,budget,children}:PanelProps) {
   const {profile:p,market}=data;
   const cores=p.grid!.cores;
   const [minLevel,setLevel]=useState(next?0:4);
   const [line,setLine]=useState("any");
   const [minimum,setMinimum]=useState("0.01");
-  const [byPower,setByPower]=useState(false);
+  const [byPower,setByPower]=useState(p.role==="dealer" || !!scoreModel(p));
   const [focus,setFocus]=useState("");
   const [kind,setKind]=useState<number>();
   const [grade,setGrade]=useState<number>();
   const [filter,setFilter]=useState(-1);
   const minPower=minimum==="" ? -Infinity : Number(minimum);
-  const {results,done,total}=useComparisons(p,next,active,minLevel,line,minPower);
+  const {results,done,total}=useComparisons(p,next,compute,minLevel,line,minPower);
   const ready=done===total;
-  const list=useMemo(()=>results.filter(r=>filter<0 || r.selection.core===filter)
-    .map(r=>priced(p,market,prices,r)).sort((a,b)=>sortValue(a,byPower)-sortValue(b,byPower)),[results,p,market,prices,filter,byPower]);
+  const all=useMemo(()=>results.map(r=>priced(p,market,prices,r)),[results,p,market,prices]);
+  const list=useMemo(()=>all.filter(r=>filter<0 || r.selection.core===filter)
+    .sort((a,b)=>sortValue(a,byPower)-sortValue(b,byPower)),[all,filter,byPower]);
+  useEffect(()=>{
+    const top=ready ? all.reduce<Priced | undefined>((a,b)=>sortValue(b,true)<(a?sortValue(a,true):Infinity)?b:a,undefined) : undefined;
+    onBest(next,{ready:compute&&ready,done,total,best:top});
+  },[all,ready,compute,done,total,next,onBest]);
   const slots=cores.flatMap((c,core)=>{
     const r=readCore(c);
     if ((filter>=0 && core!==filter) || (next && !r.next)) return [];
@@ -87,7 +109,8 @@ export function GridPanel({data,next,active,plan,choose,prices,change,budget,chi
   const result=matches.find(t=>t.grade===grade)??matches[0];
   const selection=current && {core:current.core,slot:current.slot,next,type,minLevel,line,minPower};
   const req=selection && requirement(p,selection);
-  const pick=ready && result ? asPlan(p,result) : undefined;
+  const row=ready && result ? asPlan(p,result) : undefined;
+  const pick=row && toPlan(row);
   const picked=!!plan && plan.id===gridId;
   const same=picked && pick && plan?.name===pick.name && plan.gold===pick.gold && plan.gain===pick.gain && plan.gridSwap?.goal===pick.gridSwap?.goal;
   const heading=next?"코어 포인트 활성화":"아크 그리드 젬 변경";

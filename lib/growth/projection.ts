@@ -262,6 +262,48 @@ export function projectGrid(p:Profile, index:number, points:number, levels:Recor
   }
 }
 
+/** Aggregates the engine needs from a rearranged grid. */
+export type GridBuild = Pick<Build,"cores"|"supportLevels"|"attackPct"|"additionalPct"|"bossPct">;
+
+// Typical permanent bonuses. The ranking of grids barely depends on them: only
+// the flat values of the chaos star core are weighed against basic attack.
+const typical:HiddenState={main:2400,baseBp:56,mainPct:1,statBonus:0};
+
+/** The solved model, or typical bonuses when this profile lacks the evidence to solve them. */
+export function gridModel(p:Profile) {
+  const model=scoreModel(p);
+  if (model) return {...model,approx:false};
+  try {
+    const build=normalized(p,dealer(p).base);
+    return {build,state:typical,before:evaluateBuild(build,typical),approx:true};
+  } catch (err) {
+    if (err instanceof RangeError) return null;
+    throw err;
+  }
+}
+
+/** The same character wearing another grid, with the solved hidden bonuses kept. */
+export function withGrid(p:Profile, changed:Pick<Profile,"grid"|"combat">, grid:GridBuild) {
+  const model=gridModel(p);
+  if (!model) return null;
+  const build={...model.build,...grid};
+  try {
+    const before=evaluateBuild(build,model.state);
+    const ratio=(before.raw-build.fixed)/(model.before.raw-model.build.fixed);
+    if (model.approx) {
+      const gain=Math.round((p.power-build.fixed)*(ratio-1)*100)/100;
+      return {profile:{...p,...changed,power:Math.round((p.power+gain)*100)/100} as Profile,gain,ratio,approx:true};
+    }
+    const gain=(Math.round(before.power*100)-Math.round(model.before.power*100))/100;
+    const profile:Profile={...p,...changed,power:Math.round((p.power+gain)*100)/100};
+    readings.set(profile,{ambiguous:false,auto:{build,state:model.state,before}});
+    return {profile,gain,ratio,approx:false};
+  } catch (err) {
+    if (err instanceof RangeError) return null;
+    throw err;
+  }
+}
+
 export function projectNaesil(p:Profile, delta:NaesilDelta) {
   const m=scoreModel(p);
   if (!m) return p.role==="dealer" ? dealer(p).simulateNaesil(delta) : null;

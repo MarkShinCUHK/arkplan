@@ -97,7 +97,9 @@ export type Market = {
 
 export type Snapshot = { profile: Profile; market: Market };
 export type Upgrade = {
-  gridSwap?: { ratio: number; grade: string; goal: number; slot: number; pheons:number };
+  gridSwap?: { ratio: number; grade: string; goal: number; slot: number; pheons:number;
+    /** Includes a free rearrangement of owned gems and cores, so it replaces every single-core option. */
+    layout?: boolean };
   id: string;
   kind: Kind;
   index: number;

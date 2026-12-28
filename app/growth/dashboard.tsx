@@ -22,7 +22,7 @@ import { belowCurrent, type Goal, GoalAmount, GoalModes, RaidPresets } from "./g
 import { Scatter } from "./scatter";
 import { RosterGems } from "./roster-gems";
 import { ArkGridGemPanel, NaesilPanel } from "./naesil-panel";
-import { GridPanel } from "./grid-gems";
+import { GridTab } from "./grid-tab";
 import { gridId } from "@/lib/growth/grid-gems";
 import type { Prices } from "@/lib/growth/grid-compare";
 import s from "./planner.module.css";
@@ -148,7 +148,6 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   const [reuse, setReuse] = useState(false);
   const [replaceBound, setReplaceBound] = useState(false);
   const [expanded, setExpanded] = useState("");
-  const [gridNext, setGridNext] = useState(false);
   // Keep finished gem simulations while the user visits another menu.
   const [gridSeen, setGridSeen] = useState(tab === "grid");
   if (tab === "grid" && !gridSeen) setGridSeen(true);
@@ -174,7 +173,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   const paths = useMemo(() => groups.flat(), [groups]);
   const manual = useMemo(() => paths.filter(r => pinned[r.id] === r.to).concat(swap?[swap]:[]), [paths, pinned, swap]);
   const eligible = useMemo(() => paths.filter(r => !excluded.includes(r.id) &&
-    !(r.kind==="core" && r.index===swap?.index)), [paths, excluded, swap]);
+    !(r.kind==="core" && (swap?.gridSwap?.layout || r.index===swap?.index))), [paths, excluded, swap]);
   const planner = useMemo(() => inverse ? powerPlanner(p, eligible, manual) : null,
     [inverse, p, eligible, manual]);
   const recommendationStock = useMemo(()=>finiteStock(settings,owned) ?
@@ -276,7 +275,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   }
 
   function pin(row: Comparison) {
-    if (row.kind==="core" && row.index===swap?.index) setSwap(undefined);
+    if (row.kind==="core" && (swap?.gridSwap?.layout || row.index===swap?.index)) setSwap(undefined);
     clearStage(row.id);
     setTargets(prev => ({ ...prev, [row.id]: row.to }));
     setPinned(prev => ({ ...prev, [row.id]: row.to }));
@@ -347,23 +346,19 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
           <section id="grid-view" className={s.compare} hidden={tab !== "grid"}>
             <div className={s.compareHead}>
               <h2><Layers3 size={19} />아크 그리드 <span>{p.grid?.cores.length ?? 0}</span></h2>
-              {!!p.grid?.cores.length && <div className={s.tabbar} role="group" aria-label="아크 그리드 비교">
-                {["젬 변경", "코어 활성화"].map((text, i) => <button key={text} type="button"
-                  aria-pressed={gridNext === !!i} onClick={() => setGridNext(!!i)}>{text}</button>)}
-              </div>}
             </div>
             <div className={s.gemWorkspace}>
               {!p.grid?.cores.length ? <>
                 <div className={s.empty}>장착한 아크 그리드 코어 정보가 없습니다.</div>
                 <ArkGridGemPanel profile={p} />
-              </> : [false, true].map(next => <GridPanel key={String(next)} next={next} active={tab === "grid" && gridNext === next}
-                data={data} prices={gridPrices} budget={limit} plan={swap}
-                change={v => { setGridPrices(v); setSwap(undefined); }}
+              </> : <GridTab data={data} active={tab === "grid"} prices={gridPrices} budget={limit} plan={swap}
+                change={v => { setGridPrices(v); if (swap?.gold) setSwap(undefined); }}
                 choose={r => {
-                  if (r) setPinned(prev => { const copy = { ...prev }; delete copy["core-" + r.index]; return copy; });
+                  if (r) setPinned(prev => Object.fromEntries(Object.entries(prev).filter(([id]) =>
+                    r.gridSwap?.layout ? !id.startsWith("core-") : id !== "core-" + r.index)));
                   setSwap(r);
                 }}>
-                {next && coreRows.length > 0 && <details className={s.manualCores}>
+                {coreRows.length > 0 && <details className={s.manualCores}>
                   <summary>코어 등급·포인트 직접 비교</summary>
                   <p>젬 효과는 그대로 두고 코어만 바꾼 가정입니다. 같은 코어의 젬 교체안과 중복 적용하지 않습니다.</p>
                   {coreRows.map(r => <button key={r.id} onClick={() => edit(r)}>
@@ -371,7 +366,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
                     <strong className={s.gain}>+{power(r.gain)}</strong><ExternalLink size={13} />
                   </button>)}
                 </details>}
-              </GridPanel>)}
+              </GridTab>}
             </div>
           </section>
         )}
@@ -615,7 +610,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
         </section>
         )}
 
-        <aside className={s.side}>
+        <aside className={s.side} data-below={tab === "grid"}>
           <section className={s.plan}>
             <div className={s.between}>
               <h2><ListChecks size={19} />강화 계획 <span>{chosen.length}</span></h2>
@@ -693,7 +688,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
             {!!chosen.length && <ul className={s.chosen}>
               {chosen.map(row => <li key={row.id}>
                 <Mark row={row} />
-                {row.gridSwap ? <div><b>{row.name}</b><small>젬 교체 · 평균 +{power(row.gain)} · 페온 {num(row.gridSwap.pheons)}개</small></div> :
+                {row.gridSwap ? <div><b>{row.name}</b><small>{row.gridSwap.layout ? row.detail : "젬 교체"} · {row.gold ? "평균 " : ""}+{power(row.gain)}{row.gridSwap.pheons ? " · 페온 "+num(row.gridSwap.pheons)+"개" : ""}</small></div> :
                 <button onClick={() => edit(row, true)}><b className={s.popTitle}>{row.name}<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></b>
                   <small>{pinned[row.id] !== undefined ? "직접 담음 · " : ""}{category(row)} {stageLabel(row, row.from)} → {stageLabel(row, row.to)}</small>
                 </button>}
