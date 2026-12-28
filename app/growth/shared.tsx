@@ -7,7 +7,7 @@ import s from "./planner.module.css";
 export function ModelLink() {
   return <a className={s.modelLink} target="_blank" rel="noreferrer"
     href="https://loasplit.co.kr/simulator#sim-guide">
-    서포터 기준 · 로아스플릿 2부 계산식 <ExternalLink size={14} />
+    기존 서포터 추정식 · 로아스플릿 <ExternalLink size={14} />
   </a>;
 }
 

@@ -107,9 +107,9 @@ export function engravingPercent(name: string, book: number, slot: number) {
   const base = grade[name] ?? grade.default;
   return base ? base + book*table.perLevelBonusPct + slot*table.perEnhanceLevelBonusPct : 0;
 }
-export function polishLine(line: {name:string;value:number}): OptionEffect {
+export function polishLine(line: {name:string;value:number;isPercent?:boolean}): OptionEffect {
   const key = line.name.replace(/\s/g,"");
-  return {category:"polishing", name:key, value:line.value, isPercent:key==="무기공격력"};
+  return {category:"polishing", name:key, value:line.value, isPercent:line.isPercent ?? (key==="무기공격력")};
 }
 function infusionLines(id:number, roll:Roll, values?:number[]) {
   return roll.effects.map((e,i)=>({

@@ -1,4 +1,5 @@
 import type { Comparison } from "./cost";
+import { scoreModel } from "./projection";
 import { dealer } from "./dealer";
 import { gemName, goalFor, gridId, readCore, requirement, type GridSelection } from "./grid-gems";
 import { cuts, gemKinds, outcome, sampler, trialCount, useful } from "./grid-roll";
@@ -101,8 +102,9 @@ export function asPlan(p:Profile,result:Priced):Comparison | undefined {
   if (!result.scored || !result.gain || result.gain<=0 || !result.gold || result.hits<20) return;
   const {selection:s,gold,efficiency}=result;
   const {c,goal,old}=requirement(p,s);
-  const orb=dealer(p).before.breakdown.orbFlatCombatPower??0;
-  const ratio=1+result.gain/(p.power-orb);
+  const model=scoreModel(p);
+  const variable=model ? model.before.raw-model.build.fixed : p.power-(dealer(p).before.breakdown.orbFlatCombatPower??0);
+  const ratio=1+result.gain/variable;
   if (!Number.isFinite(ratio) || ratio<=1) return;
   const name=c.name.split(" 코어")[0]+" "+(s.slot+1)+"번 · "+cuts[result.grade].grade+" "+gemKinds[s.type].names[c.name.startsWith("혼돈")?1:0];
   return {id:gridId,kind:"core",index:s.core,from:0,to:1,min:1,max:1,name,icon:old?.icon??"",

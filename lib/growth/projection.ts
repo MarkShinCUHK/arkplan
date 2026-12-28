@@ -1,6 +1,12 @@
-import type { CombatPowerInput } from "../score";
-import { dealer } from "./dealer";
-import { evaluateBuild, resolveRoster, profileVitality, missingStatBonus, infusionBp, type Build } from "../score/experimental";
+import type { CombatPowerInput, OptionEffect } from "../score";
+import { dealer, type NaesilDelta } from "./dealer";
+import { DEFAULT_COEFFICIENTS } from "../score";
+import { effectValue, phase } from "./gear-values";
+import type { Roll } from "./infusion";
+import {
+  evaluateBuild, healthEvidence, infusionBp, missingStatBonus, petInactive, petStatAbsent,
+  profileVitality, resolveRoster, staleStats, type Build, type HiddenState, type ProfileEvidence
+} from "../score/experimental";
 import { isRelic, type Profile, type Upgrade } from "./types";
 
 function normalized(p: Profile, input: CombatPowerInput): Build {
@@ -20,7 +26,10 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
           main += Math.floor((slot.mainStat ?? 0) * line.value / 100);
           weapon += Math.floor((slot.weaponPower ?? 0) * line.value / 100);
           break;
-        case "무기공격력": weaponPct += line.value; break;
+        case "무기공격력":
+          if (line.isPercent) weaponPct += line.value;
+          else weapon += line.value;
+          break;
         case "기본공격력": flat += line.value; break;
         case "힘/민첩/지능": main += line.value; break;
         case "가호": case "극대화": polish[0] += line.value; break;
@@ -43,6 +52,7 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
   const pct = (name:string) => input.arkGrid?.gemEffects?.find(e=>e.name===name)?.value ?? 0;
   return {
     role:p.role==="support" ? "supporter" : "dealer",
+    level:input.characterLevel,esther:p.gear.some(g=>g.grade==="에스더"),
     main,weapon,weaponPct,flat,fixed,polish,phasePct,infusionBp:infusion,
     amplification:input.attackAmplification!,avatarPct:input.avatarMainStatPct!,
     stats:Object.values(input.combatStats!).reduce((a,b)=>a+b,0),
@@ -57,56 +67,225 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
   };
 }
 
-// Only pre-change evidence is available. Never pick or fit a hidden state by CP.
-function prepareProjection(p:Profile, input:CombatPowerInput) {
-  const info=p.evidence, basic=input.profileBaseAttackPower, final=input.profileAttackPower;
+// Only pre-change evidence enters the solver. The official CP is not an input.
+function evidence(p: Profile): ProfileEvidence | null {
+  const info=p.evidence, input=dealer(p).base;
+  const basic=input.profileBaseAttackPower, final=input.profileAttackPower;
   if (!info || !basic || !final || !p.grid || !input.arkGrid?.cores || !input.combatStats ||
-      input.characterLevel!==70 || p.gemsIncomplete || !info.rosterLevel || !info.baseHealth || !info.health ||
+      !input.characterLevel || p.gemsIncomplete || !info.rosterLevel || !info.baseHealth || !info.health ||
       info.points.length!==4 || info.points.some(n=>n<0) || p.gear.length!==16 ||
-      p.gear.some(g=>g.grade==="에스더" || (g.phase>0 && g.effects?.length!==3) ||
+      p.gear.some(g=>(g.phase>0 && g.effects?.length!==3) ||
         (g.grade==="고대" && g.polish && !g.polished)) ||
       (input.orbSpec && ![3,4,5].includes(input.orbSpec.season??0))) return null;
   const {crit,specialization,swiftness,prowess}=input.combatStats;
   const offsets=[crit,specialization,swiftness,prowess].map((x,i)=>Number(x)-100*info.points[i]);
-  const hp=info.health/(1+info.healthPct/100);
+  if (staleStats(offsets)) return null;
   let base=info.baseHealth, vit=0;
   for (const g of p.gear) {
     vit+=g.vitality??0;
     for (const line of g.polished??[]) if (line.name==="최대생명력") base+=line.value;
   }
-  const extraHealth=[1.07,1.13].some(rate=>Math.abs(hp/rate-base-12000)<100);
-  const healthRate=Math.round((hp/(base+(extraHealth?12000:0))-1)*1000)/10;
+  const {healthRate,extraHealth}=healthEvidence(info.health,info.healthPct,base);
+  const missingStats=missingStatBonus(offsets,healthRate);
+  return {
+    build:normalized(p,input),basic,final,rosterLevel:info.rosterLevel,offsets,missingStats,
+    healthRate,extraHealth,petInactive:petInactive(offsets,healthRate,extraHealth),
+    petStatAbsent:petStatAbsent(offsets),
+    ...profileVitality(info.baseHealth,vit,missingStats,p.gear.some(g=>!!g.baseEffectPct))
+  };
+}
+
+export type PetChoice = "on" | "off";
+type Projection = { build:Build; state:HiddenState; before:ReturnType<typeof evaluateBuild> };
+type Reading = { ambiguous:false; auto:Projection } | { ambiguous:true; on:Projection; off:Projection };
+
+// Keep the character's permanent bonuses identical in both interpretations.
+// For example a missing card collection gives 175/335, not 0/160.
+function readProfile(p: Profile, others:ProfileEvidence[]=[]): Reading | null {
   try {
-    const missingStats=missingStatBonus(offsets,healthRate);
-    const vitality=profileVitality(info.baseHealth,vit,missingStats,p.gear.some(g=>!!g.baseEffectPct));
-    const build=normalized(p,input);
-    const [{estimate}]=resolveRoster([{build,basic,final,rosterLevel:info.rosterLevel,missingStats,
-      healthRate,extraHealth,...vitality}]);
-    if (!estimate) return null;
-    const before=evaluateBuild(build,estimate);
-    // Do not show a comparison for large discrepancies, e.g. stale roster gems.
-    const gap=Math.abs(before.power-p.power);
-    if (!(p.power>build.fixed) || gap>p.power*.04) return null;
-    return {before,estimate};
+    const input=evidence(p);
+    if (!input) return null;
+    const [result]=resolveRoster([input,...others]);
+    const {estimate}=result;
+    if (!estimate || result.gemStale) return null;
+    const project=(state:HiddenState)=>({build:input.build,state,before:evaluateBuild(input.build,state)});
+    if (!result.petAmbiguous) return {ambiguous:false,auto:project(estimate)};
+    const options=result.states.filter(s=>s.main===estimate.main && s.baseBp===estimate.baseBp &&
+      s.mainPct===estimate.mainPct).sort((a,b)=>a.statBonus-b.statBonus);
+    const off=options[0], on=options.at(-1);
+    if (!off || !on || off.statBonus===on.statBonus) return null;
+    return {ambiguous:true,on:project(on),off:project(off)};
   } catch (err) {
     if (err instanceof RangeError) return null;
     throw err;
   }
 }
 
-// Read-only comparison. It never feeds plan selection, cost or target checks.
-export function previewScore(p:Profile, rows:Upgrade[]) {
-  if (rows.some(row=>row.gridSwap) || p.gems.some(g=>g.level<7 || g.level>12)) return null;
-  const engine=dealer(p);
-  const projection=prepareProjection(p,engine.base);
-  if (!projection) return null;
-  const {before,estimate}=projection;
+export function withRosterEvidence(p:Profile, siblings:Profile[]) {
+  const names=new Set([p.name]);
+  const inputs:ProfileEvidence[]=[];
+  for (const other of siblings) {
+    if (names.has(other.name) || other.server!==p.server || other.evidence?.rosterLevel!==p.evidence?.rosterLevel) continue;
+    names.add(other.name);
+    try {
+      const row=evidence(other);
+      if (row) inputs.push(row);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+  }
+  if (!inputs.length) return p;
+  const result=readProfile(p,inputs);
+  if (!result) return p;
+  const updated={...p};
+  readings.set(updated,result);
+  return updated;
+}
+
+// Plans change often but a loaded profile is immutable. Solve it once.
+const readings=new WeakMap<Profile,Reading|null>();
+function reading(p: Profile) {
+  if (p.gemsIncomplete || p.gems.some(g=>g.level<4 || g.level>12)) return null;
+  if (!readings.has(p)) readings.set(p,readProfile(p));
+  return readings.get(p);
+}
+
+export function needsPetChoice(p: Profile) {
+  return reading(p)?.ambiguous===true;
+}
+
+// Keep the answer on this loaded snapshot, never on the account or next search.
+export function withPetChoice(p:Profile, choice:PetChoice):Profile {
+  const result=reading(p);
+  if (!result?.ambiguous) return p;
+  const selected={...p};
+  readings.set(selected,{ambiguous:false,auto:result[choice]});
+  return selected;
+}
+
+export function scoreModel(p: Profile) {
+  const result=reading(p);
+  if (!result || result.ambiguous) return null;
+  const model=result.auto;
+  if (!(p.power>model.build.fixed) || Math.abs(model.before.power-p.power)>p.power*.04) return null;
+  return model;
+}
+
+// Floor each in-game display before subtracting. A stochastic gem swap is a
+// conditional mean, and only affects the non-fixed component.
+function compare(p:Profile, model:Projection, next:Build, level=p.level, gridRatio=1) {
+  const {before,state}=model;
+  const after=evaluateBuild(next,state);
+  const nextCents=gridRatio===1 ? Math.round(after.power*100) :
+    Math.round(after.power*100)+Math.round((after.raw-next.fixed)*(gridRatio-1)*100);
+  const gain=(nextCents-Math.round(before.power*100))/100;
+  return {gain,power:Math.round((p.power+gain)*100)/100,percent:gain*100/p.power,level};
+}
+
+export function projectPlan(p:Profile, rows:Upgrade[]) {
+  const model=scoreModel(p);
+  if (!model) return null;
+  if (!rows.length) return {gain:0,power:p.power,percent:0,level:p.level};
+  const next=dealer(p).change(rows);
   try {
-    const after=evaluateBuild(normalized(p,engine.change(rows)),estimate);
-    const gain=(Math.round(after.power*100)-Math.round(before.power*100))/100;
-    return {baseline:before.power, gain, power:Math.round((p.power+gain)*100)/100};
+    return compare(p,model,normalized(p,next),next.itemAvgLevel,next.gridRatio);
   } catch (error) {
     if (error instanceof RangeError) return null;
     throw error;
+  }
+}
+
+export function previewScore(p:Profile, rows:Upgrade[]) {
+  const result=projectPlan(p,rows);
+  return result && {baseline:scoreModel(p)!.before.power,gain:result.gain,power:result.power};
+}
+
+export function projectRoll(p:Profile, id:number) {
+  const model=scoreModel(p);
+  const gear=p.gear.find(g=>g.id===id);
+  if (!model || !gear) return null;
+  const relic=isRelic(id), phases=relic ? phase.relic : phase.normal;
+  const {build}=model;
+  const values=gear.effectValues;
+  return (next:Roll)=>{
+    const b={...build,phasePct:build.phasePct-(gear.phasePct??phases[gear.phase])+phases[next.phase]};
+    function apply(roll:Roll,sign:number) {
+      roll.effects.forEach((e,i)=>{
+        if (e.kind===0 || e.kind===1) b.infusionBp+=sign*infusionBp(relic,roll.phase,e.grade,e.kind);
+        if (e.kind===2 || e.kind===3) {
+          const value=(sign<0 ? values?.[i] : undefined) ?? effectValue(e,roll.phase,relic,"dealer");
+          if (e.kind===2) b.flat+=sign*value;
+          else b.main+=sign*value;
+        }
+      });
+    }
+    apply({phase:gear.phase,effects:gear.effects??[]},-1);
+    apply(next,1);
+    return compare(p,model,b).gain;
+  };
+}
+
+export function projectPolish(p:Profile, old?:OptionEffect) {
+  const model=scoreModel(p);
+  if (!model) return null;
+  return (option:OptionEffect)=>{
+    const b={...model.build,polish:[...model.build.polish] as [number,number]};
+    function apply(line:OptionEffect, sign:number) {
+      const n=sign*line.value;
+      switch(line.name) {
+        case "무기공격력": if (line.isPercent) b.weaponPct+=n; else b.weapon+=n; break;
+        case "기본공격력": b.flat+=n; break;
+        case "힘/민첩/지능": b.main+=n; break;
+        case "가호": case "극대화": b.polish[0]+=n; break;
+        case "성흔": case "숙련도": b.polish[1]+=n; break;
+        case "무력화피해": case "최대마나": case "최대생명력": break;
+        default: return false;
+      }
+      return true;
+    }
+    if ((old && !apply(old,-1)) || !apply(option,1)) return null;
+    return compare(p,model,b).gain;
+  };
+}
+
+export function projectGrid(p:Profile, index:number, points:number, levels:Record<string,number>,
+  attackPct:number, additionalPct:number, bossPct:number) {
+  const model=scoreModel(p);
+  if (!model) return null;
+  const cores=model.build.cores.map((core,i)=>i===index ? {...core,points} : core);
+  const supportLevels:[number,number,number]=[levels["아군 공격 강화"]??0,levels["아군 피해 강화"]??0,levels["낙인력"]??0];
+  try {
+    return compare(p,model,{...model.build,cores,supportLevels,attackPct,additionalPct,bossPct}).gain;
+  } catch (err) {
+    if (err instanceof RangeError) return null;
+    throw err;
+  }
+}
+
+export function projectNaesil(p:Profile, delta:NaesilDelta) {
+  const m=scoreModel(p);
+  if (!m) return p.role==="dealer" ? dealer(p).simulateNaesil(delta) : null;
+  const b={...m.build};
+  b.main+=delta.mainFlatDelta??0;
+  b.stats+=delta.combatStatDelta??0;
+  b.attackPct+=delta.arkGridAtkPctDelta??0;
+  b.additionalPct+=delta.arkGridAddPctDelta??0;
+  b.bossPct+=delta.arkGridBossPctDelta??0;
+  if (delta.orb!==undefined) {
+    const old=p.combat?.orbSpec, target=delta.orb;
+    const thunder=(orb:CombatPowerInput["orbSpec"])=>orb?.name==="뇌운의 보주"
+      ? 4250+Math.floor(37*(orb.paradisePower??0)/100000) : 0;
+    b.flat+=thunder(target)-thunder(old);
+    const divisor=target && DEFAULT_COEFFICIENTS.orb?.fixedDamageDivisorByName[target.name];
+    b.fixed=target && old?.name===target.name && old.fixedDamage===target.fixedDamage ? m.build.fixed :
+      target && divisor ? (target.fixedDamage??0)/divisor : 0;
+  }
+  const state={...m.state,baseBp:m.state.baseBp+100*(delta.baseAtkPctDelta??0),
+    mainPct:m.state.mainPct+(delta.mainStatPctDelta??0)};
+  try {
+    return compare(p,{...m,state},b);
+  } catch (err) {
+    if (err instanceof RangeError) return null;
+    throw err;
   }
 }

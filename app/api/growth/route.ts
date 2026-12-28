@@ -10,7 +10,7 @@ export async function GET(request: Request) {
       return Response.json({ profile }, { headers: { "Cache-Control": "no-store" } });
     }
     const avatarNeeds: { slot: AvatarSlot; grade: "영웅" | "전설" }[] = [];
-    if (profile.role === "dealer" && profile.job) {
+    if (profile.job) {
       for (const a of profile.avatarSlots ?? []) {
         if (a.pct < 1) avatarNeeds.push({ slot: a.slot, grade: "영웅" });
         if (a.pct < 2) avatarNeeds.push({ slot: a.slot, grade: "전설" });

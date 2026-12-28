@@ -1,12 +1,14 @@
-// Generated from lostark-score 83f05c442deef8067cb533ef1faf3f124b7908a7 by scripts/sync-score.mjs
+// Generated from lostark-score 05d983a6d671ee7ca8489f3b1c307b110180038f by scripts/sync-score.mjs
 import { BUILD_RULES as rules } from './buildRules';
 import type { RoleCohort } from './types';
 
-/** Level 70 only. Inputs are equipment aggregates, not displayed profile attacks.
+/** Inputs are equipment aggregates, not displayed profile attacks.
  * Include extra item effects, polish and infusion in flat stats, but not grid cores.
  * Percentages are percentage points. Fixed damage is already in CP units. */
 export interface Build {
   role: RoleCohort;
+  /** Combat level, 70 when absent. Below 60 is unsupported. */
+  level?: number;
   main: number;
   weapon: number;
   weaponPct: number;
@@ -22,6 +24,8 @@ export interface Build {
   /** Maximize/proficiency for dealer; protection/stigma for support. */
   polish: readonly [number,number];
   fixed: number;
+  /** Esther weapon equipped. Its slot base effect belongs in weapon already. */
+  esther?: boolean;
   supportLevels: readonly [number,number,number];
   attackPct: number;
   additionalPct: number;
@@ -29,10 +33,23 @@ export interface Build {
 }
 
 export interface HiddenState {
+  /** Roster main stat as a level 70 member has it. */
   main: number;
   baseBp: number;
   mainPct: number;
   statBonus: number;
+}
+
+/** Main stat from equipment, less what a member below level 70 still lacks. */
+export function ownMain(build:Build): number {
+  return build.main-rules.mainPerLevel*(70-(build.level ?? 70));
+}
+
+function levelScale(level=70): number {
+  if (!Number.isInteger(level) || level>70) throw new RangeError('Unsupported combat level');
+  const band=rules.levelBand[level<60 ? level : Math.floor(level/5)*5];
+  if (band==null) throw new RangeError('Unsupported combat level');
+  return rules.scale70*band;
 }
 
 const bp = (value:number) => 1 + value / 10000;
@@ -51,6 +68,9 @@ export function gridParts(build:Build) {
     if (!Number.isInteger(points) || points<0 || points>20) throw new RangeError('Invalid core points');
     if (!active || points < 10) continue;
     if (build.role==='dealer' && rules.inactiveForDealer.has(type)) continue;
+    if (build.role==='supporter' && rules.inactiveForSupporter.has(type)) continue;
+    if (build.role==='dealer' && rules.supporterOnly.has(type) && points<14) continue;
+    if (build.role==='dealer' && rules.supporterOnly.has(type)) throw new RangeError('Unsupported chaos core');
     const extra = Math.max(0, points-17);
     const rank = points < 17 ? 0 : ancient ? 3 : 2;
     if (type==='무기') {
@@ -64,8 +84,6 @@ export function gridParts(build:Build) {
     } else if (type==='공격') {
       flat+=900*(1+rank);
       attackBp+=points<14 ? 0 : 55*(1+rank)+16*extra;
-    } else if (type==='불굴의 강화' && build.role==='supporter' && ancient && points===17) {
-      mult*=bp(rules.indomitableAncient17);
     } else if (type==='안정적인 공격' && build.role==='dealer') {
       // Shares the gem's additional damage bucket; never apply a second multiplier.
       additional+=points<14 ? 0 : points<17 ? .7 : (ancient?3.5:2.1)+.23*extra;
@@ -74,27 +92,33 @@ export function gridParts(build:Build) {
       if (!order && build.role==='supporter' && rules.dealerCores.has(type)) continue;
       const stage=rules.stage[type];
       if (!Array.isArray(stage)) throw new RangeError('Unsupported chaos core');
-      mult*=bp(points<14 ? stage[0] : points<17 ? stage[1] :
-        stage[2]+100*Number(ancient)+rules.pointBonus[extra]);
+      const bonus=points<14 ? stage[0] : points<17 ? stage[1] : stage[2]+100*Number(ancient)+rules.pointBonus[extra];
+      if (Number.isNaN(bonus)) throw new RangeError('Unsupported core points');
+      mult*=bp(bonus);
     }
   }
   return {additional,mult,weapon,weaponPct,flat,attackBp};
 }
 
 function engraving(name:string, level:number, enhance:number, role:RoleCohort) {
-  if (!rules.engravings.has(name) || !Number.isInteger(level) || level<0 || level>4 ||
+  if (!Number.isInteger(level) || level<0 || level>4 ||
       !Number.isInteger(enhance) || enhance<0 || enhance>7) throw new RangeError('Unsupported engraving');
-  if (name==='선수필승' || (role==='supporter' && rules.inactiveForSupport.has(name))) return 1;
-  if (name==='승부사') return level===4 && !enhance ? 1.03 : 1;
+  const known=role==='dealer' ? rules.engravings.dealer : rules.engravings.supporter;
+  if (known.none.has(name)) return 1;
   const bonus=1500+75*(level+enhance);
-  return bp(name==='마나의 흐름' && role==='dealer' ? bonus/2 : bonus);
+  if (known.full.has(name)) return bp(bonus);
+  // Level and enhancement round on their own: 788 at 1+0, 863 at 3+0, 976 at 3+3.
+  if (role==='dealer' && rules.halfForDealer.has(name)) return bp(750+Math.round(37.5*level)+Math.round(37.5*enhance));
+  // 구슬동자 2+7 observed at 362.99 and 4+7 at 387.96, on this same line.
+  if (role==='dealer' && (name==='승부사' || name==='구슬동자')) return bp(250+Math.round(12.5*level)+Math.round(12.5*enhance));
+  throw new RangeError('Unsupported engraving');
 }
 
 export function evaluateBuild(build:Build, state:HiddenState) {
-  if (build.gems.length>11 || build.books.length!==5 || build.cores.length>6)
+  if (build.gems.length>11 || build.books.length>5 || build.cores.length>6)
     throw new RangeError('Invalid equipment count');
   const g=gridParts(build);
-  const main=(build.main+state.main)*(1+(build.avatarPct+state.mainPct)/100);
+  const main=(ownMain(build)+state.main)*(1+(build.avatarPct+state.mainPct)/100);
   const weapon=Math.floor((build.weapon+g.weapon)*(1+(build.weaponPct+g.weaponPct)/100)+1e-7);
   let gemBp=0, gemPct=0;
   for (const gem of build.gems) {
@@ -105,8 +129,9 @@ export function evaluateBuild(build:Build, state:HiddenState) {
   const basic=(Math.sqrt(main*weapon/6)+build.flat)*(1+build.amplification/rules.amplificationDivisor)
     *bp(100*(1+build.phasePct+gemPct)+state.baseBp);
   let attack=basic;
-  let factor=rules.scale70*bp(3*(build.stats+state.statBonus))*bp(gemBp)*bp(build.infusionBp)*g.mult;
+  let factor=levelScale(build.level)*bp(3*(build.stats+state.statBonus))*bp(gemBp)*bp(build.infusionBp)*g.mult;
   for (const book of build.books) factor*=engraving(book.name,book.level,book.enhance,build.role);
+  if (build.esther) factor*=rules.estherWeapon;
   for (const value of build.polish) factor*=bp(2*value);
   if (build.role==='supporter') {
     for (const [i,[num,den]] of rules.supportWeights.entries()) {

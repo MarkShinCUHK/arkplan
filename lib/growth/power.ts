@@ -1,6 +1,7 @@
 import { Engraving, isRelic, isWeapon, Kind, Profile, Role, slots, Upgrade } from "./types";
 
 import { coreSteps, currentCoreStep, dealer as dealerEngine, engravingPercent } from "./dealer";
+import { projectPlan, scoreModel } from "./projection";
 import { amplification, phase } from "./gear-values";
 
 // Kept for the legacy audit script and support model, not the live dealer calculation.
@@ -39,6 +40,7 @@ export function engravingFactor({ name, slot, book }: Engraving, role: Role) {
 
 export function candidates(p: Profile, replaceBound = false): Upgrade[] {
   const rows: Upgrade[] = [];
+  const current = scoreModel(p);
   function add(kind: Kind, index: number, name: string, icon: string, from: number, max: number) {
     const min = kind === "phase" ? Math.max(from + 1, 2) : from + 1;
     if (!Number.isInteger(from) || from < 0 || min > max) return;
@@ -57,8 +59,8 @@ export function candidates(p: Profile, replaceBound = false): Upgrade[] {
   p.engravings.forEach((e, i) => {
     for (const kind of ["slot", "book"] as const) {
       const next = { ...e, [kind]: e[kind] + 1 };
-      if (p.role==="dealer" ? engravingPercent(e.name,e.book,e.slot)>0 :
-          engravingFactor(next, p.role) > engravingFactor(e, p.role)) {
+      if (current || (p.role==="dealer" ? engravingPercent(e.name,e.book,e.slot)>0 :
+          engravingFactor(next, p.role) > engravingFactor(e, p.role))) {
         const icon = kind === "slot" ? "15_86" : "9_25";
         add(kind, i, e.name, "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_" + icon + ".png",
           e[kind], kind === "slot" ? 7 : 4);
@@ -72,7 +74,7 @@ export function candidates(p: Profile, replaceBound = false): Upgrade[] {
     if (g.source === "character" && (!replaceBound || unused < bound)) continue;
     add("gem", g.id, g.skill + " · " + g.socket, g.icon, g.level, 12);
   }
-  if (p.role === "dealer") {
+  if (p.role === "dealer" || current) {
     const cores = p.combat?.arkGrid?.cores ?? [];
     cores.forEach((core, i) => {
       if (core.isActive === false) return;
@@ -96,7 +98,17 @@ export function candidates(p: Profile, replaceBound = false): Upgrade[] {
       }
     }
   }
-  return rows;
+  // Inactive engravings differ by role. Exclude them and unsupported core targets.
+  return !current ? rows : rows.filter(row=>{
+    if (row.kind!=="book" && row.kind!=="slot" && row.kind!=="core") return true;
+    if (row.kind==="core") {
+      for (let to=row.min;to<=row.max;to++) {
+        if (!projectPlan(p,[{...row,to}])) { row.max=to-1; break; }
+      }
+      if (row.max<row.min) return false;
+    }
+    return (projectPlan(p,[{...row,to:row.max}])?.gain??0)>0;
+  });
 }
 
 // Refinement and infusion stack across pieces before applying their multiplier.
@@ -129,6 +141,8 @@ export function stackMultiplier(role: Role, kind: "refine" | "phase", base: numb
 // Apply a plan to one baseline. Changes sharing a stat or engraving must be
 // aggregated before taking ratios. All unchanged multipliers cancel.
 export function estimate(p: Profile, plan: Upgrade[]) {
+  const score=projectPlan(p,plan);
+  if (score) return score;
   if (p.role==="dealer") {
     const engine=dealerEngine(p);
     return engine.compare(engine.change(plan));

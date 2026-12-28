@@ -1,4 +1,5 @@
 import type { Comparison } from "./cost";
+import { scoreModel } from "./projection";
 import { dealerPlans } from "./dealer-plan";
 import { baseStacks, estimate, stackMultiplier, stackPoints } from "./power";
 import { isProgress, Profile } from "./types";
@@ -78,7 +79,7 @@ export function suggest(p: Profile, rows: Comparison[], selected: Comparison[], 
   const start = total(p, selected);
   const remaining = budget - start.gold;
   if (start.missing || !Number.isFinite(remaining) || remaining < 0) return selected;
-  if (p.role==="dealer") return dealerPlans(p,rows,selected,budget).best;
+  if (p.role==="dealer" || scoreModel(p)) return dealerPlans(p,rows,selected,budget).best;
   const { left, last } = buildFronts(p, rows, selected, 1 + start.percent / 100, remaining);
   let j = last.length - 1, bestValue = -Infinity, bestCost = Infinity;
   let result = selected;
@@ -101,7 +102,7 @@ export function suggest(p: Profile, rows: Comparison[], selected: Comparison[], 
 export function powerPlanner(p: Profile, rows: Comparison[], selected: Comparison[]) {
   const start = total(p, selected);
   if (start.missing) return null;
-  if (p.role==="dealer") return dealerPlans(p,rows,selected,Infinity);
+  if (p.role==="dealer" || scoreModel(p)) return dealerPlans(p,rows,selected,Infinity);
   const current = 1 + start.percent / 100;
   const { left, last } = buildFronts(p, rows, selected, current, Infinity);
   const combine = (a: Path, b: Path) => [...selected, ...a.rows, ...b.rows];

@@ -2,6 +2,7 @@ import { gemCost } from "./gems";
 import { bestCosts, initialRefining, type Refining, type RefinementCost } from "./refine";
 export { expectedTries, refineCost } from "./refine";
 import { coresPerTry, fee, phaseStep } from "./infusion";
+import { scoreModel } from "./projection";
 import { estimate } from "./power";
 import { coreSteps } from "./dealer";
 import { isProgress, isRelic, isWeapon, Market, Profile, Quote, Upgrade } from "./types";
@@ -66,7 +67,7 @@ export function quote(p: Profile, market: Market, row: Upgrade, owned: boolean,
     }
     case "phase": {
       const cost=phaseCost(row,market,owned);
-      if (p.role==="dealer" && p.gear.find(g=>g.id===row.index)?.effects?.length)
+      if ((p.role==="dealer" || scoreModel(p)) && p.gear.find(g=>g.id===row.index)?.effects?.length)
         cost.detail=cost.detail.replace("위상 기본 효과만 반영","저장 옵션 유지");
       return cost;
     }

@@ -1,4 +1,5 @@
 import { DEFAULT_COEFFICIENTS } from "../score";
+import { projectGrid, scoreModel } from "./projection";
 import { dealer } from "./dealer";
 import { gemKinds, prepareGoal, useful } from "./grid-roll";
 import type { GridCore, GridGem, Profile, Role } from "./types";
@@ -50,7 +51,9 @@ export function bonus(name:string,level:number) {
   return Math.floor(units[name]*level/12)/100;
 }
 function canScore(p:Profile,c:GridCore) {
-  if (p.role!=="dealer" || !p.combat?.arkGrid || !p.grid) return false;
+  if (!p.combat?.arkGrid || !p.grid) return false;
+  if (scoreModel(p)) return true;
+  if (p.role!=="dealer") return false;
   const coeffs=DEFAULT_COEFFICIENTS.arkGrid;
   const supported = Object.entries(coeffs.corePointBonusByType??{}).some(([key,grades])=>c.name.includes(key) && grades[c.grade]) ||
     Object.entries(coeffs.coreAdditiveEffectsByType??{}).some(([key,t])=>c.name.includes(key) && t.byGradeAndPoint[c.grade]) ||
@@ -73,6 +76,10 @@ export function swapGain(p:Profile, s:GridSelection, points:number, effects:Grid
     gemEffects.push({category:"ark_grid",name,value:bonus(name,level[name]??0),isPercent:true});
   }
   const point=stageAt(c,remaining+points);
+  if (scoreModel(p)) {
+    const pct=(name:string)=>gemEffects.find(e=>e.name===name)?.value??0;
+    return projectGrid(p,s.core,point,level,pct("공격력"),pct("추가 피해"),pct("보스 피해")) ?? NaN;
+  }
   const cores=base.arkGrid!.cores!.map((core,i)=>i===s.core ? {...core,point} : core);
   const ctx={...base.attackContext};
   // Chaos Star attack bonuses are in the attack context, not the core multiplier.
@@ -92,11 +99,15 @@ export function swapGain(p:Profile, s:GridSelection, points:number, effects:Grid
 
 export function goalFor(p:Profile, s:GridSelection) {
   const {c,type,efficiency,points,error,oldLevels,remaining}=requirement(p,s);
-  const scored=canScore(p,c);
+  let scored=canScore(p,c);
   if (error) return {scored,error};
   const cache=new Map<string,number>();
   const coreGain=Array.from({length:6},(_,point)=>point>=points && scored ?
     swapGain(p,s,point,requirement(p,s).old?.effects??[]) : 0);
+  if (coreGain.some(n=>!Number.isFinite(n))) {
+    scored=false;
+    coreGain.fill(0);
+  }
   const goal=prepareGoal({efficiency,points,gain(point,i,j,a,b){
     const effects=[{name:type.pool[i],level:a},{name:type.pool[j],level:b}];
     const good=effects.filter(e=>useful(p.role,e.name));

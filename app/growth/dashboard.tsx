@@ -1,5 +1,5 @@
-import { previewScore } from "@/lib/growth/projection";
-import { coreSteps, dealerVersion } from "@/lib/growth/dealer";
+import { scoreModel } from "@/lib/growth/projection";
+import { coreSteps } from "@/lib/growth/dealer";
 import { Fragment, useMemo, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import {
@@ -127,7 +127,8 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   tab?: "main" | "gems";
 }) {
   const { profile: p, market } = data;
-  const dealerMode = p.role === "dealer";
+  const model = scoreModel(p);
+  const jointPlan = !!model || p.role === "dealer";
   const [goal, setGoal] = useState(initialGoal);
   const [targets, setTargets] = useState<Record<string, number>>({});
   const [prices, setPrices] = useState<Record<string, number | undefined>>({});
@@ -146,7 +147,9 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   const [reuse, setReuse] = useState(false);
   const [replaceBound, setReplaceBound] = useState(false);
   const [expanded, setExpanded] = useState("");
-  const [swap,setSwap] = useState<Comparison>();
+  const [gridPick,setGridPick] = useState<{profile:Snapshot["profile"];row:Comparison}>();
+  const swap = gridPick?.profile===p ? gridPick.row : undefined;
+  const setSwap = (row?:Comparison)=>setGridPick(row ? {profile:p,row} : undefined);
   const [gridPrices,setGridPrices] = useState<Prices>({manual:{},pheon:""});
   const [affordable, setAffordable] = useState(false);
   const [chart, setChart] = useState(false);
@@ -189,9 +192,6 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   const rows = comparisonRows(groups, recommended, mode, targets, limit);
   const coreRows = rows.filter(r=>r.kind==="core");
   const plan = total(p, chosen);
-  const [compareScore,setCompareScore] = useState(false);
-  const betaScore = useMemo(() => compareScore && chosen.length ? previewScore(p,chosen) : null,
-    [compareScore,p,chosen]);
   const unreachable = !customized && planner && target !== null && target > planner.maximum;
   const unpriced = !customized && inverse && eligible.some(r => !isProgress(r.kind) && r.gold == null && pinned[r.id] === undefined);
   const filtered = rows.filter(r =>
@@ -326,12 +326,16 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
         <div className={s.metric}><span>아이템 레벨</span><strong>{power(p.level)}</strong>
           {plan.level !== p.level && <small>변경 후 {power(plan.level)}</small>}</div>
         <div className={s.metric}><span><Swords size={14} />현재 전투력</span><strong>{power(p.power)}</strong>
-          <small>{dealerMode ? "딜러 공식 v"+dealerVersion.split("-")[0] : "서포터 · 로아스플릿"}</small></div>
+          <small>공식 전투정보실</small></div>
         <ArrowRight className={s.forward} size={20} />
-        <div className={s.metric}><span><TrendingUp size={15} />변경 후 전투력</span>
+        <div className={s.metric}><span><TrendingUp size={15} />변경 후 예상 전투력</span>
           <strong>{power(plan.power)}</strong><small>+{power(plan.gain)} ({plan.percent.toFixed(2)}%)</small></div>
       </section>
 
+      <div className={s.scoreSource} role="status">
+        {model ? <>장비 기준 추정 <b>{power(model.before.power)}</b> · lostark-score</> :
+          <>기존 추정식 · {p.role==="dealer" ? "장착 비율" : "로아스플릿"}</>}
+      </div>
       <RaidPresets current={p.power} goal={goal} change={next => { changeGoal(next); setAuto(true); }} />
       <div className={s.layout}>
         {tab === "gems" ? (
@@ -625,7 +629,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
               <p className={s.note} role="status">남은 예산으로 더 올릴 항목이 없습니다.</p>}
             <Inventory market={market} settings={settings} update={update}/>
             <div className={s.summary} aria-live="polite">
-              {dealerMode && optimizing && !customized && <p>후보가 많으면 주요 항목만 추려 계산해 최저가와 다소 다를 수 있습니다.</p>}
+              {jointPlan && optimizing && !customized && <p>후보가 많으면 주요 항목만 추려 계산해 최저가와 다소 다를 수 있습니다.</p>}
               {allocation && <p>보유 재료는 위 항목부터 순서대로 한 번만 차감합니다.</p>}
               {(!market.updated || market.status==="partial") && <p className={s.over}>시세가 없는 항목은 가격을 직접 입력해 주세요.</p>}
               {invalid && <p className={s.over} id="target-warning">현재 전투력 {power(p.power)} 이상을 입력해 주세요.</p>}
@@ -638,19 +642,8 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
               </> : !invalid && <>
                 <div>변경 후 전투력<b>{power(plan.power)}</b></div>
                 <div>상승량<b className={s.gain}>+{power(plan.gain)}</b></div>
-                {!!chosen.length && <details className={s.scorePreview} open={compareScore}
-                  onToggle={e=>setCompareScore(e.currentTarget.open)}>
-                  <summary>새 전투력 계산식 비교 · 베타</summary>
-                  {!compareScore ? null : betaScore ? <>
-                    <div>기존 상승량<b>+{power(plan.gain)}</b></div>
-                    <div>새 식 상승량<b>{betaScore.gain>0?"+":""}{power(betaScore.gain)}</b></div>
-                    <div>새 식 적용 시<b>{power(betaScore.power)}</b></div>
-                    <p>lostark-score로 추정한 현재값 {power(betaScore.baseline)}에서 계산한 상승량을 공식 전투력에 더했습니다. 추천과 비용은 기존 기준입니다.</p>
-                  </> : <p>{chosen.some(row=>row.gridSwap) ? "젬 교체 기댓값이 포함된 계획은 비교할 수 없습니다." :
-                    "보석·장비 정보가 부족하거나 공격력과 전투력을 재현하기 어려운 세팅입니다. 기존 추정치를 참고하세요."}</p>}
-                </details>}
                 {plan.value!==plan.gold && <div>재료 포함 총액<b>{money(plan.value)}</b></div>}
-                <div>{inverse && !customized && !dealerMode ? "최소 추가 골드" : "추가 골드"}
+                <div>{inverse && !customized && !jointPlan ? "최소 추가 골드" : "추가 골드"}
                   <b>{plan.missing ? "가격 확인 필요" : num(plan.gold) + " G"}</b></div>
                 {target !== null && !plan.missing && <p className={plan.power >= target ? s.gain : s.over}>
                   {target <= p.power ? "이미 목표 전투력 이상입니다."
@@ -691,7 +684,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
           </div>
         </aside>
       </div>
-      <footer className={s.foot}><ModelLink /> 기반 추정치 · 캐릭터 및 아이템 이미지 © Smilegate RPG · 시세 LOST ARK Open API</footer>
+      <footer className={s.foot}>{!model && p.role==="support" && <><ModelLink /> · </>} 캐릭터 및 아이템 이미지 © Smilegate RPG · 시세 LOST ARK Open API</footer>
       {editingRow && <CostDialog row={editingRow} close={() => setEditing("")} limit={limit} compare={compare} showPolish={showPolish}
         data={data} reuse={reuse} deepCraft={settings.deepCraft} paths={editingPaths} apply={r => { pin(r); setEditing(""); }}
         change={n => {

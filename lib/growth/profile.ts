@@ -80,8 +80,8 @@ function equipment(data: Armory): Equipment[] {
         entry.polish = amount(title, /(\d+)단계/);
         if (body) {
           const polished = body.replaceAll(",", "").split("\n").flatMap(line => {
-            const m = line.match(/(무기\s*공격력|기본\s*공격력|극대화|가호|숙련도|성흔|힘\s*\/\s*민첩\s*\/\s*지능|최대\s*마나|최대\s*생명력|무력화\s*피해)\s*\+([\d.]+)/);
-            return m ? [{ name: m[1].replace(/\s/g, ""), value: Number(m[2]) }] : [];
+            const m = line.match(/(무기\s*공격력|기본\s*공격력|극대화|가호|숙련도|성흔|힘\s*\/\s*민첩\s*\/\s*지능|최대\s*마나|최대\s*생명력|무력화\s*피해)\s*\+([\d.]+)(%?)/);
+            return m ? [{ name: m[1].replace(/\s/g, ""), value: Number(m[2]), isPercent:m[3]==="%" }] : [];
           });
           if (polished.length === entry.polish) entry.polished = polished;
         }
@@ -173,7 +173,7 @@ export function parseProfile(html: string): Profile {
     throw new ProfileError("2부 전투정보가 필요합니다. 게임에 접속하고 티어 4 장비 16부위를 착용한 뒤 다시 시도해 주세요.");
   }
 
-  const style = data.ArkPassivePointInfo?.Name ?? "";
+  const style = (data.ArkPassivePointInfo?.Name ?? data.ArkPassivePointInfo?.name ?? "").trim();
   const portrait = $(".profile-equipment__character img").first().attr("src") ?? "";
   const engravings = $(".profile-ability-engrave li > span").toArray().flatMap(el => {
     const fonts = $(el).find("font");
@@ -185,12 +185,15 @@ export function parseProfile(html: string): Profile {
   const equipped = skillGems(data.GrowthGem,
     $("[data-skill]").toArray().map(el => $(el).attr("data-skill") ?? ""),
     $("[data-gemtooltip]").length);
-  const role = ["절실한 구원", "만개", "축복의 오라", "해방자"].includes(style) ? "support" : "dealer";
+  const job = $(".profile-character-info__img img").first().attr("alt") ?? "";
+  const supportBooks = ["각성","전문의","구슬동자","마나의 흐름","중갑 착용","급소 타격"];
+  const support = ["바드","홀리나이트","도화가","발키리"].includes(job) && (style
+    ? ["절실한 구원","만개","축복의 오라","해방자"].includes(style)
+    : engravings.filter(e=>supportBooks.includes(e.name)).length*2>=engravings.length);
   return {
-    name, power, level, gear, ...equipped, engravings, style, role,
+    name, power, level, gear, ...equipped, engravings, style, job, role:support ? "support" : "dealer",
     ...profileFields($,data,style),
     server: $(".profile-character-info__server").first().text().replace("@", "").trim(),
-    job: $(".profile-character-info__img img").first().attr("alt") ?? "",
     portrait: portrait.startsWith("https://cdn-lostark.game.onstove.com/armory/") ? portrait : ""
   };
 }

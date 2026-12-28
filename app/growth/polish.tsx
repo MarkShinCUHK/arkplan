@@ -174,7 +174,7 @@ export function Polish({profile, market, initialSlot, initialLine}: Props) {
       </table>
     </div>
     <p className={f.meta}>일반 수치는 5등분한 경계값 6개가 같은 확률로 나옵니다. 번뜩임은 5%로 뜨며 이후 유지됩니다.
-      딜러는 딜러 공식 v0.3.2로 무기·기본 공격력, 주스탯, 극대화, 숙련도를 계산합니다. 서포터의 연마 옵션별 전투력은 아직 미산정입니다.</p>
+      딜러는 극대화·숙련도, 서포터는 가호·성흔을 각각 합산합니다. 장비 정보가 부족하면 일부 효과는 미산정으로 표시합니다.</p>
     <div className={s.quickFoot + " " + f.space}>
       <a href="https://lostark.game.onstove.com/Probability/장비,%20장신구%20연마" target="_blank" rel="noreferrer">공식 연마 확률</a>
       <a href="https://lostark.game.onstove.com/GameGuide/Pages/연마" target="_blank" rel="noreferrer">연마 가이드</a>

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers2, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
 import { Modal, ModelLink, power } from "./shared";
 import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, RaidPresets, raidSource } from "./goal";
+import { usePetCheck } from "./pet-check";
 import { useCharacterCheck } from "./use-character-check";
 import { Refinement } from "./refinement";
 import { Craft } from "./craft";
@@ -55,31 +56,15 @@ function Notice({ hidden, dismiss }: { hidden: boolean; dismiss: (hide: boolean)
   const close = () => dismiss(hide);
   return <Modal title="전투력 계산 정확도 안내" onClose={close}>
     <div className={s.notice}>
-      <p><b>2026.12.23 패치 · 딜러 389명</b> 실제 데이터로 검증한 딜러 공식 v0.3.2 기준입니다.</p>
-      <div className={s.accuracyGrid} role="group" aria-label="딜러 정확도 지표">
-        <div className={s.accuracyItem}>
-          <span>중앙 오차</span>
-          <strong>0.26점</strong>
-          <small>보석 11개 240명</small>
-        </div>
-        <div className={s.accuracyItem}>
-          <span>1점 이내</span>
-          <strong>80.4%</strong>
-          <small>193 / 240명</small>
-        </div>
-        <div className={s.accuracyItem}>
-          <span>5점 이내</span>
-          <strong>98.3%</strong>
-          <small>236 / 240명</small>
-        </div>
-      </div>
+      <p><b>딜러와 서포터 모두 장비 변경 전후의 전투력을 다시 계산합니다.</b></p>
       <div className={s.noticeData}>
-        <h3>딜러 공식 v0.3.2</h3>
-        <p>장착 스펙으로 강화 전후 비율을 구해 실제 전투력에 곱하므로, Open API 공격력의 미노출 주스탯 오차 영향을 받지 않습니다.</p>
-        <p>참고로 API 단순 비교(깔끔 표본 211명)는 <b>121명이 0.00점 완전 일치</b>, 198명이 1점 이내(최대 3.84점)입니다.</p>
-        <p>오차가 남는 경우: 뇌운의 보주(127명 최대 6.26점), 펫·만찬·일시 버프, 저레벨 보석, 미확인 각인.</p>
-        <h3>서포터 · 로아스플릿</h3>
-        <p>기존 2부 추정식을 그대로 씁니다.</p>
+        <h3>현재 전투력 검증</h3>
+        <p>15차 검증에서 캐릭터 한 명의 정보로 계산했을 때 공식 수치와 0.01점 이내로 맞은 건 딜러 215명 중 197명, 서포터 26명 중 26명입니다.</p>
+        <p>장비 교체 후 상승량까지 같은 비율로 맞는다는 뜻은 아닙니다. 특히 서포터 한 부위 교체 기록은 아직 적습니다.</p>
+        <h3>펫 소환 여부</h3>
+        <p>특성과 공격력으로 판단이 어려울 때만 원정대를 확인합니다. 그래도 구분되지 않으면 조회 당시 펫 상태를 선택할 수 있습니다.</p>
+        <h3>기존 추정식</h3>
+        <p>장비 정보가 부족하거나 지원하지 않는 효과가 있으면 딜러는 기존 장착 비율식, 서포터는 로아스플릿 추정식을 씁니다.</p>
         <ModelLink />
       </div>
       <div className={s.between}>
@@ -96,12 +81,12 @@ function Basis({ onClose }: { onClose: () => void }) {
       <div className={s.basis}>
         <h3>현재 전투력과 변경 후 전투력</h3>
         <p>현재 전투력은 공식 전투정보실 수치입니다. 보상 전투력이나 LOPEC 점수가 아닙니다.</p>
-        <p><b>딜러 변경 후 전투력 = (현재 전투력 − 고정 보주) × 장착 기준 강화 비율 + 고정 보주</b></p>
-        <p>장비 16부위 기본 능력치, 장비 기본 효과 %, 공격 증폭력, 기본 공격력(뇌운의 보주 포함), 혼돈의 별, 보석·각인·아크 그리드 효과를 합산해 강화 전후 비율을 구합니다. Open API 공격력의 미노출 주스탯 오차 영향을 받지 않습니다.</p>
-        <p>서포터는 기존 로아스플릿 추정식으로 변경 전후 배율을 비교합니다. 재련은 (10,000 + 변경 후 증폭력 합계)를 (10,000 + 현재 합계)로 나눈 뒤 0.974제곱합니다.</p>
+        <p><b>변경 후 예상 전투력 = 공식 전투력 + 장비 변경 전후의 계산값 차이</b></p>
+        <p>현재 장비와 기본·최종 공격력, 생명력, 전투 특성으로 원정대 보너스를 추정합니다. 변경 전후에 같은 보너스를 적용하고 소수 둘째 자리까지 남긴 두 값의 차이를 구합니다.</p>
+        <p>정보가 불완전하거나 계산한 현재값이 공식 수치와 4% 넘게 다르면 기존 추정식으로 표시합니다. 펫 상태 확인 중에도 기존 추정치를 보여 줍니다.</p>
         <p>표의 각 행은 단독 변경 기준입니다. 여러 항목을 담으면 같은 종류 능력치와 각인 효과를 합친 뒤 다시 계산합니다.</p>
         <h3>내실 (연마 · 각인 슬롯 · 보주 · 펫 · 동료)</h3>
-        <p>연마는 동일 티어·등급·부위 장비를 쓰며 단계당 아이템 레벨 +5, 딜러는 장비 수치표를 우선 씁니다. 표에 없거나 서포터는 25레벨당 기본 능력치 약 15% 상승으로 계산합니다. 고대 연마 탭에서 특수 효과와 변환 비용을 따로 볼 수 있습니다.</p>
+        <p>연마는 동일 티어·등급·부위 장비를 쓰며 단계당 아이템 레벨 +5, 장비 수치표를 우선 씁니다. 표에 없으면 25레벨당 기본 능력치 약 15% 상승으로 계산합니다. 고대 연마 탭에서 특수 효과와 변환 비용을 따로 볼 수 있습니다.</p>
         <p>각인 슬롯은 비법서와 실링으로 올리며, 유물 각인서 5권 읽기 단계와 별개입니다. 계수가 확인되지 않은 각인은 추천에서 뺍니다.</p>
         <p>내실 탭에서는 현재 보유 중인 동료(전설 +0.10% · 영웅 +0.08%)와 펫 특기 도감(끓어오르는 힘 · 우월한 유전자)을 직접 입력해 브라우저에 저장한 뒤 보주·낙원력·카드 스탯 변화와 함께 비교할 수 있습니다.</p>
         <h3>골드 강화</h3>
@@ -109,7 +94,7 @@ function Basis({ onClose }: { onClose: () => void }) {
         <p>아크 그리드 젬은 장착 젬 하나를 바꾸는 경우의 평균 가공비와 거래소 구매가를 비교합니다. 코어 등급 자체를 바꾸는 비용은 별도입니다.</p>
         <p>재련은 미사용, 매번 사용, 시도별 선택의 평균 비용을 비교합니다. 성공률은 단계마다 고정하며 선택 재료를 넣으면 성공률과 장인의 기운 증가량이 두 배가 됩니다. 기본 증가량은 성공률 ÷ 2.15 소수 둘째 자리 버림입니다.</p>
         <p>추가 골드는 보유 재료를 뺀 금액입니다. 효율(1당 골드)은 시세로 계산하며, 장인의 기운은 0%부터 시작합니다. 위 항목부터 보유 재료를 빼므로 실제 비용과 다를 수 있습니다.</p>
-        <p>마력 주입은 경험치 0부터 계산합니다. 딜러는 확인된 저장 옵션도 위상에 맞춰 올리고, 서포터는 위상 기본 효과만 반영합니다.</p>
+        <p>마력 주입은 경험치 0부터 계산합니다. 확인된 저장 옵션도 위상에 맞춰 올립니다. 서포터의 기존 추정식은 위상 기본 효과만 반영합니다.</p>
         <p>보석은 스킬에 실제 적용된 것만 비교합니다. 귀속 보석은 기본적으로 유지하고 합성 재료로 쓰지 않습니다. 원정대 합산 효율은 보석 탭에서 따로 볼 수 있습니다.</p>
         <p>직접 담은 항목은 고정합니다. 나머지는 가격이 있는 골드 강화만 추천하며, 후보가 많으면 주요 항목만 추려 계산해 최저가와 다소 다를 수 있습니다.</p>
         <p>레이드 컷은 2부 최소 입장 전투력입니다. 파티 모집 조건과 다를 수 있습니다.</p>
@@ -262,7 +247,8 @@ export default function GrowthPlanner() {
     if (slot !== undefined) requestAnimationFrame(() => document.getElementById("tools")?.scrollIntoView({block: "start"}));
   }
 
-  const character = loaded?.data.profile ?? profile;
+  const pet = usePetCheck(loaded?.data.profile ?? (view==="polish" || view==="infuse" ? profile : undefined));
+  const character = pet.profile ?? profile;
 
   const feedback = (
     <div className={s.feedback} id="name-feedback" role="status" aria-live="polite">
@@ -344,7 +330,7 @@ export default function GrowthPlanner() {
               ))}
             </div>
             <div className={s.homeNote}>
-              <span>딜러 공식 v0.3.2 · 2026.12.23 · 중앙 오차 0.26점</span>
+              <span>딜러 · 서포터 전투력 추정 · 2026.12.28</span>
               <button type="button" onClick={() => setNotice(true)}>정확도 보기<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></button>
             </div>
           </section>
@@ -370,9 +356,10 @@ export default function GrowthPlanner() {
             <Factory size={17}/>영지 제작
           </button>
         </div>}
+        {view!=="craft" && pet.prompt}
         {view==="craft" && <Craft/>}
         {(loaded || view !== "home") && <div hidden={view !== "main" && view !== "gems"}>
-          {loaded ? <Dashboard key={loaded.version} data={loaded.data} initialGoal={loaded.goal} compare={compare}
+          {loaded ? <Dashboard key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} initialGoal={loaded.goal} compare={compare}
             settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" ? "gems" : "main"} />
             : view === "gems" ? <StandaloneGems /> : <Refinement settings={refining} update={setRefining} />}
         </div>}

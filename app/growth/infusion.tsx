@@ -1,3 +1,4 @@
+import { scoreModel } from "@/lib/growth/projection";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { CircleCheck, CircleHelp, RefreshCw, RotateCcw, WandSparkles } from "lucide-react";
@@ -172,7 +173,7 @@ function Info({ close }: { close: () => void }) {
       <h3>성공 기준</h3>
       <p>줄마다 종류와 등급, 위상 즉시 상승이 독립이라고 가정합니다. 중복 옵션은 허용하되 한 줄은 한 조건에만 씁니다. 옵션은 순서와 무관하며, 선택한 등급 이상이면 성공입니다.</p>
       <p>목표 옵션이 나오면 저장하고, 이후에는 덮어쓰지 않고 남은 위상만 올립니다. 종류가 다른 더 좋은 조합은 자동으로 인정하지 않습니다. 변성은 아직 저장하지 않은 세 줄에서만 따로 계산합니다.</p>
-      <p>딜러는 딜러 공식 v0.3.2, 서포터는 로아스플릿 추정식을 씁니다. 옵션 수치는 공개 장비 데이터와 로아베스팅 1위상 표 기준입니다. 단계당 기초 수치의 15%를 더하고 표시 단위로 버리므로 실제 전투력과 조금 다를 수 있습니다.</p>
+      <p>장비 정보가 확인되면 딜러와 서포터 모두 같은 위상에서 옵션 교체 전후의 전투력을 비교합니다. 옵션 수치는 공개 장비 데이터와 로아베스팅 1위상 표 기준입니다. 단계당 기초 수치의 15%를 더하고 표시 단위로 버리므로 실제 전투력과 조금 다를 수 있습니다.</p>
       <p>위상 경험치는 직접 입력하지 않으면 0입니다. 미주입은 첫 주입으로 1단계가 된다고 가정합니다. 이미 목표인 경우에는 비용이 들지 않습니다.</p>
       <h3>주문서와 시세</h3>
       <p>4·6등급은 공개된 주문서 화면 기준입니다. 나머지 등급은 전투정보실에서 관측한 조합을 추정한 값으로, 툴팁을 확인한 경우에만 구매를 비교합니다. 장신구 종류마다 가격은 다릅니다.</p>
@@ -470,7 +471,7 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
     </section>
     <div className={s.quickFoot}>
       <a href="https://lostark.game.onstove.com/Probability/마력%20주입" target="_blank" rel="noreferrer">공식 확률표</a>
-      {support && <ModelLink/>}
+      {support && profile && !scoreModel(profile) && <ModelLink/>}
       <a href="https://www.loavesting.com/calculator/t4" target="_blank" rel="noreferrer">위상별 옵션 참고</a>
       <span>공식 거래소(KST) · 마력핵 {time(market?.coreAt)} · 주문서 {time(market?.updated)}</span>
     </div>

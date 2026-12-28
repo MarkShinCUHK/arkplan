@@ -1,3 +1,4 @@
+import { projectPolish } from "./projection";
 import { dealer, polishLine } from "./dealer";
 import { isRelic, isWeapon, type Profile } from "./types";
 
@@ -38,6 +39,8 @@ export function polishGroup(slot: number) {
 export type PolishEffect = { name: string; value: number };
 const canonical = (name: string) => name.replace(/\s/g, "");
 export function polishFactor(p: Profile, old?: PolishEffect) {
+  const apply=projectPolish(p,old && polishLine(old));
+  if (apply) return (effect:PolishEffect)=>apply(polishLine(effect));
   if (p.role !== "dealer") return () => null;
   const engine=dealer(p);
   const known = (e:PolishEffect)=>["무기공격력","기본공격력","힘/민첩/지능","극대화","숙련도"].includes(canonical(e.name));

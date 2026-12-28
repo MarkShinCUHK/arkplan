@@ -25,7 +25,7 @@ export type Equipment = {
   phase: number;
   effects?: Effect[];
   effectValues?: number[];
-  polished?: { name: string; value: number }[];
+  polished?: { name: string; value: number; isPercent?:boolean }[];
   baseEffectPct?: number;
   attack: number;
   main: number;

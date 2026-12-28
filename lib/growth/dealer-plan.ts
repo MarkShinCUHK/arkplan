@@ -1,5 +1,5 @@
 import type { Comparison } from "./cost";
-import { dealer } from "./dealer";
+import { estimate } from "./power";
 import { isProgress, type Profile } from "./types";
 
 type Path = { rows: Comparison[]; cost:number; power:number; gain:number };
@@ -18,7 +18,6 @@ function compact(items:Path[]) {
 }
 
 export function dealerPlans(p:Profile, rows:Comparison[], selected:Comparison[], budget:number) {
-  const model=dealer(p);
   const pinned=new Set(selected.map(r=>r.id));
   const groups=new Map<string,Comparison[]>();
   for(const r of rows) {
@@ -29,7 +28,7 @@ export function dealerPlans(p:Profile, rows:Comparison[], selected:Comparison[],
   }
   const cost=selected.reduce((n,r)=>n+(r.gold??0),0);
   function evaluate(rows:Comparison[],cost:number) {
-    const result=model.compare(model.change(rows));
+    const result=estimate(p,rows);
     return {rows,cost,power:result.power,gain:result.percent};
   }
   const initial=evaluate(selected,cost);

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw, Sparkles } from "lucide-react";
-import { dealer, PART2_ORBS, PET_TIERS, type NaesilDelta } from "@/lib/growth/dealer";
+import { projectNaesil } from "@/lib/growth/projection";
+import { PART2_ORBS, PET_TIERS, type NaesilDelta } from "@/lib/growth/dealer";
 import type { Profile } from "@/lib/growth/types";
 import { digits, num, power } from "./shared";
 import s from "./planner.module.css";
@@ -70,7 +71,6 @@ export function NaesilPanel({ profile }: { profile: Profile }) {
     });
   }
 
-  const engine = useMemo(() => profile.role === "dealer" ? dealer(profile) : null, [profile]);
   const orb = profile.combat?.orbSpec;
   const avatarPct = profile.combat?.avatarMainStatPct ?? 0;
 
@@ -100,7 +100,7 @@ export function NaesilPanel({ profile }: { profile: Profile }) {
     };
   }, [tgtPetAtkIdx, curPetAtkPct, tgtPetGenePct, curPetGenePct, addCompPct, orbMode, orbVal, orb, mainFlat, statFlat]);
 
-  const result = useMemo(() => engine ? engine.simulateNaesil(delta) : null, [engine, delta]);
+  const result = useMemo(() => projectNaesil(profile,delta), [profile, delta]);
   const changed = result !== null && Math.abs(result.gain) > 0;
 
   function reset() {
@@ -111,11 +111,11 @@ export function NaesilPanel({ profile }: { profile: Profile }) {
     setOrbMode("keep"); setOrbVal(""); setMainFlat(""); setStatFlat("");
   }
 
-  if (profile.role !== "dealer" || !engine || !result) {
+  if (!result) {
     return (
       <section className={s.naesilBox} aria-label="내실 진단">
         <p className={s.naesilNote}>
-          서포터는 2부 공식 역산 전이라 아래 연마·각인 슬롯만 지원합니다. 펫·동료·보주 시뮬레이션은 딜러 캐릭터에서 볼 수 있습니다.
+          현재 정보로는 펫·동료·보주의 전투력 변화를 계산할 수 없습니다.
         </p>
       </section>
     );
@@ -153,7 +153,7 @@ export function NaesilPanel({ profile }: { profile: Profile }) {
       </div>
 
       <p className={s.naesilNote}>
-        펫·동료는 Open API에 나오지 않습니다. 아래 현재 보유 수치는 브라우저에 저장되며 원정대 다른 캐릭터 조회 시에도 유지됩니다.
+        펫 소환 여부와 별개로, 도감과 동료의 개별 보너스는 직접 입력합니다. 아래 현재 보유 수치는 브라우저에 저장되며 원정대 다른 캐릭터 조회 시에도 유지됩니다.
       </p>
 
       <div className={s.naesilSection}>
@@ -258,13 +258,12 @@ export function ArkGridGemPanel({ profile, defaultOpen = false }: { profile: Pro
   const [gemBoss, setGemBoss] = useState("");
   const [gemAdd, setGemAdd] = useState("");
   const [gemAtk, setGemAtk] = useState("");
-  const engine = useMemo(() => profile.role === "dealer" ? dealer(profile) : null, [profile]);
-  const result = useMemo(() => engine ? engine.simulateNaesil({
+  const result = useMemo(() => profile.role==="dealer" ? projectNaesil(profile,{
     arkGridBossPctDelta: parseSigned(gemBoss, 50),
     arkGridAddPctDelta: parseSigned(gemAdd, 50),
     arkGridAtkPctDelta: parseSigned(gemAtk, 50)
-  }) : null, [engine, gemBoss, gemAdd, gemAtk]);
-  if (!engine || !result) return null;
+  }) : null, [profile, gemBoss, gemAdd, gemAtk]);
+  if (!result) return null;
   const hasVal = !!(gemBoss || gemAdd || gemAtk);
   return (
     <details className={s.naesilBox} open={defaultOpen || undefined}>

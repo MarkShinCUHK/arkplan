@@ -1,3 +1,4 @@
+import { scoreModel } from "@/lib/growth/projection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, CircleHelp, Gem, Layers3, Plus, RotateCcw } from "lucide-react";
 import { asPlan, compareGrid, gridOptions, priceOf, priced, type GridOption, type Prices, type Priced } from "@/lib/growth/grid-compare";
@@ -96,7 +97,7 @@ export function GridRow({data,next,expanded,onExpand,plan,choose,prices,change,b
     document.getElementById("grid-detail-"+next)?.scrollIntoView({block:"start"});
   }
   const Icon=next?Layers3:Gem;
-  const powerEnabled=p.role==="dealer";
+  const powerEnabled=p.role==="dealer" || !!scoreModel(p);
   const target=current && (next?current.r.sum+" → "+current.r.next?.point+"P":"Lv."+minLevel+" 이상");
   const countGems=cores.reduce((n,c)=>n+c.slots.filter(Boolean).length,0);
   const summary=ready ? result : undefined;
@@ -189,7 +190,7 @@ export function GridRow({data,next,expanded,onExpand,plan,choose,prices,change,b
         </> : ready && <p>조건을 만족하는 결과가 없거나 표본에서 관측되지 않았습니다.</p>}
         </>}
       </div>}
-      {current && !powerEnabled && <p>서포터는 코어 단계와 유효 효과 레벨만 비교합니다. 전투력 예측과 계획 담기는 제외합니다.</p>}
+      {current && !powerEnabled && <p>기존 서포터 추정식은 코어 단계와 유효 효과 레벨만 비교합니다. 전투력 예측과 계획 담기는 제외합니다.</p>}
       {current && powerEnabled && ready && result && !result.scored && <p>수식에서 지원하지 않는 코어 또는 젬 수치입니다. 확률과 비용만 비교합니다.</p>}
       <div className={g.line}><strong>{next?"다음 단계 교체 후보":"장착 중인 젬"} · {slots.length}</strong>
         <button onClick={()=>{reset();change({manual:{},pheon:""});}}><RotateCcw size={13}/>시세 복원</button></div>
@@ -212,7 +213,7 @@ export function GridRow({data,next,expanded,onExpand,plan,choose,prices,change,b
       </div>
       <details className={g.notes}><summary><CircleHelp size={14}/>계산 기준 · 등급별 {num(trialCount)}개 시뮬레이션</summary>
         <p>젬 하나만 바꾸고 원래 활성 단계와 다른 젬을 유지합니다. 빈 슬롯은 앞에서부터 채웁니다. 다른 젬을 함께 바꾸거나 코어 등급을 올리는 비용은 제외합니다.</p>
-        <p>성공은 의지력·포인트·설정한 효과와 최소 순상승을 모두 충족한 경우입니다. 딜러는 코어 단계만 바꾼 값과 교체 후 전투력을 따로 계산합니다. 서포터는 단계 상승 또는 유효 레벨 합 증가가 필요합니다.</p>
+        <p>성공은 의지력·포인트·설정한 효과와 최소 순상승을 모두 충족한 경우입니다. 코어 단계만 바꾼 값과 젬까지 교체한 전투력을 따로 계산합니다. 전투력 계산이 불가능하면 단계 상승 또는 유효 레벨 합 증가를 기준으로 봅니다.</p>
         <p>첫 가공 이후 목표까지 남은 최소 횟수와 의지력·포인트 진전, 비용으로 네 후보를 평가하고 불리한 경우 다시 봅니다. 성공하거나 남은 횟수로 불가능해지면 멈춥니다. 최적 전략이나 확정 비용이 아닌 표본 추정치입니다. 젬 개수별 성공 확률은 독립 시행을 가정합니다.</p>
         <p>가공당 기본 900 G에 비용 증감을 적용합니다. (한 개 평균 가공비 + 구매가 + 입력한 페온 환산액) ÷ 성공 확률입니다. 초기화·융합·분해는 제외합니다. 구매가 0은 전량 보유, 빈칸은 거래소 시세입니다.</p>
         <p>순상승이 없거나 성공 표본이 20건 미만인 조합은 추천에서 제외됩니다. 계획에는 직접 선택한 젬 교체안 하나만 반영되며, 다른 강화와 함께 담으면 평균 상승 비율로 추정합니다.</p>

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { previewScore } from "../lib/growth/projection";
+import { needsPetChoice, previewScore, projectGrid, projectNaesil, scoreModel, withPetChoice, withRosterEvidence } from "../lib/growth/projection";
 import { candidates, estimate } from "../lib/growth/power";
+import { powerPlanner, suggest, total } from "../lib/growth/plan";
+import { evaluate } from "../lib/growth/cost";
+import { normalizeMarket } from "../lib/growth/market";
+import { infusionPower } from "../lib/growth/effect-power";
+import { polishFactor } from "../lib/growth/polish";
 import type { Profile } from "../lib/growth/types";
 
 // Anonymous pre-change totals. Only the shoulder needs individual base stats.
@@ -43,12 +48,17 @@ function support(): Profile {
   };
 }
 
-test("support shoulder preview is isolated from recommendations",()=>{
+test("support shoulder gain uses the new build throughout planning",()=>{
   const p=support(), original=structuredClone(p);
   const row=candidates(p).find(r=>r.id==="polish-5")!;
-  assert.equal(estimate(p,[row]).gain,6.49);
+  assert.equal(estimate(p,[row]).gain,6.29);
   assert.deepEqual(previewScore(p,[row]),{baseline:5003.36,gain:6.29,power:5009.65});
-  assert.equal(estimate(p,[row]).gain,6.49);
+  const quote=evaluate(p,normalizeMarket(),row,false);
+  assert.equal(quote.gain,6.29);
+  assert.equal(total(p,[quote]).power,5009.65);
+  assert.equal(needsPetChoice(p),false);
+  assert.equal(withPetChoice(p,"off"),p);
+  assert.equal(estimate({...p,evidence:undefined},[row]).gain,6.49);
   assert.deepEqual(p,original);
 });
 
@@ -58,6 +68,67 @@ test("no preview when evidence, gems or the starting state are unreliable",()=>{
   assert.equal(previewScore({...p,gemsIncomplete:true},[]),null);
   assert.equal(previewScore({...p,evidence:undefined},[]),null);
   assert.equal(previewScore({...p,power:3000},[]),null);
-  p.gems[0].level=6;
+  p.gems[0].level=3;
   assert.equal(previewScore(p,[]),null);
+});
+
+test("지원되는 서포터의 각인, 예산, 역산, 연마와 마력 주입이 같은 엔진을 쓴다",()=>{
+  const p=support(), rows=candidates(p);
+  const book=rows.find(r=>r.id==="book-3")!;
+  assert.ok(book);
+  const a=evaluate(p,normalizeMarket(),book,false,123);
+  const b=evaluate(p,normalizeMarket(),rows.find(r=>r.id==="phase-6")!,false,456);
+  assert.ok(a.gain>0 && b.gain>0);
+  assert.deepEqual(suggest(p,[a,b],[],123),[a]);
+  const plan=total(p,[a,b]);
+  assert.equal(plan.gain,previewScore(p,[a,b])?.gain);
+  assert.equal(powerPlanner(p,[a,b],[])?.cheapest(plan.power)?.length,2);
+  assert.equal(powerPlanner(p,[a,b],[])?.cheapest(plan.power+.01),null);
+  const roll=infusionPower(p,6)!;
+  assert.equal(roll({effects:p.gear[6].effects!,phase:b.to}),b.gain);
+  assert.equal(roll({effects:p.gear[6].effects!,phase:b.from}),0);
+  assert.ok(polishFactor(p)({name:"성흔",value:15})!>0);
+  assert.equal(scoreModel(p)?.before.power,5003.36);
+});
+
+test("펫 특성이 사라져도 공격력으로 구분되지 않을 때만 묻고, 재선택은 원본과 공식값을 바꾸지 않는다",()=>{
+  const p=support();
+  p.combat!.combatStats!.swiftness!-=160;
+  p.evidence!.health=Math.round(p.evidence!.baseHealth*(1+p.evidence!.healthPct/100));
+  assert.equal(needsPetChoice(p),true);
+  assert.equal(previewScore(p,[]),null);
+  const on=withPetChoice(p,"on"), off=withPetChoice(p,"off");
+  assert.equal(scoreModel(on)?.before.power,5003.36);
+  assert.equal(scoreModel(off)?.state.statBonus,0);
+  assert.equal(scoreModel(on)?.state.statBonus,160);
+  assert.equal(estimate(off,[]).power,p.power);
+  assert.equal(estimate(on,[]).power,p.power);
+  const row=candidates(on).find(r=>r.id==="refine-1")!;
+  assert.ok(estimate(on,[row]).gain>estimate(off,[row]).gain);
+  assert.equal(needsPetChoice(support()),false);
+  assert.equal(needsPetChoice({...p,gemsIncomplete:true}),false);
+  assert.equal(needsPetChoice({...p,power:p.power-100}),true);
+});
+
+test("서포터 아크 그리드와 내실 비교가 같은 기준 장비에서 시작한다",()=>{
+  const p=support(), levels=p.grid!.levels;
+  assert.equal(projectGrid(p,4,17,levels,1.35,0,0),0);
+  assert.ok(projectGrid(p,4,17,{...levels,낙인력:47},1.35,0,0)!>0);
+  assert.equal(projectNaesil(p,{})?.gain,0);
+  assert.ok(projectNaesil(p,{mainFlatDelta:500})!.gain>0);
+  assert.equal(scoreModel(p)?.before.power,p.power);
+});
+
+test("펫 선택은 함께 누락된 카드 도감 특성을 지우지 않는다",()=>{
+  const p=support();
+  p.combat!.combatStats={crit:32,specialization:1432,swiftness:1632,prowess:228};
+  p.evidence!.health=Math.round(p.evidence!.baseHealth*(1+p.evidence!.healthPct/100));
+  const resolved=structuredClone(p);
+  resolved.gear[1].vitality!+=335;
+  assert.equal(needsPetChoice(resolved),false);
+  assert.equal(scoreModel(resolved)?.state.statBonus,335);
+  assert.equal(needsPetChoice(p),true);
+  assert.equal(scoreModel(withPetChoice(p,"off"))?.state.statBonus,175);
+  assert.equal(scoreModel(withPetChoice(p,"on"))?.state.statBonus,335);
+  assert.equal(withRosterEvidence(p,[p,{...p,name:"other",server:"other"}]),p);
 });

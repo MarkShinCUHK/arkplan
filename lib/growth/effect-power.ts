@@ -1,5 +1,6 @@
 import { gradeRates, matches, typeRates, type Effect, type Roll } from "./infusion";
 import { baseStacks } from "./power";
+import { projectRoll } from "./projection";
 import { dealer } from "./dealer";
 import { effectValue, phase } from "./gear-values";
 export { effectValue } from "./gear-values";
@@ -8,6 +9,8 @@ import { isRelic, type Profile } from "./types";
 export function infusionPower(p: Profile, slot: number) {
   const gear = p.gear.find(g => g.id === slot);
   if (!gear || p.gear.some(g => g.phase > 0 && g.effects?.length !== 3)) return null;
+  const roll=projectRoll(p,slot);
+  if (roll) return roll;
   if (p.role==="dealer") {
     const engine=dealer(p);
     return (next:Roll)=>engine.roll(slot,next);
