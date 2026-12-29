@@ -1,4 +1,4 @@
-// Generated from lostark-score 2cc488ae49f6bf4432b02934c4e4b60a1572fe09 by scripts/sync-score.mjs
+// Generated from lostark-score 3124c7870c6bf80d2ae4b486caec0e4a364dd4bc by scripts/sync-score.mjs
 import { gridParts, ownMain, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 
@@ -52,8 +52,8 @@ export function missingStatBonus(offsets: readonly number[], healthRate: number,
 /** No pet health in this percentage. */
 function petHealthAbsent(healthRate:number): boolean {
   return healthRate<.05 || Math.abs(healthRate-6)<.05 || (healthRate>2.05 && healthRate<3) ||
-    // Only a 12% food over a profile that lost its roster effects.
-    (healthRate>12.05 && healthRate<12.35) || Math.abs(healthRate-8)<.05;
+    // Only a 12% food over a profile that lost its roster effects. Flat health of up to 2700 is left.
+    (healthRate>12.05 && healthRate<12.85) || Math.abs(healthRate-8)<.05;
 }
 
 /**
@@ -373,8 +373,8 @@ function span(x:Prepared, r:Prepared['list'][number], total:number, mainPct:numb
 }
 
 /** The likeliest reading of a display at one roster state. gemPct is added to what the gems of the build give. */
-export function explain(x:Prepared, c:Cell, gemPct=0): Reading|null {
-  let hit:Reading|null=null;
+export function explain(x:Prepared, c:Cell, gemPct=0): Prepared['list'][number]|null {
+  let hit:Prepared['list'][number]|null=null;
   for (const r of x.list) {
     const fit=span(x,r,c.total,c.mainPct,gemPct);
     if (!fit || c.main<fit[0]-EDGE || c.main>fit[1]+EDGE) continue;
@@ -618,7 +618,7 @@ function heldGems(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] {
   const prep=prepare(open.map(i=>profiles[i]),false);
   const fit=(main:number)=>prep.map((x,k)=>{
     const cell={main,total:shared.baseBp+100,mainPct:shared.mainPct};
-    const {gems}=x.b, own=sum(gems.map(g=>g.basePct)), seen=new Map<number,{set:typeof GEM_SETS[number];read:Reading}>();
+    const {gems}=x.b, own=sum(gems.map(g=>g.basePct)), seen=new Map<number,{set:typeof GEM_SETS[number];read:Prepared['list'][number]}>();
     for (const set of GEM_SETS) {
       // The same total from fewer gems is the odder story, and the full sets come first.
       const shift=Math.round(set.bp-100*own);
@@ -638,7 +638,8 @@ function heldGems(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] {
     const reads=fits.flatMap(f=>f.get(bp)?.read.score ?? []), sure=reads.filter(s=>s>=priors.goodFit).length;
     return sure && reads.length>2 ? reads.length : sure;
   };
-  return out.map((r,i)=>{
+  const spans:[number,number][]=[];
+  const solved=out.map((r,i)=>{
     const k=open.indexOf(i);
     if (k<0) return r;
     const empty=!profiles[i].build.gems.length;
@@ -647,10 +648,19 @@ function heldGems(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] {
       .sort((a,b)=>b.votes-a.votes || Number(b.set.full)-Number(a.set.full) || b.read.score-a.read.score);
     const [hit,next]=rank;
     if (!hit || (next && next.votes===hit.votes && next.set.full===hit.set.full && hit.read.score-next.read.score<1)) return r;
+    const own=sum(prep[k]!.b.gems.map(g=>g.basePct));
+    const wide=span(prep[k]!,hit.read,shared.baseBp+100,shared.mainPct,hit.bp/100-own);
+    if (wide && hit.votes>2) spans.push(wide);
     return {...r,estimate:{...shared,statBonus:hit.read.loss},states:[{...shared,statBonus:hit.read.loss}],fit:hit.read.score,
       gemsHeld:hit.set.gems,pet:hit.read.pet,petAmbiguous:false,petAssumed:hit.read.loss%175===160,
       buff:{main:hit.read.dm,weapon:hit.read.dw,mainPct:hit.read.u}};
   });
+  // Three members with the same old gems name the main stat better than a display credited with its cards.
+  const from=Math.max(...spans.map(x=>x[0])), to=Math.min(...spans.map(x=>x[1]));
+  if (shared.statBonus<175 || spans.length<3 || from>to || (shared.main>=from && shared.main<=to)) return solved;
+  const main=shared.main<from ? from : to;
+  return solved.map(r=>r.estimate?.main===shared.main ?
+    {...r,estimate:{...r.estimate,main},states:r.states.map(e=>e.main===shared.main ? {...e,main} : e)} : r);
 }
 
 /** Combat stats on display without the pet, and the roster's figure when its members agree. */

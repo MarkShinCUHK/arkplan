@@ -103,6 +103,9 @@ test("여러 단계 추천은 중복 없이 예산 안에서 진행하며 플레
 });
 test("잘못된 프로필은 임의 전투력을 반환하지 않는다", () => {
   assert.throws(() => parseProfile("<html></html>"), ProfileError);
+  // The maintenance notice is a normal page at every address, not a missing character.
+  assert.throws(() => parseProfile("<html><script>var _dataUrl = '/Inspection/Data';</script></html>"), /점검 중/);
+  assert.throws(() => parseProfile("<html></html>"), /찾지 못했습니다/);
 });
 
 test("딜러 증폭은 무기와 완갑에서 합산하고, 고정 공격력과 보주는 증폭하지 않는다", () => {

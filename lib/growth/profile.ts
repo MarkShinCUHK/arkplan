@@ -188,6 +188,8 @@ export function potionStats(text: string) {
 export function parseProfile(html: string): Profile {
   const $ = load(html);
   const name = $(".profile-character-info__name").first().text().trim();
+  // During maintenance every address answers with the same notice, and with status 200.
+  if (!name && html.includes("/Inspection/Data")) throw new ProfileError("로스트아크 점검 중이라 조회할 수 없습니다. 점검이 끝난 뒤 다시 시도해 주세요.");
   if (!name) throw new ProfileError("캐릭터를 찾지 못했습니다. 캐릭터명을 확인해 주세요.");
   const marker = "$.Profile =";
   const script = $("script").toArray().map(el => $(el).html() ?? "").find(s => s.includes(marker));

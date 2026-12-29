@@ -1,4 +1,4 @@
-// Generated from lostark-score 2cc488ae49f6bf4432b02934c4e4b60a1572fe09 by scripts/sync-score.mjs
+// Generated from lostark-score 3124c7870c6bf80d2ae4b486caec0e4a364dd4bc by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
