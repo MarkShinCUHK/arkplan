@@ -1,9 +1,10 @@
-// Generated from lostark-score ecc940aeb4a417473518c5a6da22586ef0e985d9 by scripts/sync-score.mjs
-import { evaluateBuild, type Build, type HiddenState } from './build';
-import { GEM_SETS, gemOf, PET_STATS, petEffect, staleStats, type ProfileEvidence, type RosterResult } from './roster';
+// Generated from lostark-score 9b62b2a642eb1f1e7d9b97e4532d0ccc90fd947f by scripts/sync-score.mjs
+import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
+import { BUILD_RULES } from './buildRules';
+import { explain, GEM_SETS, gemOf, knownBase, PET_STATS, petEffect, prepare, staleStats, type ProfileEvidence, type RosterResult } from './roster';
 
 /** What was different when the official CP was recorded. */
-export type RecordChange = 'pet' | 'gems' | 'roster' | 'stats';
+export type RecordChange = 'pet' | 'gems' | 'roster' | 'stats' | 'cards' | 'grid' | 'orb';
 export interface RecordedMoment {
   build: Build;
   state: HiddenState;
@@ -15,17 +16,138 @@ export interface Mate {
   build:Build; offsets?:readonly number[]; result?:RosterResult;
   /** What resolveRoster makes of this character without its siblings, whose records can be of another day. */
   alone?:RosterResult;
+  /** AP evidence. With it, gems that only AP and official CP together can name are looked for as well. */
+  profile?:ProfileEvidence;
+  /** What this function found for a sibling. Its earlier gems are gems of the roster. */
+  moment?:RecordedMoment;
+  /** Official CP of a sibling. One that already fits settles the card effect of the roster. */
+  power?:number;
 }
 
 /** Official CP has two decimals, and the last one can round either way. */
 const EXACT=.0101;
+const COMPANIONS=[...BUILD_RULES.roster.companion.keys()];
+/** One or two companions a step further or back. */
+const STEPS=[6,10,20,-6,-10,-20];
+/** What an orb without paradise power adds to CP. */
+const NEW_ORB=10.8;
+/** The least likely AP reading that may back an earlier set of gems. */
+const READABLE=-4;
+
+type Gems=Build['gems'];
+const listed=(gems:Gems)=>gems.map(g=>g.level).sort((a,b)=>a-b).join();
+
+/** Lists of as many gems with the same basic attack, no gem further than two levels from the others' middle. */
+function sameTotal(gems:Gems): Gems[] {
+  const goal=Math.round(100*gems.reduce((n,g)=>n+g.basePct,0)), found:Gems[]=[];
+  const middle=gems.map(g=>g.level).sort((a,b)=>a-b)[gems.length>>1]!;
+  const levels=[-2,-1,0,1,2].map(d=>middle+d).filter(level=>BUILD_RULES.gem[level]!=null);
+  const go=(at:number,left:number,total:number,list:Gems)=>{
+    if (!left) { if (total===goal && listed(list)!==listed(gems)) found.push(list); return; }
+    if (at===levels.length) return;
+    const gem=gemOf(levels[at]!), bp=Math.round(100*gem.basePct);
+    for (let n=0;n<=left && total+n*bp<=goal;n++) go(at+1,left-n,total+n*bp,[...list,...Array<Gems[number]>(n).fill(gem)]);
+  };
+  go(0,gems.length,0,[]);
+  return found;
+}
+
+/** Percent that a level of each dealer option of the grid gems gives, as the game rounds it down. */
+const OPTIONS={
+  attack:(level:number)=>Math.floor(level*13/2.4+1e-9)/100,
+  additional:(level:number)=>Math.floor(level*97/12+1e-9)/100,
+  boss:(level:number)=>Math.floor(level*13/1.2+1e-9)/100,
+};
+const optionLevel=(kind:keyof typeof OPTIONS,pct:number)=>
+  Array.from({length:131},(_,level)=>level).find(level=>Math.abs(OPTIONS[kind](level)-pct)<.0051);
+
+/**
+ * The displayed attack power is the basic one times the attack level of the grid gems. When that is
+ * not the listed level, AP was taken with another gem in the grid. This lists every single gem that
+ * could have been there: one core with other points, and another level of one more option.
+ */
+function otherGrids(e:ProfileEvidence): {build:Build;steps:number}[] {
+  const {build}=e, out:{build:Build;steps:number}[]=[];
+  if (build.role!=='dealer') return out;
+  const levels={attack:optionLevel('attack',build.attackPct),additional:optionLevel('additional',build.additionalPct),boss:optionLevel('boss',build.bossPct)};
+  if (levels.attack==null || levels.additional==null || levels.boss==null) return out;
+  const display=(b:Build)=>{ const g=gridParts(b); return (e.basic+.5+g.flat)*(1+(g.attackBp+Math.round(b.attackPct*100))/1e4)-e.final-.5; };
+  if (Math.abs(display(build))<=3) return out;
+  const grids=[{cores:build.cores,moved:0}];
+  for (const [i,core] of build.cores.entries()) for (const d of [-3,-2,-1,1,2,3]) if (core.points+d>=10 && core.points+d<=20)
+    grids.push({cores:build.cores.map((c,k)=>k===i ? {...c,points:c.points+d} : c),moved:Math.abs(d)});
+  for (const {cores,moved} of grids) for (let attack=Math.max(0,levels.attack-5);attack<=levels.attack+5;attack++) {
+    const then={...build,cores,attackPct:OPTIONS.attack(attack)};
+    if (Math.abs(display(then))>3) continue;
+    for (const kind of ['additional','boss'] as const) for (let d=-5;d<=5;d++) if (levels[kind]!+d>=0)
+      out.push({build:{...then,[kind+'Pct']:OPTIONS[kind](levels[kind]!+d)},steps:moved+Math.abs(d)/5});
+  }
+  return out;
+}
+
+/** Every list of one level, or of two levels next to each other, that adds this much basic attack. */
+function adjacent(bp:number): Gems[] {
+  const out:Gems[]=[];
+  for (const level of Object.keys(BUILD_RULES.gem).map(Number)) for (let n=1;n<=11;n++) for (let up=0;n+up<=11;up++) {
+    if (up && BUILD_RULES.gem[level+1]==null) break;
+    const list=[...Array<Gems[number]>(n).fill(gemOf(level)),...Array<Gems[number]>(up).fill(gemOf(level+1))];
+    if (Math.round(100*list.reduce((sum,g)=>sum+g.basePct,0))===bp) out.push(list);
+  }
+  return out;
+}
+
+/** The list itself and what is left of it without one or two gems. */
+function parts(gems:Gems): {gems:Gems;steps:number}[] {
+  const out=[{gems,steps:1}];
+  for (const [i] of gems.entries()) {
+    const once=gems.filter((_,k)=>k!==i);
+    out.push({gems:once,steps:1.5});
+    for (const [j] of once.entries()) if (j>=i) out.push({gems:once.filter((_,k)=>k!==j),steps:2});
+  }
+  return out;
+}
+
+/** Gem lists one upgrade session away: up to four levels lower or higher, or one gem swapped, taken out or put in. */
+function nearby(gems:Gems): {gems:Gems;steps:number}[] {
+  const found=new Map<string,{gems:Gems;steps:number}>();
+  const offer=(list:Gems,steps:number)=>{
+    const key=listed(list), was=found.get(key);
+    if (list.length<=11 && (!was || was.steps>steps)) found.set(key,{gems:list,steps});
+  };
+  const swap=(list:Gems,level:number,to:number)=>{
+    const at=list.findIndex(g=>g.level===level);
+    return list.map((g,i)=>i===at ? gemOf(to) : g);
+  };
+  const levels=(list:Gems)=>[...new Set(list.map(g=>g.level))];
+  for (const by of [-1,1]) {
+    let front=[gems];
+    for (let step=1;step<=4;step++) {
+      const next=new Map<string,Gems>();
+      for (const list of front) for (const level of levels(list)) if (BUILD_RULES.gem[level+by]!=null) {
+        const moved=swap(list,level,level+by);
+        next.set(listed(moved),moved);
+      }
+      front=[...next.values()];
+      for (const list of front) offer(list,step/2);
+    }
+  }
+  const any=Object.keys(BUILD_RULES.gem).map(Number);
+  for (const level of levels(gems)) {
+    offer(gems.filter((_,i)=>i!==gems.findIndex(g=>g.level===level)),2);
+    for (const to of any) if (to!==level) offer(swap(gems,level,to),2);
+  }
+  if (gems.length) for (const level of any) offer([...gems,gemOf(level)],2);
+  found.delete(listed(gems));
+  return [...found.values()];
+}
 
 /**
  * The character page mixes data of different moments: equipment and gems are live, while the
  * official CP stays as it was at the last sync. This looks for a moment of the same roster that
  * gives the official figure to the cent: another pet or card reading, gems the roster owns or is
- * likely to have owned, the bonuses a sibling still shows, or combat stats a loadout change left
- * unfinished. Only whole states are tried. Nothing is fitted, so no match is returned as null.
+ * likely to have owned, the bonuses a sibling still shows, combat stats a loadout change left
+ * unfinished, an earlier step of companions and pet book, another gem in the grid, or a smaller card
+ * effect. Only whole states are tried. Nothing is fitted, so no match is returned as null.
  */
 export function recordedMoment(own:Mate, mates:readonly Mate[], official:number): RecordedMoment | null {
   const estimate=own.result?.estimate ?? own.result?.guess, {build}=own;
@@ -74,16 +196,118 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
   for (const set of GEM_SETS) if (set.full) offer(set.gems,3);
 
   let best:RecordedMoment|null=null, least=Infinity;
-  for (const s of states) for (const [i,statBonus] of bonuses.entries()) for (const t of stats) for (const g of gems) {
-    const cost=s.cost+Number(i>0)+t.cost+g.cost;
-    if (cost>=least) continue;
-    const state={...s.value,statBonus}, then={...build,stats:t.value,gems:g.value};
+  const attempt=(cost:number, then:Build, state:HiddenState, changes:(RecordChange|undefined)[])=>{
+    if (cost>=least) return;
     let power:number;
-    try { ({power}=evaluateBuild(then,state)); } catch { continue; }
-    if (Math.abs(power-official)>EXACT) continue;
+    try { ({power}=evaluateBuild(then,state)); } catch { return; }
+    if (Math.abs(power-official)>EXACT) return;
     least=cost;
-    const changed=[...new Set([i>0 ? 'pet' as const : undefined,s.change,t.change,g.change].filter(c=>c!=null))];
-    best={build:then,state,power,changed};
+    best={build:then,state,power,changed:[...new Set(changes.filter(c=>c!=null))]};
+  };
+  for (const s of states) for (const [i,statBonus] of bonuses.entries()) for (const t of stats) for (const g of gems)
+    attempt(s.cost+Number(i>0)+t.cost+g.cost,{...build,stats:t.value,gems:g.value},{...s.value,statBonus},
+      [i>0 ? 'pet' : undefined,s.change,t.change,g.change]);
+
+  // The rest is about the roster alone. Each of these has many values, so nothing else may change with it.
+  const worn=own.result?.gemsHeld ? [own.result.gemsHeld,build.gems] : [build.gems];
+  const known=states.map(s=>s.value);
+  // Other readings that AP allows. A single profile often has several.
+  const read=(own.result?.states ?? []).filter(e=>!known.some(k=>k.baseBp===e.baseBp && k.mainPct===e.mainPct && k.main===e.main));
+  for (const state of read) attempt(2,build,state,['roster']);
+  for (const e of known) {
+    for (const value of worn) {
+      const then={...build,gems:value};
+      // Fewer or more companions, with the same pet book.
+      for (const total of COMPANIONS) attempt(2.5,then,{...e,baseBp:Math.round(100*e.mainPct)+total-100},['roster']);
+      for (const step of STEPS) attempt(2.5,then,{...e,baseBp:e.baseBp+step},['roster']);
+      // Before the first companion the pet book could be at any step, or missing.
+      for (const mainPct of [0,.4,.7,1]) for (const statBonus of new Set([e.statBonus,0]))
+        attempt(2.5,then,{...e,mainPct,baseBp:Math.round(100*mainPct)-100,statBonus},['roster']);
+      // The main percentage of the book arrived after its basic attack.
+      for (const mainPct of e.mainPct ? [0] : [1,.7,.4]) attempt(2.5,then,{...e,mainPct},['roster']);
+    }
+  }
+  // Gems that are not listed were named by their total alone, and other lists add up to the same total.
+  if (estimate && own.result?.gemsHeld) for (const list of sameTotal(own.result.gemsHeld))
+    for (const main of [0,-1,1,-2,2,-3,3]) attempt(2+Math.abs(main)/20,{...build,gems:list},{...estimate,main:estimate.main+main},['gems']);
+  // A display without cards does not say how many there are. 175 is the finished collection.
+  if (estimate && own.profile && own.profile.missingStats>=175) for (let cards=1;cards<175;cards++)
+    attempt(2.5,build,{...estimate,statBonus:own.profile.missingStats-175+cards},['stats']);
+  // AP and official CP are often of the same earlier day. Both have to fit then, which leaves room for more gems.
+  if (own.profile && estimate) {
+    const [ap]=prepare([own.profile],false), sum=(list:Gems)=>list.reduce((n,g)=>n+g.basePct,0), now=sum(build.gems);
+    const bases:HiddenState[]=[];
+    for (const e of known) for (const total of [e.baseBp+100,...COMPANIONS.map(n=>n+Math.round(100*e.mainPct))])
+      if (knownBase(total,e.mainPct) && !bases.some(b=>b.main===e.main && b.mainPct===e.mainPct && b.baseBp===total-100)) bases.push({...e,baseBp:total-100});
+    const sets=build.gems.length ? nearby(build.gems) : GEM_SETS.map(({gems})=>({gems,steps:1.5}));
+    // Gems go from sibling to sibling, a few at a time.
+    const pools=new Map(mates.flatMap(m=>[m.build.gems,m.result?.gemsHeld ?? [],m.moment?.build.gems ?? []]).map(list=>[listed(list),list]));
+    for (const list of pools.values()) if (list.length) sets.push(...parts(list));
+    // Without a list, AP names a total first and any even set of gems can be behind it.
+    if (!build.gems.length && ap) for (let bp=5;bp<=1760;bp+=5)
+      if (bases.some(e=>(explain(ap,{main:e.main,total:e.baseBp+100,mainPct:e.mainPct},bp/100)?.score ?? -Infinity)>=READABLE))
+        for (const list of adjacent(bp)) sets.push({gems:list,steps:1.5});
+    for (const {gems:list,steps} of sets) for (const e of bases) {
+      const reading=ap && explain(ap,{main:e.main,total:e.baseBp+100,mainPct:e.mainPct},sum(list)-now);
+      if (!reading || reading.score<READABLE) continue;
+      const same=known.some(k=>k.baseBp===e.baseBp && k.mainPct===e.mainPct);
+      attempt(1+steps+Number(!same)/2-reading.score/8,{...build,gems:list},{...e,statBonus:reading.loss},['gems',same ? undefined : 'roster']);
+    }
+  }
+  // A gem of the grid was swapped since. AP names its attack level, official CP the rest.
+  if (own.profile) for (const {build:then,steps} of otherGrids(own.profile)) {
+    const [ap]=prepare([{...own.profile,build:then}],false);
+    for (const mate of [...own.result?.estimate ? [own.result.estimate] : [],...mates.flatMap(m=>m.result?.estimate ?? [])])
+      for (const total of [mate.baseBp+100,...COMPANIONS.map(n=>n+Math.round(100*mate.mainPct))]) {
+        const same=total===mate.baseBp+100;
+        // One or two profiles name the main stat to a few points only.
+        for (const d of [0,-2,2,-4,4,-6,6]) {
+          const main=mate.main+d, reading=ap && explain(ap,{main,total,mainPct:mate.mainPct});
+          if (!reading || reading.score<READABLE) continue;
+          attempt(2+steps+Number(!same)/2+Math.abs(d)/20-reading.score/8,then,{...mate,main,baseBp:total-100,statBonus:reading.loss},['grid',same ? undefined : 'roster']);
+        }
+      }
+  }
+  // A new orb gains paradise power by the week, so its share was between the least one and today's.
+  if (!best && build.fixed>NEW_ORB && build.fixed<NEW_ORB+1.5) for (const e of known) for (const statBonus of bonuses) {
+    const level=build.gems[0]?.level, even=level!=null && build.gems.every(g=>g.level===level);
+    // Fewer than eleven gems of one level are what is left of a full set.
+    for (const list of even && build.gems.length<11 ? [build.gems,Array<Gems[number]>(11).fill(gemOf(level))] : [build.gems]) {
+      let raw:number;
+      try { ({raw}=evaluateBuild({...build,gems:list},{...e,statBonus})); } catch { continue; }
+      const fixed=build.fixed-(raw-official-.005);
+      if (fixed>=NEW_ORB && fixed<=build.fixed)
+        attempt(4+Number(statBonus!==e.statBonus),{...build,gems:list,fixed},{...e,statBonus},['orb',list===build.gems ? undefined : 'gems',statBonus===e.statBonus ? undefined : 'pet']);
+    }
+  }
+  // A sibling that fits with the full card effect rules out another one.
+  const full=mates.some(m=>m.power!=null && [m.result?.estimate,m.alone?.estimate].some(e=>{
+    try { return !!e && Math.abs(evaluateBuild(m.build,e).power-m.power!)<=EXACT; } catch { return false; }
+  }));
+  if (!full) for (const e of [...known,...read]) for (const cards of BUILD_RULES.cardEffects) {
+    if (cards===BUILD_RULES.fullCards) continue;
+    attempt(3,build,{...e,cards},['cards']);
+    // Few cards can also mean no finished collection to be missing from the display.
+    if (e.statBonus>=175) attempt(3,build,{...e,main:e.main-350,statBonus:e.statBonus-175,cards},['cards']);
   }
   return best;
+}
+
+/**
+ * The state of a character whose AP the API does not give: what most siblings agree on, with their
+ * combat stats when the character shows none of its passives.
+ */
+export function borrowedState(own:Mate, mates:readonly Mate[]): {build:Build;state:HiddenState}|null {
+  const count=new Map<string,{state:HiddenState;n:number}>();
+  for (const mate of mates) {
+    const state=mate.result?.estimate;
+    if (!state) continue;
+    const key=[state.main,state.baseBp,state.mainPct].join(), seen=count.get(key);
+    if (seen) seen.n++; else count.set(key,{state,n:1});
+  }
+  const [most]=[...count.values()].sort((a,b)=>b.n-a.n);
+  if (!most) return null;
+  const awake=mates.find(m=>m.offsets && !staleStats(m.offsets) && m.result?.estimate?.statBonus===0);
+  const stats=own.offsets && staleStats(own.offsets) && awake ? awake.build.stats : own.build.stats;
+  return {build:{...own.build,stats},state:{...most.state,statBonus:0}};
 }

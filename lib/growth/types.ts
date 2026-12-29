@@ -29,6 +29,8 @@ export type Equipment = {
   bare?: boolean;
   polished?: { name: string; value: number; isPercent?:boolean }[];
   baseEffectPct?: number;
+  /** 엘라 부여 stage of an Esther weapon. */
+  ella?: number;
   attack: number;
   main: number;
   extraMain: number;
@@ -79,7 +81,7 @@ export type Profile = {
   role: Role;
   portrait: string;
   power: number;
-  /** The official power, when it was recorded with other gems. power then holds the value for the gems worn now. */
+  /** The official power, when it was recorded with other gems or grid gems. power then holds the value for the ones worn now. */
   recorded?: number;
   level: number;
   gear: Equipment[];

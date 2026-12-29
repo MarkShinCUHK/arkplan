@@ -1,4 +1,4 @@
-// Generated from lostark-score ecc940aeb4a417473518c5a6da22586ef0e985d9 by scripts/sync-score.mjs
+// Generated from lostark-score 9b62b2a642eb1f1e7d9b97e4532d0ccc90fd947f by scripts/sync-score.mjs
 import { gridParts, ownMain, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 
@@ -585,7 +585,7 @@ function shareMain(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] 
 
 export const gemOf=(level:number)=>({level,basePct:BUILD_RULES.gemAttack[level] ?? 0});
 /** Sets a character is likely to wear: up to 11 gems of one level or of two neighbouring ones. */
-export const GEM_SETS=[11,10,9,8,7,6,5,4,3,2,1].flatMap(n=>[5,6,7,8,9,10,11,12].flatMap(level=>
+export const GEM_SETS=[11,10,9,8,7,6,5,4,3,2,1].flatMap(n=>[6,7,8,9,10,11,12].flatMap(level=>
   Array.from({length:level===12 ? 1 : n},(_,up)=>{
     const gems=Array.from({length:n},(_,i)=>gemOf(level+Number(i>=n-up)));
     return {gems,full:n===11,bp:Math.round(100*sum(gems.map(g=>g.basePct)))};

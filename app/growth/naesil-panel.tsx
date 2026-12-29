@@ -51,6 +51,8 @@ export function NaesilPanel({ profile, collection, checking }: { profile: Profil
       <details className={s.checkBasis}>
         <summary>동료 보너스와 읽는 방법</summary>
         <p>동료와 펫 도감은 공격력에 합쳐져 나와서, 원정대 캐릭터들의 공격력으로 합계를 거꾸로 계산합니다. 어떤 동료가 빠졌는지는 전투정보실에 없습니다.</p>
+        <p>카드 대표 효과는 보유한 카드 중 가장 강한 하나가 원정대 전체에 적용됩니다. 전투정보실에 나오지 않아 공식 전투력에서 거꾸로 읽으며, 단계별 수치는
+          <a href="https://cdn-lostark.game.onstove.com/uploadfiles/35c15406db4047128a3b30f1a4d3d107.html" target="_blank" rel="noreferrer">공식 수치표</a>를 따릅니다.</p>
         <table><thead><tr><th>등급</th><th>인원</th><th>1레벨</th><th>50</th><th>100</th><th>150</th></tr></thead>
           <tbody>{companions.map(c => <tr key={c.grade}><td>{c.grade}</td><td>{c.count}명</td>
             {c.pct.map((n, i) => <td key={i}>+{n}%</td>)}</tr>)}</tbody></table>

@@ -49,20 +49,26 @@ export function parseEffects(html: string): Effect[] | undefined {
   return effects.length === 3 && effects.every(e => e.kind >= 0 && e.grade >= 0) ? effects : undefined;
 }
 
-function equipment(data: Armory): Equipment[] {
+export function equipment(data: Pick<Armory,"Equip">): Equipment[] {
   const gear: Equipment[] = [];
   for (const [key, item] of Object.entries(data.Equip ?? {})) {
     const id = Number(key.match(/_(\d{3})$/)?.[1]);
     const info = item?.Element_001?.value;
     if (!(id in slots) || !info || typeof info !== "object") continue;
     const label = plain(info.leftStr2);
-    if (!label.includes("티어 4")) continue;
+    const grade = plain(info.leftStr0).split(/\s/)[0];
+    // An Esther weapon stays a tier 3 item until its last ella stage.
+    if (!label.includes("티어 4") && !(id === 0 && grade === "에스더")) continue;
 
     const entry: Equipment = {
-      id, icon: icon(info.slotData?.iconPath), grade: plain(info.leftStr0).split(/\s/)[0],
+      id, icon: icon(info.slotData?.iconPath), grade,
       level: amount(label, /레벨\s*(\d+)/), polish: 0, refine: 0, amplification: 0,
       phase: 0, attack: 0, main: 0, extraMain: 0
     };
+    if (entry.grade === "에스더") {
+      const stage = plain(JSON.stringify(item)).match(/엘라\s*부여\s*(\d)\s*단계/);
+      if (stage) entry.ella = Number(stage[1]);
+    }
     let infused = false;
     for (const field of Object.values(item)) {
       if (field?.type !== "ItemPartBox" || !field.value || typeof field.value === "string") continue;

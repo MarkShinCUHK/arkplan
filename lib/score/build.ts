@@ -1,4 +1,4 @@
-// Generated from lostark-score ecc940aeb4a417473518c5a6da22586ef0e985d9 by scripts/sync-score.mjs
+// Generated from lostark-score 9b62b2a642eb1f1e7d9b97e4532d0ccc90fd947f by scripts/sync-score.mjs
 import { BUILD_RULES as rules } from './buildRules';
 import type { RoleCohort } from './types';
 
@@ -24,8 +24,9 @@ export interface Build {
   /** Maximize/proficiency for dealer; protection/stigma for support. */
   polish: readonly [number,number];
   fixed: number;
-  /** Esther weapon equipped, 'lower' without the +10% slot base effect. That effect belongs in weapon already. */
-  esther?: boolean | 'lower';
+  /** Ella stage of an equipped Esther weapon. The +10% slot base effect of stage 4 belongs in weapon already.
+   * true means stage 4 and 'lower' stage 3, as rows written before the stages were known have them. */
+  esther?: boolean | 'lower' | 1 | 2 | 3 | 4;
   supportLevels: readonly [number,number,number];
   attackPct: number;
   additionalPct: number;
@@ -38,6 +39,8 @@ export interface HiddenState {
   baseBp: number;
   mainPct: number;
   statBonus: number;
+  /** Representative effect of the card collection, in percent. The full 15 when absent. */
+  cards?: number;
 }
 
 /** Main stat from equipment, less what a member below level 70 still lacks. */
@@ -128,7 +131,13 @@ export function evaluateBuild(build:Build, state:HiddenState) {
   let attack=basic;
   let factor=levelScale(build.level)*bp(3*(build.stats+state.statBonus))*bp(gemBp)*bp(build.infusionBp)*g.mult;
   for (const book of build.books) factor*=engraving(book.name,book.level,book.enhance,build.role);
-  if (build.esther) factor*=build.esther==='lower' ? rules.estherLower : rules.estherWeapon;
+  if (build.esther) {
+    const stage=build.esther===true ? 4 : build.esther==='lower' ? 3 : build.esther;
+    const bonus=rules.esther[stage];
+    if (bonus==null) throw new RangeError('Unsupported Esther stage');
+    factor*=bonus;
+  }
+  if (state.cards!=null) factor*=(1+state.cards/100)/(1+rules.fullCards/100);
   for (const value of build.polish) factor*=bp(2*value);
   if (build.role==='supporter') {
     for (const [i,[num,den]] of rules.supportWeights.entries()) {

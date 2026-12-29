@@ -74,6 +74,13 @@ function statsAndLevel(p: Profile, collection?: Collected[]): Check[] {
     list.push({ id: "cards", group, name: "카드 도감 특성", now: cards.map((n, i) => n + "/" + fullCards[i]).join(" · "),
       ...(short.length ? { status: "todo" as const, left: short.join(", ") + " 남음" } : { status: "done" as const }) });
   } else list.push({ id: "cards", group, name: "카드 도감 특성", status: "unknown", now: "표시 안 됨", left: "조회 시점의 특성에 빠져 있습니다" });
+  const effect = hiddenBonuses(p)?.cards;
+  const best = BUILD_RULES.fullCards;
+  list.push(effect == null ? { id: "card-effect", group, name: "카드 대표 효과", status: "unknown", now: "계산 안 됨",
+    left: "공식 전투력이 계산과 정확히 맞는 캐릭터에서만 읽을 수 있습니다" } : {
+    id: "card-effect", group, name: "카드 대표 효과", now: "속성 피해 +" + effect + "%",
+    ...(effect >= best ? { status: "done" as const } : { status: "todo" as const,
+      left: "세상을 구하는 빛 30각이면 +" + best + "%, 전투력 약 " + pct(100 * ((1 + best / 100) / (1 + effect / 100) - 1)) }) });
   const level = p.evidence?.rosterLevel;
   if (level) {
     const gain = levelMain(lastLevel) - levelMain(level);

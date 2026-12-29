@@ -1,4 +1,4 @@
-// Generated from lostark-score ecc940aeb4a417473518c5a6da22586ef0e985d9 by scripts/sync-score.mjs
+// Generated from lostark-score 9b62b2a642eb1f1e7d9b97e4532d0ccc90fd947f by scripts/sync-score.mjs
 // 2026-12-23 Part 2, experimental. Values in basis points unless noted.
 export const BUILD_RULES = {
   // Dec 27: empirical weights for ambiguous AP inversions, not damage bonuses.
@@ -108,13 +108,17 @@ export const BUILD_RULES = {
   inactiveForDealer: new Set(['강철의 흔적','치명적인 흔적','신념의 강화','낙인의 흔적','생명','흐르는 마나','속도','구원','불굴의 강화']),
   // Health, attack speed and rescue: nothing at relic 17 or 18.
   inactiveForSupporter: new Set(['생명','속도','구원']),
-  // Seven rosters solved from AP alone: five give 1.080000 +/- 1e-6.
-  estherWeapon: 1.08,
-  // Before its +10% slot effect: 1.060000 on two dealers of different rosters.
-  estherLower: 1.06,
+  // Esther weapons by ella stage. Seven rosters solved from AP alone give 1.080000 +/- 1e-6 at stage 4,
+  // two dealers of different rosters 1.060000 at stage 3 and one dealer 1.040001 at stage 2. Stage 1 was not seen.
+  esther: {2:1.04, 3:1.06, 4:1.08} as Record<number,number>,
+  // The strongest representative effect of the card collection counts as damage. It belongs to the roster and
+  // is always on, but neither AP nor the API shows it. scale70 holds the full 15% that nearly every roster has.
+  fullCards: 15,
+  // Every elemental damage figure in the official table of 12/23. 3, 6, 7, 8, 10, 11 and 0 were seen in official CP.
+  cardEffects: [15,14,11,10,9,8,7,6,5,4,3.5,3,2,1.5,1,0],
   amplificationDivisor: 14000,
   // Basic attack percentage that each gem adds, by level. A shared collection of 11 repeats it.
-  gemAttack: {6:.45, 7:.6, 8:.8, 9:1, 10:1.2, 11:1.4, 12:1.6} as Record<number,number>,
+  gemAttack: {1:0, 2:.05, 3:.1, 4:.2, 5:.3, 6:.45, 7:.6, 8:.8, 9:1, 10:1.2, 11:1.4, 12:1.6} as Record<number,number>,
   gem: {1:102, 2:148, 3:197, 4:248, 5:301, 6:357, 7:416, 8:477, 9:542, 10:610, 11:682, 12:719} as Record<number,number>,
   infusion: [
     [[11,15,18,37,50],[8,11,14,37,50]],

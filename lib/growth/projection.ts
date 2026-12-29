@@ -7,11 +7,14 @@ import {
   cardStats, evaluateBuild, healthEvidence, infusionBp, missingStatBonus, petEffect, petInactive, petStatAbsent,
   profileVitality, recordedMoment, resolveRoster, splitBase, staleStats, type Build, type HiddenState, type ProfileEvidence
 } from "../score/experimental";
+import { BUILD_RULES } from "../score/buildRules";
 import { isRelic, type Profile, type Upgrade } from "./types";
 
 function normalized(p: Profile, input: CombatPowerInput): Build {
   const orb = input.orbSpec;
   const esther = p.gear.find(g=>g.grade==="에스더");
+  const ella = esther && (esther.ella ?? (esther.baseEffectPct ? 4 : undefined));
+  if (esther && !ella) throw new RangeError("Missing Esther stage");
   const power = orb?.paradisePower ?? 0;
   const fixed = orb?.season === 3 || orb?.season === 4
     ? 10.8 + power * (orb.season === 3 ? .0000036 : .00000432)
@@ -53,7 +56,7 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
   const pct = (name:string) => input.arkGrid?.gemEffects?.find(e=>e.name===name)?.value ?? 0;
   return {
     role:p.role==="support" ? "supporter" : "dealer",
-    level:input.characterLevel,esther:esther ? (esther.baseEffectPct ? true : "lower") : false,
+    level:input.characterLevel,esther:esther ? ella as 1|2|3|4 : false,
     main,weapon,weaponPct,flat,fixed,polish,phasePct,infusionBp:infusion,
     amplification:input.attackAmplification!,avatarPct:input.avatarMainStatPct!,
     stats:Object.values(input.combatStats!).reduce((a,b)=>a+b,0),
@@ -68,7 +71,7 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
   };
 }
 
-// Only pre-change evidence enters the solver. The official CP only settles the pet and the gems of the record, see petFromPower and oldGems.
+// Only pre-change evidence enters the solver. The official CP only settles the pet, the cards and the gems of the record, see petFromPower and record.
 function evidence(p: Profile): ProfileEvidence | null {
   const info=p.evidence, input=dealer(p).base;
   const basic=input.profileBaseAttackPower, final=input.profileAttackPower;
@@ -116,15 +119,24 @@ function petFromPower(p:Profile, input:ProfileEvidence, estimate:HiddenState): H
   return best.error<=petMatch ? best.state : null;
 }
 
+/** A sibling's evidence, with its official power to compare a shared card effect. */
+type Sibling = ProfileEvidence & {power?:number};
+
+/** The moment of the roster that gives the official power to the cent. */
+function record(p:Profile, inputs:Sibling[], results:ReturnType<typeof resolveRoster>) {
+  const [own,...mates]=inputs.map((e,i)=>({build:e.build,offsets:e.offsets,result:results[i],profile:e,power:e.power}));
+  return recordedMoment(own,mates,p.power);
+}
+type Moment = NonNullable<ReturnType<typeof record>>;
+
+/** Cards stay with the roster and are listed nowhere, so what the official power says about them holds today. */
+const aboutCards=({changed:[only,...rest]}:Moment)=>!rest.length && (only==="cards" || only==="stats");
+
 /**
  * Gems are listed live, but the official power keeps the ones it was recorded with. When other gems
  * give that figure to the cent, it says nothing about today, and today's gems have to be calculated.
  */
-function oldGems(p:Profile, inputs:ProfileEvidence[], results:ReturnType<typeof resolveRoster>): HiddenState | null {
-  const [own,...mates]=inputs.map((e,i)=>({build:e.build,offsets:e.offsets,result:results[i]}));
-  const moment=recordedMoment(own,mates,p.power);
-  return moment?.changed.includes("gems") || (moment && own.result?.gemsHeld) ? moment.state : null;
-}
+const otherGems=({changed}:Moment, held:boolean)=>held || changed.includes("gems") || changed.includes("grid");
 
 /**
  * Siblings can have been recorded on another day, with other companions or pet books. When their shared
@@ -144,7 +156,7 @@ type RosterFacts = {
 
 // Keep the character's permanent bonuses identical in both interpretations.
 // For example a missing card collection gives 175/335, not 0/160.
-function readProfile(p: Profile, others:ProfileEvidence[]=[], {whole,collectibles}:RosterFacts={}): Reading | null {
+function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:RosterFacts={}): Reading | null {
   try {
     const input=evidence(p);
     if (!input) return null;
@@ -155,13 +167,13 @@ function readProfile(p: Profile, others:ProfileEvidence[]=[], {whole,collectible
     const settled=petFromPower(p,input,estimate);
     const near=(state:HiddenState)=>Math.abs(evaluateBuild(input.build,state).power-p.power)<=p.power*petMatch;
     const exact=(state:HiddenState|null)=>!!state && Math.abs(evaluateBuild(input.build,state).power-p.power)<.0101;
-    if (others.length && !exact(settled ?? estimate)) {
-      const own=ownDay(p,{...input,collectibles},exact);
-      if (own) return {ambiguous:false,auto:project(own)};
-    }
-    if (others.length && !near(settled ?? estimate)) {
-      const then=oldGems(p,inputs,results);
-      if (then) return {ambiguous:false,stale:true,auto:project({...estimate,statBonus:then.statBonus})};
+    const own=others.length && !exact(settled ?? estimate) ? ownDay(p,{...input,collectibles},exact) : null;
+    if (own) return {ambiguous:false,auto:project(own)};
+    if ((others.length || whole) && !exact(settled ?? estimate)) {
+      const then=record(p,inputs,results);
+      if (then && aboutCards(then)) return {ambiguous:false,auto:project(then.state)};
+      if (then && others.length && !near(settled ?? estimate) && otherGems(then,!!result.gemsHeld))
+        return {ambiguous:false,stale:true,auto:project({...estimate,statBonus:then.state.statBonus})};
     }
     if (settled) return {ambiguous:false,auto:project(settled)};
     if (!result.petAmbiguous) return {ambiguous:false,auto:project(estimate)};
@@ -188,18 +200,18 @@ export function usesRoster(p:Profile) {
 }
 
 const sameState=(a:HiddenState,b:HiddenState)=>a.main===b.main && a.baseBp===b.baseBp &&
-  a.mainPct===b.mainPct && a.statBonus===b.statBonus;
+  a.mainPct===b.mainPct && a.statBonus===b.statBonus && a.cards===b.cards;
 
 /** Solve with the siblings and what the roster shares. Returns the same profile when they change nothing. */
 export function withRosterEvidence(p:Profile, siblings:Profile[], roster:RosterFacts={}) {
   const names=new Set([p.name]);
-  const inputs:ProfileEvidence[]=[];
+  const inputs:Sibling[]=[];
   for (const other of siblings) {
     if (names.has(other.name) || other.server!==p.server || other.evidence?.rosterLevel!==p.evidence?.rosterLevel) continue;
     names.add(other.name);
     try {
       const row=evidence(other);
-      if (row) inputs.push(row);
+      if (row) inputs.push({...row,power:other.power});
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
     }
@@ -223,12 +235,14 @@ function reading(p: Profile) {
   return readings.get(p);
 }
 
-/** Permanent roster bonuses that the solver read from attack power, or null without a solution. */
+/** Permanent roster bonuses that the solver read from attack power, or null without a solution. cards is the representative effect in %. */
 export function hiddenBonuses(p: Profile) {
   const model=scoreModel(p);
   if (!model) return null;
-  const {main,baseBp,mainPct}=model.state;
-  return {main,base:baseBp+100,mainPct,split:splitBase(model.state)};
+  const {main,baseBp,mainPct,cards=BUILD_RULES.fullCards}=model.state;
+  // Only official power shows the card effect, and only when everything else fits to the cent.
+  const settled=Math.abs(model.before.power-p.power)<.0101;
+  return {main,base:baseBp+100,mainPct,split:splitBase(model.state),cards:settled ? cards : null};
 }
 
 /** What the four combat stats show beyond passive points: potions, card collection and the pet. */

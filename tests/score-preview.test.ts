@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { needsPetChoice, previewScore, projectGrid, projectNaesil, scoreModel, usesRoster, withPetChoice, withRosterEvidence } from "../lib/growth/projection";
+import { needsPetChoice, previewScore, projectGrid, projectNaesil, scoreModel, hiddenBonuses, usesRoster, withPetChoice, withRosterEvidence } from "../lib/growth/projection";
 import { candidates, estimate } from "../lib/growth/power";
 import { powerPlanner, suggest, total } from "../lib/growth/plan";
 import { evaluate } from "../lib/growth/cost";
@@ -8,6 +8,7 @@ import { normalizeMarket } from "../lib/growth/market";
 import { infusionPower } from "../lib/growth/effect-power";
 import { polishFactor } from "../lib/growth/polish";
 import type { Profile } from "../lib/growth/types";
+import { checklist } from "../lib/growth/checklist";
 import { evaluateBuild } from "../lib/score/experimental";
 
 // Anonymous pre-change totals. Only the shoulder needs individual base stats.
@@ -222,4 +223,39 @@ test("형제와 다른 날 기록된 캐릭터는 공식 전투력까지 맞으�
   assert.equal(before.power,own.power);
   assert.deepEqual([state.baseBp,state.mainPct],[-66,0]);
   assert.equal(read.recorded,undefined);
+});
+
+test("카드 대표 효과는 공식 전투력이 정확히 맞을 때만 읽고, 낮은 원정대는 그 값으로 계산한다",()=>{
+  const p={...support(),name:"나"}, mate={...support(),name:"형제"}, {build,state,before}=scoreModel(p)!;
+  const item=(q:Profile)=>checklist(q).find(c=>c.id==="card-effect")!;
+  assert.equal(hiddenBonuses(p)?.cards,15);
+  assert.equal(item(p).status,"done");
+  // The whole roster has the smaller effect.
+  const {power}=evaluateBuild(build,{...state,cards:8});
+  const read=withRosterEvidence({...p,power},[{...mate,power}]);
+  assert.equal(scoreModel(read)?.before.power,power);
+  assert.equal(hiddenBonuses(read)?.cards,8);
+  assert.equal(read.recorded,undefined);
+  assert.equal(item(read).status,"todo");
+  assert.match(item(read).left!,/6\.48%/);
+  // One sibling at the full effect settles it for everybody.
+  assert.notEqual(hiddenBonuses(withRosterEvidence({...p,power},[mate]))?.cards,8);
+  // A figure that is only close says nothing about cards.
+  const near={...p,power:Math.round(before.power*1.001*100)/100};
+  assert.equal(hiddenBonuses(near)?.cards,null);
+  assert.equal(item(near).status,"unknown");
+});
+
+test("에스더 무기는 엘라 부여 단계별 배율로 계산하고 모르는 단계는 계산하지 않는다",()=>{
+  const wear=(ella?:number)=>{
+    const p=support();
+    p.gear[0]={...p.gear[0],grade:"에스더",ella};
+    p.power=Math.round(p.power*({2:1.04,3:1.06,4:1.08}[ella ?? 0] ?? 1)*100)/100;
+    return p;
+  };
+  const factor=(p:Profile)=>scoreModel(p)?.before.factor;
+  const plain=factor(support())!;
+  for (const [ella,value] of [[2,1.04],[3,1.06],[4,1.08]]) assert.ok(Math.abs(factor(wear(ella))!/plain-value)<1e-9);
+  assert.equal(scoreModel(wear(1)),null);
+  assert.equal(scoreModel(wear()),null);
 });
