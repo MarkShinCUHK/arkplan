@@ -1,6 +1,9 @@
 import { env } from "cloudflare:workers";
 
 type Sibling = { CharacterName: string; ServerName: string; ItemAvgLevel: string };
+type Collectible = { Type: string; Point: number };
+
+const api = "https://developer-lostark.game.onstove.com/";
 
 export async function GET(request: Request) {
   const name = new URL(request.url).searchParams.get("name")?.trim() ?? "";
@@ -8,15 +11,24 @@ export async function GET(request: Request) {
   const key = (env as { LOSTARK_API_JWT?:string }).LOSTARK_API_JWT?.trim().replace(/^bearer\s+/i,"");
   if (!key) return new Response(null,{status:503});
   try {
-    const res = await fetch("https://developer-lostark.game.onstove.com/characters/"+encodeURIComponent(name)+"/siblings",{
+    const read = (path:string) => fetch(api+path,{
       headers:{accept:"application/json",Authorization:"bearer "+key}, signal:AbortSignal.timeout(8000), redirect:"manual"
     });
+    // Collection counts only sharpen the estimate, so the siblings do not depend on them.
+    const [res,collectibles] = await Promise.all([
+      read("characters/"+encodeURIComponent(name)+"/siblings"),
+      read("armories/characters/"+encodeURIComponent(name)+"/collectibles").then(async r=>{
+        const rows = r.ok ? await r.json() as Collectible[] | null : null;
+        return rows?.length ? Object.fromEntries(rows.map(c=>[c.Type,c.Point])) : undefined;
+      }).catch(()=>undefined)
+    ]);
     if (!res.ok) return new Response(null,{status:res.status===429 ? 429 : 502});
     const rows = await res.json() as Sibling[];
     const main = rows.find(r=>r.CharacterName.toLowerCase()===name.toLowerCase());
     if (!main) return new Response(null,{status:404});
-    const names = rows.filter(r=>r!==main && r.ServerName===main.ServerName &&
-      Number(r.ItemAvgLevel.replaceAll(",",""))>=1700).map(r=>r.CharacterName);
-    return Response.json({names:[...new Set(names)]},{headers:{"Cache-Control":"no-store"}});
+    const level = (r:Sibling) => Number(r.ItemAvgLevel.replaceAll(",",""));
+    const names = rows.filter(r=>r!==main && r.ServerName===main.ServerName && level(r)>=1700)
+      .sort((a,b)=>level(b)-level(a)).map(r=>r.CharacterName);
+    return Response.json({names:[...new Set(names)],collectibles},{headers:{"Cache-Control":"no-store"}});
   } catch { return new Response(null,{status:502}); }
 }

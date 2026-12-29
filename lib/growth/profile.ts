@@ -63,6 +63,7 @@ function equipment(data: Armory): Equipment[] {
       level: amount(label, /레벨\s*(\d+)/), polish: 0, refine: 0, amplification: 0,
       phase: 0, attack: 0, main: 0, extraMain: 0
     };
+    let infused = false;
     for (const field of Object.values(item)) {
       if (field?.type !== "ItemPartBox" || !field.value || typeof field.value === "string") continue;
       const title = plain(field.value.Element_000);
@@ -98,8 +99,10 @@ function equipment(data: Armory): Equipment[] {
         if (entry.effects && values.length === 3) entry.effectValues = values;
         entry.extraMain = Array.from(body.replaceAll(",", "").matchAll(/(?:힘|민첩|지능)\s*\+(\d+)/g))
           .reduce((sum, match) => sum + Number(match[1]), 0);
+        infused = true;
       }
     }
+    if (entry.phase && !infused) entry.bare = true;
     gear.push(entry);
   }
   return gear.sort((a, b) => a.id - b.id);
@@ -155,6 +158,17 @@ export function skillGems(roster: Armory["GrowthGem"], skills: string[], tooltip
   if (sockets.size !== gems.filter(g=>g.source==="roster").length ||
       tooltipCount !== gems.length || gems.length > 11 || rosterSlots.includes(null)) incomplete = true;
   return { gems, rosterSlots, gemsIncomplete: incomplete };
+}
+
+const combatStats = ["치명","특화","신속","기량"];
+
+/** What the page states each combat stat got from potions. The first such line after a stat's total is its own. */
+export function potionStats(text: string) {
+  const line = text.replace(/\s+/g," ");
+  return combatStats.map(name=>{
+    const own = line.match(new RegExp(name+" \\d+ (?:(?!물약 및).)*물약 및 원정대 레벨 보상 효과로 (\\d+)만큼"));
+    return own ? Number(own[1]) : null;
+  });
 }
 
 export function parseProfile(html: string): Profile {
@@ -314,7 +328,8 @@ function profileFields($: ReturnType<typeof load>, data: Armory, style: string) 
     health:amount(basic,/최대 생명력\s*(\d+)/),
     baseHealth:amount(basic,/체력으로 최대 생명력이\s*(\d+)/),
     healthPct:amount(basic,/활성력으로 최대 생명력이\s*([\d.]+)%/),
-    points:["치명","특화","신속","기량"].map(k=>invested.get(k)??-1)
+    points:combatStats.map(k=>invested.get(k)??-1),
+    potions:potionStats($(".profile-ability-battle").text())
   };
   const gemEffects = list.find(".effect_list > li").toArray().map(el=>({
     category:"ark_grid", name:$(el).children("span").text().split("Lv.")[0].trim(),

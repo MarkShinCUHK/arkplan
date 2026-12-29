@@ -1,4 +1,4 @@
-// Generated from lostark-score 090291b055687d6109fa7305a35d5952d558aeb6 by scripts/sync-score.mjs
+// Generated from lostark-score 30f4c869669f1ceda5d23d6ddc0755a52ae6899a by scripts/sync-score.mjs
 import { BUILD_RULES as rules } from './buildRules';
 import type { RoleCohort } from './types';
 
@@ -24,8 +24,8 @@ export interface Build {
   /** Maximize/proficiency for dealer; protection/stigma for support. */
   polish: readonly [number,number];
   fixed: number;
-  /** Esther weapon equipped. Its slot base effect belongs in weapon already. */
-  esther?: boolean;
+  /** Esther weapon equipped, 'lower' without the +10% slot base effect. That effect belongs in weapon already. */
+  esther?: boolean | 'lower';
   supportLevels: readonly [number,number,number];
   attackPct: number;
   additionalPct: number;
@@ -69,8 +69,6 @@ export function gridParts(build:Build) {
     if (!active || points < 10) continue;
     if (build.role==='dealer' && rules.inactiveForDealer.has(type)) continue;
     if (build.role==='supporter' && rules.inactiveForSupporter.has(type)) continue;
-    if (build.role==='dealer' && rules.supporterOnly.has(type) && points<14) continue;
-    if (build.role==='dealer' && rules.supporterOnly.has(type)) throw new RangeError('Unsupported chaos core');
     const extra = Math.max(0, points-17);
     const rank = points < 17 ? 0 : ancient ? 3 : 2;
     if (type==='무기') {
@@ -109,8 +107,7 @@ function engraving(name:string, level:number, enhance:number, role:RoleCohort) {
   if (known.full.has(name)) return bp(bonus);
   // Level and enhancement round on their own: 788 at 1+0, 863 at 3+0, 976 at 3+3.
   if (role==='dealer' && rules.halfForDealer.has(name)) return bp(750+Math.round(37.5*level)+Math.round(37.5*enhance));
-  // 구슬동자 2+7 observed at 362.99 and 4+7 at 387.96, on this same line.
-  if (role==='dealer' && (name==='승부사' || name==='구슬동자')) return bp(250+Math.round(12.5*level)+Math.round(12.5*enhance));
+  if (rules.sixth[role].has(name)) return bp(250+Math.round(12.5*level)+Math.round(12.5*enhance));
   throw new RangeError('Unsupported engraving');
 }
 
@@ -131,7 +128,7 @@ export function evaluateBuild(build:Build, state:HiddenState) {
   let attack=basic;
   let factor=levelScale(build.level)*bp(3*(build.stats+state.statBonus))*bp(gemBp)*bp(build.infusionBp)*g.mult;
   for (const book of build.books) factor*=engraving(book.name,book.level,book.enhance,build.role);
-  if (build.esther) factor*=rules.estherWeapon;
+  if (build.esther) factor*=build.esther==='lower' ? rules.estherLower : rules.estherWeapon;
   for (const value of build.polish) factor*=bp(2*value);
   if (build.role==='supporter') {
     for (const [i,[num,den]] of rules.supportWeights.entries()) {

@@ -11,6 +11,7 @@ import { isRelic, type Profile, type Upgrade } from "./types";
 
 function normalized(p: Profile, input: CombatPowerInput): Build {
   const orb = input.orbSpec;
+  const esther = p.gear.find(g=>g.grade==="에스더");
   const power = orb?.paradisePower ?? 0;
   const fixed = orb?.season === 3 || orb?.season === 4
     ? 10.8 + power * (orb.season === 3 ? .0000036 : .00000432)
@@ -52,7 +53,7 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
   const pct = (name:string) => input.arkGrid?.gemEffects?.find(e=>e.name===name)?.value ?? 0;
   return {
     role:p.role==="support" ? "supporter" : "dealer",
-    level:input.characterLevel,esther:p.gear.some(g=>g.grade==="에스더"),
+    level:input.characterLevel,esther:esther ? (esther.baseEffectPct ? true : "lower") : false,
     main,weapon,weaponPct,flat,fixed,polish,phasePct,infusionBp:infusion,
     amplification:input.attackAmplification!,avatarPct:input.avatarMainStatPct!,
     stats:Object.values(input.combatStats!).reduce((a,b)=>a+b,0),
@@ -74,7 +75,7 @@ function evidence(p: Profile): ProfileEvidence | null {
   if (!info || !basic || !final || !p.grid || !input.arkGrid?.cores || !input.combatStats ||
       !input.characterLevel || p.gemsIncomplete || !info.rosterLevel || !info.baseHealth || !info.health ||
       info.points.length!==4 || info.points.some(n=>n<0) || p.gear.length!==16 ||
-      p.gear.some(g=>(g.phase>0 && g.effects?.length!==3) ||
+      p.gear.some(g=>(g.phase>0 && !g.bare && g.effects?.length!==3) ||
         (g.grade==="고대" && g.polish && !g.polished)) ||
       (input.orbSpec && ![3,4,5].includes(input.orbSpec.season??0))) return null;
   const {crit,specialization,swiftness,prowess}=input.combatStats;
@@ -86,9 +87,9 @@ function evidence(p: Profile): ProfileEvidence | null {
     for (const line of g.polished??[]) if (line.name==="최대생명력") base+=line.value;
   }
   const {healthRate,extraHealth}=healthEvidence(info.health,info.healthPct,base);
-  const missingStats=missingStatBonus(offsets,healthRate);
+  const {potions}=info, missingStats=missingStatBonus(offsets,healthRate,potions);
   return {
-    build:normalized(p,input),basic,final,rosterLevel:info.rosterLevel,offsets,missingStats,
+    build:normalized(p,input),basic,final,rosterLevel:info.rosterLevel,offsets,potions,missingStats,
     healthRate,extraHealth,petInactive:petInactive(offsets,healthRate,extraHealth),
     petStatAbsent:petStatAbsent(offsets),
     ...profileVitality(info.baseHealth,vit,missingStats,p.gear.some(g=>!!g.baseEffectPct))
@@ -107,20 +108,28 @@ function petFromPower(p:Profile, input:ProfileEvidence, estimate:HiddenState): H
   const missing=input.missingStats;
   if (!input.petInactive && !input.petStatAbsent && missing!==160 && missing!==335) return null;
   const cards=missing>=175 ? 175 : 0;
-  const [best]=[cards,cards+160].map(statBonus=>{
+  // Siblings may have named an exact card worth. That reading competes too.
+  const [best]=[estimate.statBonus,cards,cards+160].map(statBonus=>{
     const state={...estimate,statBonus};
     return {state,error:Math.abs(evaluateBuild(input.build,state).power-p.power)/p.power};
   }).sort((a,b)=>a.error-b.error);
   return best.error<=petMatch ? best.state : null;
 }
 
+type RosterFacts = {
+  /** The roster has no further sibling, so a pet that nobody shows is really absent. */
+  whole?: boolean;
+  /** Collection counts by official name. Their rewards place the hidden main stat. */
+  collectibles?: Record<string,number>;
+};
+
 // Keep the character's permanent bonuses identical in both interpretations.
 // For example a missing card collection gives 175/335, not 0/160.
-function readProfile(p: Profile, others:ProfileEvidence[]=[]): Reading | null {
+function readProfile(p: Profile, others:ProfileEvidence[]=[], {whole,collectibles}:RosterFacts={}): Reading | null {
   try {
     const input=evidence(p);
     if (!input) return null;
-    const [result]=resolveRoster([input,...others]);
+    const [result]=resolveRoster([input,...others].map(e=>({...e,collectibles})),whole);
     const {estimate}=result;
     if (!estimate || result.gemStale) return null;
     const project=(state:HiddenState)=>({build:input.build,state,before:evaluateBuild(input.build,state)});
@@ -138,7 +147,22 @@ function readProfile(p: Profile, others:ProfileEvidence[]=[]): Reading | null {
   }
 }
 
-export function withRosterEvidence(p:Profile, siblings:Profile[]) {
+/** Whether this profile holds enough evidence for its siblings to sharpen the hidden bonuses. */
+export function usesRoster(p:Profile) {
+  if (p.gemsIncomplete) return false;
+  try {
+    return !!evidence(p);
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
+const sameState=(a:HiddenState,b:HiddenState)=>a.main===b.main && a.baseBp===b.baseBp &&
+  a.mainPct===b.mainPct && a.statBonus===b.statBonus;
+
+/** Solve with the siblings and what the roster shares. Returns the same profile when they change nothing. */
+export function withRosterEvidence(p:Profile, siblings:Profile[], roster:RosterFacts={}) {
   const names=new Set([p.name]);
   const inputs:ProfileEvidence[]=[];
   for (const other of siblings) {
@@ -151,9 +175,11 @@ export function withRosterEvidence(p:Profile, siblings:Profile[]) {
       if (!(error instanceof RangeError)) throw error;
     }
   }
-  if (!inputs.length) return p;
-  const result=readProfile(p,inputs);
+  if (!inputs.length && !roster.whole && !roster.collectibles) return p;
+  const result=readProfile(p,inputs,roster);
   if (!result) return p;
+  const own=reading(p);
+  if (own && !own.ambiguous && !result.ambiguous && sameState(own.auto.state,result.auto.state)) return p;
   const updated={...p};
   readings.set(updated,result);
   return updated;
@@ -162,7 +188,7 @@ export function withRosterEvidence(p:Profile, siblings:Profile[]) {
 // Plans change often but a loaded profile is immutable. Solve it once.
 const readings=new WeakMap<Profile,Reading|null>();
 function reading(p: Profile) {
-  if (p.gemsIncomplete || p.gems.some(g=>g.level<4 || g.level>12)) return null;
+  if (p.gemsIncomplete || p.gems.some(g=>g.level<1 || g.level>12)) return null;
   if (!readings.has(p)) readings.set(p,readProfile(p));
   return readings.get(p);
 }

@@ -1,4 +1,4 @@
-// Generated from lostark-score 090291b055687d6109fa7305a35d5952d558aeb6 by scripts/sync-score.mjs
+// Generated from lostark-score 30f4c869669f1ceda5d23d6ddc0755a52ae6899a by scripts/sync-score.mjs
 // 2026-12-23 Part 2, experimental. Values in basis points unless noted.
 export const BUILD_RULES = {
   // Dec 27: empirical weights for ambiguous AP inversions, not damage bonuses.
@@ -11,6 +11,33 @@ export const BUILD_RULES = {
     keep: 8,
     geneLevel: 260,
     petLevel: 250,
+    // Below this no roster of the sample had a card collection worth a point.
+    cardLevel: 90,
+    // Median main stat by roster level, 10,374 characters of 2,027 rosters.
+    youngMain: [[20,550],[45,640],[60,730],[75,860],[90,1000],[110,1120],[130,1298],[150,1436],[170,1608],[190,1654],[210,1772],[230,1855],[250,1937],[270,2024]],
+    // Roster level gives main stat on odd levels and vitality on even ones, 5 each (official
+    // notice, 2019-10-23), and more at these levels. 140 is in the notice; the others are the
+    // levels where the highest main stat or vitality of 3,451 rosters jumps.
+    levelMain: [[140,25],[330,25],[370,25],[400,50]],
+    levelVitality: [[340,25],[390,25]],
+    // [count, main stat, vitality] of collection rewards, from the tables on namu.wiki (로스트아크/수집).
+    // Rosters settled by AP confirm 25 and 50. Nearly everyone has the 10s, so those are nominal.
+    rewards: {
+      '이그네아의 징표': [[4,0,50],[7,50,0],[18,50,0]],
+      '기억의 오르골': [[8,50,0]],
+      '위대한 미술품': [[8,0,10],[14,10,0],[56,25,0]],
+      '오르페우스의 별': [[1,10,0],[4,25,0],[9,0,25]],
+      '섬의 마음': [[5,25,0]],
+      '항해 모험물': [[10,10,0]],
+      '거인의 심장': [[1,10,0]],
+      '모코코 씨앗': [[250,0,10],[300,10,0]],
+    } as Record<string,[count:number,main:number,vitality:number][]>,
+    // Left after level and collections: [vitality, main stat, spread]. Both stop at the last row,
+    // which a finished roster reaches and none of 3,451 passes.
+    restMain: [[1150,786,40],[1250,924,40],[1350,1044,37],[1400,1108,30],[1450,1138,20],[1500,1178,25],
+      [1550,1222,26],[1580,1243,25],[1610,1268,13],[1630,1278,8],[1641,1282,4]],
+    // Share and spread of rosters far from that line, such as rewards left unclaimed.
+    restTail: [.05,90],
     edge: -2,
     // Second pass for members the shared state does not explain.
     anchorSd: 8,
@@ -34,12 +61,12 @@ export const BUILD_RULES = {
       0:{early:.67,late:.1,base:[[0,.5],[70,.3],[100,.15],[40,.05]]},
     } as Record<number,{early:number;late:number;base:[number,number][]}>,
     reading: {main4:-1,main5:-3,weapon1800:-1.6,weapon2400:-3.2,main3000:-4.5, main12000:-5,both:-5,unlikely:-5,
-      staleGem:-4.6,petOff:-1,partialGene:-3,contradiction:-6},
+      petOff:-1,partialGene:-3,contradiction:-6},
   },
   scale70: .0006469059 * 1.18,
   // Relative to level 70. The factor moves every five levels, the main stat every level.
-  // Below 60 it moves every level. 50 and 59 were seen on two characters, 54 and 57 on one.
-  levelBand: {50:.38913, 54:.510729, 57:.612091, 59:.76511, 60:.91587, 65:.957637, 70:1} as Record<number,number>,
+  // Below 60 the steps are narrower: 56 equals 57 and 58 equals 59. Each was seen on one or two characters.
+  levelBand: {50:.38913, 54:.510729, 56:.612091, 57:.612091, 58:.76511, 59:.76511, 60:.91587, 65:.957637, 70:1} as Record<number,number>,
   mainPerLevel: 5,
   // Settled by exact builds per role: full is 15% + 0.75% a step, none adds nothing.
   // A name absent from a role has no exact observation there and is unsupported.
@@ -51,31 +78,42 @@ export const BUILD_RULES = {
       none: new Set(['선수필승','정기 흡수','번개의 분노','각성','중갑 착용',
         '전문의','긴급구조','불굴','여신의 가호','굳은 의지',
         // Seen only next to 구슬동자, whose own formula leaves exactly nothing for them.
-        '급소 타격','최대 마나 증가']),
+        '급소 타격','최대 마나 증가',
+        // 0.00 beside siblings that settle the roster, at one to four level and enhancement pairs each.
+        '강령술','탈출의 명수','위기 모면']),
     },
     supporter: {
       full: new Set(['각성','구슬동자','마나의 흐름','전문의','중갑 착용','급소 타격','최대 마나 증가',
         '폭발물 전문가','분쇄의 주먹','위기 모면','정기 흡수']),
       none: new Set(['돌격대장','예리한 둔기','아드레날린','질량 증가','저주받은 인형','승부사','선수필승',
         // 0.0 within 0.1bp on three supporters of different rosters (0+0, 1+2, 4+7).
-        '원한']),
+        '원한','타격의 대가',
+        // 0.00 at 2+7 beside five exact siblings.
+        '약자 무시']),
     },
   },
-  // Settled on supporters only. A dealer carrying one is refused, not guessed;
-  // both are exactly nothing at 10 points.
-  supporterOnly: new Set(['불굴의 강화','구원']),
   // Half of a full engraving for dealers.
-  halfForDealer: new Set(['마나의 흐름','시선 집중']),
+  halfForDealer: new Set(['마나의 흐름','시선 집중','부러진 뼈']),
+  // A sixth of a full one: 2.5% + 0.125% a step.
+  sixth: {
+    // 구슬동자 2+7 observed at 362.99 and 4+7 at 387.96, 분쇄의 주먹 4+0 at 300.
+    dealer: new Set(['승부사','구슬동자','분쇄의 주먹']),
+    // 1+0 at 263, 4+0 at 300 and 4+7 at 388, on three supporters.
+    supporter: new Set(['마나 효율 증가']),
+  },
   // The cooldown core: 0.00 on the one dealer seen above 10 points (relic 20).
-  inactiveForDealer: new Set(['강철의 흔적','치명적인 흔적','신념의 강화','낙인의 흔적','생명','흐르는 마나','속도']),
-  // Health, and attack speed: nothing at relic 18 and 17.
-  inactiveForSupporter: new Set(['생명','속도']),
+  // 구원 18 and 불굴의 강화 19 are 0.00 together on one dealer beside five exact siblings.
+  inactiveForDealer: new Set(['강철의 흔적','치명적인 흔적','신념의 강화','낙인의 흔적','생명','흐르는 마나','속도','구원','불굴의 강화']),
+  // Health, attack speed and rescue: nothing at relic 17 or 18.
+  inactiveForSupporter: new Set(['생명','속도','구원']),
   // Seven rosters solved from AP alone: five give 1.080000 +/- 1e-6.
   estherWeapon: 1.08,
+  // Before its +10% slot effect: 1.060000 on two dealers of different rosters.
+  estherLower: 1.06,
   amplificationDivisor: 14000,
   // Basic attack percentage that each gem adds, by level. A shared collection of 11 repeats it.
   gemAttack: {6:.45, 7:.6, 8:.8, 9:1, 10:1.2, 11:1.4, 12:1.6} as Record<number,number>,
-  gem: {4:248, 5:301, 6:357, 7:416, 8:477, 9:542, 10:610, 11:682, 12:719} as Record<number,number>,
+  gem: {1:102, 2:148, 3:197, 4:248, 5:301, 6:357, 7:416, 8:477, 9:542, 10:610, 11:682, 12:719} as Record<number,number>,
   infusion: [
     [[11,15,18,37,50],[8,11,14,37,50]],
     [[33,45,56,111,150],[24,32,40,111,150]],
@@ -89,11 +127,11 @@ export const BUILD_RULES = {
     '흡수의 일격':[0,50,150], '부수는 일격':[0,50,150],
     '재빠른 공격':[0,50,150], '흐르는 마나':[0,50,150],
     // Settled at 17 points and above: 250.0 at ancient 17, 454.5 for a 20 and 17 pair.
-    '불굴의 강화':[NaN,50,150], '강철의 흔적':[0,NaN,150],
+    '불굴의 강화':[0,50,150], '강철의 흔적':[0,50,150],
     // 149.98 at relic 17 on two supporters of different rosters, 49.99 at 14 on a third.
     '치명적인 흔적':[0,50,150],
     // Exactly nothing at 10 points (방어 at 14 as well), not seen higher.
-    '구원':[0,NaN,NaN], '방어':[0,0,NaN],
+    '방어':[0,0,NaN],
     '신념의 강화':[50,100,250], '낙인의 흔적':[50,100,250],
   } as Record<string,number[]>,
   pointBonus:[0,17,33,50],

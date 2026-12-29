@@ -25,6 +25,8 @@ export type Equipment = {
   phase: number;
   effects?: Effect[];
   effectValues?: number[];
+  /** The item states a phase but lists no infusion options, unlike options that could not be read. */
+  bare?: boolean;
   polished?: { name: string; value: number; isPercent?:boolean }[];
   baseEffectPct?: number;
   attack: number;
@@ -59,6 +61,8 @@ export type Profile = {
     baseHealth: number;
     healthPct: number;
     points: number[];
+    /** Combat stats from potions, in the order of points. The page states them line by line. */
+    potions?: (number|null)[];
   };
   grid?: { cores: GridCore[]; levels: Record<string, number> };
   combat?: Pick<CombatPowerInput, "characterLevel" | "profileAttackPower" | "profileBaseAttackPower" |

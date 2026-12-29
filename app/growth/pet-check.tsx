@@ -1,28 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, LoaderCircle, PawPrint } from "lucide-react";
-import { needsPetChoice, withPetChoice, withRosterEvidence, type PetChoice } from "@/lib/growth/projection";
+import { needsPetChoice, usesRoster, withPetChoice, withRosterEvidence, type PetChoice } from "@/lib/growth/projection";
 import type { Profile } from "@/lib/growth/types";
 import s from "./planner.module.css";
 
 type CheckResult = { source:Profile; resolved:Profile; choice?:PetChoice };
 
-// Only ambiguous lookups request siblings. Never wait for an entire roster.
+// One display rounds away the split between main stat and attack %, so siblings are always read.
+// Three were as good as the whole roster in every validation sample.
+const siblingLimit=3;
+
 async function checkRoster(p:Profile, signal:AbortSignal) {
   const res=await fetch("/api/growth/roster?name="+encodeURIComponent(p.name),{signal});
   if (!res.ok) return p;
-  const {names}=await res.json() as {names:string[]};
-  const results=await Promise.allSettled(names.slice(0,3).map(async name=>{
+  const {names,collectibles}=await res.json() as {names:string[]; collectibles?:Record<string,number>};
+  const results=await Promise.allSettled(names.slice(0,siblingLimit).map(async name=>{
     const response=await fetch("/api/growth?name="+encodeURIComponent(name)+"&profileOnly=1",{signal});
     if (!response.ok) return null;
     return ((await response.json()) as {profile:Profile}).profile;
   }));
-  if (signal.aborted) return p;
-  return withRosterEvidence(p,results.flatMap(r=>r.status==="fulfilled" && r.value ? [r.value] : []));
+  // After a timeout, whichever siblings did arrive still count.
+  const siblings=results.flatMap(r=>r.status==="fulfilled" && r.value ? [r.value] : []);
+  return withRosterEvidence(p,siblings,{whole:siblings.length===names.length,collectibles});
 }
 
 export function usePetCheck(source?:Profile) {
   const [result,setResult]=useState<CheckResult>();
-  const check=source && needsPetChoice(source);
+  const check=!!source && usesRoster(source);
   const active=result?.source===source ? result : undefined;
   useEffect(()=>{
     if (!check || !source) return;
@@ -37,7 +41,8 @@ export function usePetCheck(source?:Profile) {
   },[check,source]);
   const profile=useMemo(()=>active?.choice ? withPetChoice(active.resolved,active.choice) :
     active?.resolved??source,[source,active]);
-  const pending=check && !active;
+  const checking=check && !active;
+  const pending=checking && needsPetChoice(source);
   const ask=active && needsPetChoice(active.resolved);
   const prompt=pending ? <div className={s.petCheck} role="status">
     <LoaderCircle size={18} />원정대 정보로 펫 소환 여부를 확인하고 있어요.
@@ -60,5 +65,5 @@ export function usePetCheck(source?:Profile) {
       </div>
     </section>
   ) : null;
-  return {profile,prompt};
+  return {profile,prompt,checking};
 }

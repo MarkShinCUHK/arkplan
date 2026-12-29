@@ -120,12 +120,13 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
   );
 }
 
-export function Dashboard({ data, initialGoal, compare, showPolish, settings, update, showGrid, tab = "main" }: {
+export function Dashboard({ data, initialGoal, compare, showPolish, settings, update, showGrid, tab = "main", checking }: {
   settings: Refining; update: (next:Refining)=>void;
   data: Snapshot; initialGoal: Goal; compare: (slot: number, phase: number) => void;
   showPolish: (slot: number, line: number) => void;
   showGrid: () => void;
   tab?: "main" | "gems" | "grid";
+  checking?: boolean;
 }) {
   const { profile: p, market } = data;
   const model = scoreModel(p);
@@ -339,6 +340,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
       <div className={s.scoreSource} role="status">
         {model ? <>장비 기준 추정 <b>{power(model.before.power)}</b> · lostark-score</> :
           <>기존 추정식 · {p.role==="dealer" ? "장착 비율" : "로아스플릿"}</>}
+        {checking && " · 원정대 확인 중"}
       </div>
       <RaidPresets current={p.power} goal={goal} change={next => { changeGoal(next); setAuto(true); }} />
       <div className={s.layout}>

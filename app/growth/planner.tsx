@@ -60,10 +60,10 @@ function Notice({ hidden, dismiss }: { hidden: boolean; dismiss: (hide: boolean)
       <p><b>딜러와 서포터 모두 장비 변경 전후의 전투력을 다시 계산합니다.</b></p>
       <div className={s.noticeData}>
         <h3>현재 전투력 검증</h3>
-        <p>15차 검증에서 캐릭터 한 명의 정보로 계산했을 때 공식 수치와 0.01점 이내로 맞은 건 딜러 215명 중 197명, 서포터 26명 중 26명입니다.</p>
+        <p>같은 서버 원정대에서 아이템 레벨이 높은 캐릭터를 최대 3명까지 함께 읽어 계산합니다. 새로 모은 1700 이상 캐릭터 9,891명 중 9,618명(97.2%)이 공식 수치와 0.01점 이내로 맞았습니다. 나머지는 보석을 바꾸기 전 기록이 남은 경우가 많습니다.</p>
         <p>장비 교체 후 상승량까지 같은 비율로 맞는다는 뜻은 아닙니다. 특히 서포터 한 부위 교체 기록은 아직 적습니다.</p>
         <h3>펫 소환 여부</h3>
-        <p>펫 특성이 보이지 않으면 펫이 있을 때와 없을 때를 모두 계산해 공식 전투력과 맞는 쪽을 씁니다. 어느 쪽도 맞지 않으면 원정대를 확인하고, 그래도 구분되지 않으면 조회 당시 펫 상태를 선택할 수 있습니다.</p>
+        <p>펫 특성이 보이지 않으면 펫이 있을 때와 없을 때를 모두 계산해 공식 전투력과 맞는 쪽을 씁니다. 어느 쪽도 맞지 않으면 조회 당시 펫 상태를 선택할 수 있습니다.</p>
         <h3>기존 추정식</h3>
         <p>장비 정보가 부족하거나 지원하지 않는 효과가 있으면 딜러는 기존 장착 비율식, 서포터는 로아스플릿 추정식을 씁니다.</p>
         <ModelLink />
@@ -364,7 +364,7 @@ export default function GrowthPlanner() {
         {view!=="craft" && pet.prompt}
         {view==="craft" && <Craft/>}
         {(loaded || view !== "home") && <div hidden={view !== "main" && view !== "gems" && view !== "grid"}>
-          {loaded ? <Dashboard key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} initialGoal={loaded.goal} compare={compare}
+          {loaded ? <Dashboard key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} initialGoal={loaded.goal} compare={compare} checking={pet.checking}
             settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" || view === "grid" ? view : "main"}
             showGrid={() => { setView("grid"); syncUrl("grid"); }} />
             : view === "grid" ? <section className={s.lookup}>

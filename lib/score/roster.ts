@@ -1,4 +1,4 @@
-// Generated from lostark-score 090291b055687d6109fa7305a35d5952d558aeb6 by scripts/sync-score.mjs
+// Generated from lostark-score 30f4c869669f1ceda5d23d6ddc0755a52ae6899a by scripts/sync-score.mjs
 import { gridParts, ownMain, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 
@@ -18,6 +18,10 @@ export interface ProfileEvidence {
   missingStats: MissingStats;
   /** The offsets missingStats was read from, to compare card collections between siblings. */
   offsets?: readonly number[];
+  /** Potion amounts that the stat tooltips state, in the order of offsets. */
+  potions?: readonly (number|null)[];
+  /** Collection counts by their official Korean name. The roster shares them. */
+  collectibles?: Readonly<Record<string,number>>;
   /** From petInactive. The pet book bonuses can be missing from AP as well. */
   petInactive?: boolean;
   /** From petStatAbsent: weaker than petInactive, whatever the displayed health is. */
@@ -147,7 +151,7 @@ export interface RosterResult {
   /** True when AP cannot tell an unsummoned pet from a stale stat line. */
   petAmbiguous?: boolean;
   buff?: {main:number; weapon:number; mainPct:number};
-  /** AP looks one gem level behind the shared gems. Official CP then lags as well. */
+  /** The gem list does not match what AP and official CP were made with. Leave this profile out. */
   gemStale?: boolean;
   /** The gem list came back empty, but AP still holds 11 gems of this level. Official CP then counts them too. */
   gemsHeld?: number;
@@ -174,16 +178,41 @@ export function profileVitality(baseHealth:number, vitality:number, missing:Miss
   return unknown;
 }
 
+/** Usual roster main stat by level, before the vitality gap of 120. A new account starts far lower. */
 function mainPrior(level:number) {
-  return 1608+5*Math.floor((level-1)/2)+(level>=375?25:0)+(level>=400?50:0);
+  if (level<250) {
+    const [i]=priors.youngMain.flatMap(([l],i)=>l<=level ? [i] : []).slice(-1);
+    const [l0,m0]=priors.youngMain[i ?? 0]!, [l1,m1]=priors.youngMain[(i ?? 0)+1]!;
+    return 120+m0+(m1-m0)*(level-l0)/(l1-l0);
+  }
+  return 1558+levelStats(level).main;
 }
 
-const H0=900, H1=2950;
+/** Permanent stats from roster level: 5 of either on alternate levels, and the potions among its rewards. */
+function levelStats(level:number) {
+  const extra=(rows:readonly (readonly [number,number])[])=>sum(rows.map(([at,gain])=>level>=at ? gain : 0));
+  return {main:5*Math.floor((level-1)/2)+extra(priors.levelMain),vitality:5*Math.floor(level/2)+extra(priors.levelVitality)};
+}
+
+/** Main stat and vitality that the level and the collections of a roster are known to give. */
+export function rewardStats(level:number, collectibles:Readonly<Record<string,number>>) {
+  const rows=Object.entries(priors.rewards).flatMap(([name,list])=>list.filter(([count])=>(collectibles[name] ?? 0)>=count));
+  const own=levelStats(level);
+  return {main:own.main+sum(rows.map(r=>r[1])),vitality:own.vitality+sum(rows.map(r=>r[2]))};
+}
+
+/** What potions, quests and cards add on top follows vitality closely. */
+function restMain(vitality:number) {
+  const rows=priors.restMain, i=Math.max(1,Math.min(rows.length-1,rows.findIndex(r=>r[0]>vitality)));
+  const [v0,m0,s0]=rows[i-1], [v1,m1,s1]=rows[i], last=rows.at(-1)!;
+  if (vitality>=last[0]) return {mean:last[1],sd:last[2]};
+  const t=(vitality-v0)/(v1-v0);
+  return {mean:m0+(m1-m0)*t,sd:s0+(s1-s0)*Math.max(0,t)};
+}
+
+const H0=300, H1=2950;
 /** Per-slot floors can move the additive main by a point or two. */
 const EDGE=2;
-
-/** Basic attack points between neighbouring gem levels. */
-const GEM_STEP=20;
 
 /** One reading of a profile: temporary effects, sync state and missing stats. */
 interface Reading {
@@ -231,11 +260,19 @@ function readings(e:ProfileEvidence, permanentHp:number|null, plain=false): Read
     // Rosters without genes have nothing else to drop, so AP looks awake.
     out.push({dm,dw,u,asleep:0,noGene:true,loss:withPet,pet:'unsynced',score:buff+sleep});
     out.push({dm,dw,u,asleep:0,loss,pet:'off',score:buff+off});
+    // No pet to restore, but siblings can still show the genes that this AP dropped.
+    if (plain) out.push({dm,dw,u,asleep:100,loss,pet:'off',score:buff+p.partialGene});
   }
   return out;
 }
 
-function vitalityMean(e:ProfileEvidence, level:number) {
+interface Center { mean:number; sd:number; tail?:boolean }
+
+function vitalityMean(e:ProfileEvidence, level:number): Center {
+  if (e.vitalityOffset!=null && e.collectibles) {
+    const known=rewardStats(level,e.collectibles), {mean,sd}=restMain(e.vitalityOffset-known.vitality);
+    return {mean:known.main+mean,sd,tail:true};
+  }
   // The offset between vitality and main narrows as a roster is completed.
   if (e.vitalityOffset!=null) {
     const v=e.vitalityOffset;
@@ -270,13 +307,10 @@ type Solved = RosterResult & {
 /** A sibling's state this profile may have moved a companion step away from. */
 interface Near { total:number; mainPct:number }
 
-function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near, gene?:number): Solved[] {
+function solve(profiles: readonly ProfileEvidence[], plain:boolean, anchor?:number, step?:Near, gene?:number): Solved[] {
   if (!profiles.length) return [];
   const level=Math.max(...profiles.map(e=>e.rosterLevel));
   const awake=profiles.filter(e=>!allMissing(e));
-  // A young roster that shows no pet anywhere never bought one: its displays are literal.
-  // An anchored call sees only part of the roster and cannot tell.
-  const plain=anchor==null && !awake.length && level<priors.petLevel;
   // Pet health is 5. Food multiplies on top. Anything between is permanent.
   const base=awake.map(e=>e.healthRate).filter(hp=>[5,6.4,7].some(x=>Math.abs(x-hp)<.05)).map(hp=>hp-5);
   const permanentHp=base.length ? base.sort((a,b)=>a-b)[base.length>>1] : null;
@@ -294,8 +328,12 @@ function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near,
   const prior=new Float64Array(width);
   const known=live.filter(x=>x.e.vitalityOffset!=null);
   const centers=(known.length?known:live).map(x=>vitalityMean(x.e,level)).sort((a,b)=>a.mean-b.mean);
-  const center=anchor==null ? centers[centers.length>>1] : {mean:anchor,sd:step ? priors.stepSd : priors.anchorSd};
-  for (let i=0;i<width;i++) prior[i]=-.5*((H0+i-center.mean)/center.sd)**2;
+  const center:Center=anchor==null ? centers[centers.length>>1] : {mean:anchor,sd:step ? priors.stepSd : priors.anchorSd};
+  const [share,far]=priors.restTail;
+  for (let i=0;i<width;i++) {
+    const gap=H0+i-center.mean, near=-.5*(gap/center.sd)**2;
+    prior[i]=center.tail ? Math.log((1-share)*Math.exp(near)+share*center.sd/far*Math.exp(-.5*(gap/far)**2)) : near;
+  }
 
   // A display that dropped the roster effects holds companions alone. A total that no
   // companions add up to still has the pet book in it, so nothing was dropped.
@@ -313,24 +351,21 @@ function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near,
     from=Math.max(H0,from); to=Math.min(H1,to);
     return from<=to ? [from,to] : null;
   };
-  // A shared gem raised before anyone logged in lowers every AP by the same step.
-  // AP alone cannot tell that from fewer companions. The rival state keeps the margin honest.
-  type Cell={main:number;total:number;mainPct:number;stale:number;score:number};
+  type Cell={main:number;total:number;mainPct:number;score:number};
   const cells:Cell[]=[];
   let top=-Infinity;
   const acc=new Float64Array(width), best=new Float64Array(width);
-  for (const mainPct of [1,.7,.4,0]) for (let total=0;total<=264;total+=2) for (const stale of [0,GEM_STEP]) {
-    if (stale && (anchor!=null || total<stale || !profiles.every(e=>e.build.gems.length===11))) continue;
+  for (const mainPct of [1,.7,.4,0]) for (let total=0;total<=264;total++) {
     if (step && (mainPct!==step.mainPct || Math.abs(total-step.total)>priors.stepMax)) continue;
     acc.set(prior);
-    const bias=step ? 0 : basePrior(total,mainPct,level)+(stale ? priors.reading.staleGem : 0);
+    const bias=step ? 0 : basePrior(total,mainPct,level);
     // The pet book belongs to the roster, so a retried member rarely has another gene.
     const shared=gene==null || gene===mainPct ? 0 : priors.geneShift;
     let any=false;
     for (const x of live) {
       best.fill(priors.outlier);
       for (const r of x.list) {
-        const span=range(x,r,total-stale,mainPct);
+        const span=range(x,r,total,mainPct);
         if (!span) continue;
         any=true;
         const base=r.score+dropped(r,total);
@@ -346,7 +381,7 @@ function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near,
       const score=acc[i]+bias+shared;
       if (score<top-priors.keep) continue;
       if (score>top) top=score;
-      cells.push({main:H0+i,total,mainPct,stale,score});
+      cells.push({main:H0+i,total,mainPct,score});
     }
   }
   const near=cells.filter(c=>c.score>=top-priors.keep).sort((a,b)=>b.score-a.score);
@@ -354,7 +389,7 @@ function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near,
   const explain=(x:typeof prep[number], c:Cell)=>{
     let hit:Reading|null=null;
     for (const r of x.list) {
-      const span=range(x,r,c.total-c.stale,c.mainPct);
+      const span=range(x,r,c.total,c.mainPct);
       if (!span || c.main<span[0]-EDGE || c.main>span[1]+EDGE) continue;
       const base=r.score+dropped(r,c.total), score=c.main<span[0] || c.main>span[1] ? base+priors.edge : base;
       if (!hit || score>hit.score) hit={...r,score};
@@ -381,7 +416,7 @@ function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near,
     }
     lead=[...mass.values()].sort((a,b)=>b.sum-a.sum)[0].best;
   }
-  const tied=near.filter(c=>c.total===lead.total && c.mainPct===lead.mainPct && c.stale===lead.stale &&
+  const tied=near.filter(c=>c.total===lead.total && c.mainPct===lead.mainPct &&
     Math.abs(c.main-lead.main)<=6 && c.score>=lead.score-.12).sort((a,b)=>a.main-b.main);
   const pick=tied[(tied.length-1)>>1];
   const rival=near.find(c=>c.total!==pick.total || c.mainPct!==pick.mainPct);
@@ -399,7 +434,7 @@ function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near,
     const states=near.slice(0,400).flatMap(c=>{ const r=explain(x,c); return r ? [state(c,r.loss)] : []; });
     const ambiguous=allMissing(x.e) && !!hit && !hit.asleep;
     if (ambiguous) states.push(state(pick,cardLoss(x.e)),state(pick,cardLoss(x.e)+160));
-    return {estimate:state(pick,loss),states,fit:hit?.score,pet:hit?.pet ?? (allMissing(x.e) ? 'unsynced' : 'on'),petAmbiguous:ambiguous,petAssumed:loss%175===160,gemStale:pick.stale>0,
+    return {estimate:state(pick,loss),states,fit:hit?.score,pet:hit?.pet ?? (allMissing(x.e) ? 'unsynced' : 'on'),petAmbiguous:ambiguous,petAssumed:loss%175===160,
       buff:hit ? {main:hit.dm,weapon:hit.dw,mainPct:hit.u} : undefined,
       margin:rival ? pick.score-rival.score : priors.keep};
   });
@@ -409,23 +444,29 @@ function solve(profiles: readonly ProfileEvidence[], anchor?:number, step?:Near,
  * Snapshots of one roster can straddle a companion upgrade, and two completed
  * rosters can look identical. Members the joint state explains poorly are solved
  * again near the same main stat, together first and then alone. AP evidence only.
+ * Set whole when no other member of the roster exists or could be read.
  */
-export function resolveRoster(all: readonly ProfileEvidence[]): RosterResult[] {
+export function resolveRoster(all: readonly ProfileEvidence[], whole=false): RosterResult[] {
   // One sibling with an unsupported core must not hide the rest of the roster.
   const usable=all.filter(e=>{ try { gridParts(e.build); return true; } catch { return false; } });
   if (usable.length<all.length) {
-    const solved=usable.length ? resolveRoster(usable) : [];
+    const solved=usable.length ? resolveRoster(usable,whole) : [];
     return all.map(e=>solved[usable.indexOf(e)] ?? {estimate:null,states:[]});
   }
   const profiles=flagCards(all);
-  let out=solve(profiles);
+  // A roster that shows no pet anywhere has none summoned: its displays are literal, at any
+  // level. 116 of 117 such members kept an official CP without the pet.
+  // One profile alone cannot tell, unless the caller knows that it is the whole roster.
+  const plain=profiles.every(allMissing) &&
+    (whole || profiles.length>1 || profiles.every(e=>e.rosterLevel<priors.petLevel));
+  let out=solve(profiles,plain);
   const poor=(r:Solved)=>r.fit==null || r.fit<=priors.poorFit;
   if (profiles.length>1) {
     const main=out.find(r=>r.estimate)?.estimate?.main;
     const retry=(ids:number[])=>{
       if (!ids.length || main==null) return;
       const good=out.find((r,i)=>r.estimate && !poor(r) && !ids.includes(i))?.estimate;
-      const next=solve(ids.map(i=>profiles[i]),main,undefined,good?.mainPct);
+      const next=solve(ids.map(i=>profiles[i]),plain,main,undefined,good?.mainPct);
       ids.forEach((id,k)=>{
         const was=out[id].fit ?? priors.outlier, now=next[k].fit ?? priors.outlier;
         if (next[k].estimate && now>=priors.goodFit && now>was+priors.gainFit) out[id]=next[k];
@@ -438,7 +479,7 @@ export function resolveRoster(all: readonly ProfileEvidence[]): RosterResult[] {
       // Return to the majority group anything the second state explains no better.
       const rest=profiles.flatMap((_,i)=>first.includes(i) ? [] : [i]);
       if (rest.length>1 && first.length>1) {
-        const again=solve(rest.map(i=>profiles[i]),main);
+        const again=solve(rest.map(i=>profiles[i]),plain,main);
         rest.forEach((id,k)=>{ if (again[k].estimate) out[id]=again[k]; });
       }
     }
@@ -447,7 +488,7 @@ export function resolveRoster(all: readonly ProfileEvidence[]): RosterResult[] {
     // and genes stay shared, so AP alone names the step.
     const shared=out.find(r=>r.estimate && !poor(r))?.estimate;
     if (shared) for (const id of bad()) {
-      const [next]=solve([profiles[id]],shared.main,{total:shared.baseBp+100,mainPct:shared.mainPct});
+      const [next]=solve([profiles[id]],plain,shared.main,{total:shared.baseBp+100,mainPct:shared.mainPct});
       // A rare buff one step away beats an AP that the shared state cannot explain at all,
       // unless the pet line is missing: those displays have too many readings already.
       const enough=out[id].fit==null && !allMissing(profiles[id]) ? priors.rareFit : priors.goodFit;
@@ -469,8 +510,13 @@ export function resolveRoster(all: readonly ProfileEvidence[]): RosterResult[] {
     // With every effect missing, 'off' means the book is in AP and only the pet is not.
     !r.estimate || allMissing(profiles[i]) || !(profiles[i].petInactive || profiles[i].petStatAbsent) || r.pet!=='off' ? r :
       {...r,pet:'unsynced',petAssumed:true,estimate:{...r.estimate,statBonus:cardLoss(profiles[i])+160}});
-  out=heldGems(profiles,shareMain(out));
-  return shareCards(profiles,shareGems(profiles,out)).map(({fit:_,...rest})=>rest);
+  // An assumed pet is the usual 160, unless every sibling shows the same lesser one.
+  const pets=new Set(awake.flatMap(e=>petEffect(e.offsets ?? [])?.value ?? []));
+  const [lesser]=pets;
+  if (awake.length>1 && pets.size===1 && lesser!==160) out=out.map(r=>
+    r.estimate && r.petAssumed ? {...r,estimate:{...r.estimate,statBonus:r.estimate.statBonus-160+lesser!}} : r);
+  out=heldGems(profiles,shareMain(profiles,out));
+  return shareCards(profiles,out).map(({fit:_,...rest})=>rest);
 }
 
 /**
@@ -478,13 +524,17 @@ export function resolveRoster(all: readonly ProfileEvidence[]): RosterResult[] {
  * settles a few points off it, because its AP is an integer and because an unfinished card
  * collection hides less than the 350 a card-less display is credited with.
  */
-function shareMain(out:Solved[]): Solved[] {
+function shareMain(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] {
   const count=new Map<number,number>();
   for (const r of out) if (r.estimate) count.set(r.estimate.main,(count.get(r.estimate.main) ?? 0)+1);
   const [first,second]=[...count].sort((a,b)=>b[1]-a[1]);
   if (!first || first[1]<2 || second?.[1]===first[1]) return out;
-  const near=(e:HiddenState)=>Math.abs(e.main-first[0])<=priors.mainSlack ? {...e,main:first[0]} : e;
-  return out.map(r=>r.estimate ? {...r,estimate:near(r.estimate)} : r);
+  return out.map((r,i)=>{
+    const over=r.estimate ? r.estimate.main-first[0] : NaN;
+    // Few cards are worth less than the 350 credited, down to nothing.
+    const gap=cardGap(profiles,i), most=gap!=null && gap<175 ? 350 : priors.mainSlack;
+    return over>=-priors.mainSlack && over<=most ? {...r,estimate:{...r.estimate!,main:first[0]}} : r;
+  });
 }
 
 /**
@@ -500,7 +550,7 @@ function heldGems(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] {
     if (!r.estimate || r.fit!=null || e.build.gems.length) return r;
     const levels=Object.entries(BUILD_RULES.gemAttack).flatMap(([level,basePct])=>{
       const gems=Array.from({length:11},()=>({level:+level,basePct}));
-      const [next]=solve([{...e,build:{...e.build,gems}}],shared.main,{total:shared.baseBp+100,mainPct:shared.mainPct});
+      const [next]=solve([{...e,build:{...e.build,gems}}],false,shared.main,{total:shared.baseBp+100,mainPct:shared.mainPct});
       return next.estimate?.baseBp===shared.baseBp && (next.fit ?? priors.outlier)>=priors.goodFit ? [+level] : [];
     });
     return levels.length===1 ? {...r,gemStale:true,gemsHeld:levels[0]} : r;
@@ -525,7 +575,10 @@ function rosterStats(profiles:readonly ProfileEvidence[]): number|null {
  * card-less display. No line above 40 without the pet, next to siblings that show a whole
  * collection more, is one.
  */
-function flagCards(profiles:readonly ProfileEvidence[]): readonly ProfileEvidence[] {
+function flagCards(all:readonly ProfileEvidence[]): readonly ProfileEvidence[] {
+  // A new account has no card collection to lose, and its potions sit on their first cap.
+  const profiles=all.map(e=>e.missingStats>=175 && e.rosterLevel<priors.cardLevel ?
+    {...e,missingStats:(e.missingStats-175) as MissingStats,vitalityOffset:e.vitalityOffset==null ? null : e.vitalityOffset-335} : e);
   const full=rosterStats(profiles);
   if (full==null) return profiles;
   return profiles.map(e=>{
@@ -535,20 +588,33 @@ function flagCards(profiles:readonly ProfileEvidence[]): readonly ProfileEvidenc
   });
 }
 
+/** Combat stats that the cards of a card-less display are worth, by its siblings. */
+function cardGap(profiles:readonly ProfileEvidence[], i:number): number|null {
+  const e=profiles[i]!, own=e.missingStats>=175 ? permanentStats(e) : null;
+  if (own==null) return null;
+  // Equal potions leave only cards between two displays, however few there are.
+  const drunk=(p:ProfileEvidence)=>p.potions?.slice(0,3).join();
+  const rest=drunk(e)==null ? [] : profiles.flatMap(p=>{
+    const n=p.missingStats<175 && drunk(p)===drunk(e) ? permanentStats(p) : null;
+    return n==null ? [] : [n];
+  });
+  const shown=rest.length ? Math.max(...rest) : rosterStats(profiles);
+  if (shown==null) return null;
+  // Potions can also be drunk between two displays, so otherwise only a small gap is about cards.
+  const gap=shown-own;
+  return gap>(rest.length ? 0 : 159) && gap<=175 ? gap : null;
+}
+
 /**
  * 175 is the finished card collection. A roster a few cards short of it lacks less, and
  * its awake members show how much: combat stats without the pet, less the potion caps
  * that the card-less display still has.
  */
 function shareCards(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] {
-  const shown=rosterStats(profiles);
-  if (shown==null) return out;
   return out.map((r,i)=>{
-    const own=profiles[i].missingStats>=175 ? permanentStats(profiles[i]) : null;
-    if (own==null || !r.estimate) return r;
-    const short=175-(shown-own);
-    // Potions can also be drunk between two displays, so only a small gap is about cards.
-    if (short<=0 || short>15) return r;
+    const gap=cardGap(profiles,i);
+    if (gap==null || gap===175 || !r.estimate) return r;
+    const short=175-gap;
     const less=(e:HiddenState)=>e.statBonus>=175 ? {...e,statBonus:e.statBonus-short} : e;
     return {...r,estimate:less(r.estimate),states:r.states.map(less)};
   });
@@ -572,24 +638,5 @@ function followSiblings(out:Solved[]): Solved[] {
         Math.abs(a.main-same.main)-Math.abs(b.main-same.main))[0];
     // The effects on display belong to the reading that was dropped.
     return own ? {...r,estimate:own,buff:undefined,margin:0} : r;
-  });
-}
-
-/**
- * Gems are shared, and the API lists them live while AP waits for a login. A member
- * exactly two to four gem steps below a state that three siblings agree on still
- * shows the old gems. Someone without gems at the lower state means a real change.
- * One step alone is as often a companion the display has not seen yet.
- */
-function shareGems(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] {
-  const key=(r:Solved)=>r.estimate ? r.estimate.baseBp+'/'+r.estimate.mainPct : '';
-  const count=new Map<string,number>();
-  for (const r of out) if (r.estimate) count.set(key(r),(count.get(key(r)) ?? 0)+1);
-  const bare=new Set(out.filter((_,i)=>!profiles[i].build.gems.length).map(key));
-  const tops=out.filter(r=>r.estimate && !r.gemStale && count.get(key(r))!>=3).map(r=>r.estimate!);
-  return out.map((r,i)=>{
-    if (!r.estimate || !profiles[i].build.gems.length || bare.has(key(r))) return r;
-    const top=tops.find(t=>[2,3,4].includes((t.baseBp-r.estimate!.baseBp)/GEM_STEP) && t.mainPct===r.estimate!.mainPct);
-    return top ? {...r,gemStale:true,estimate:{...top,statBonus:r.estimate.statBonus},states:[]} : r;
   });
 }

@@ -5,7 +5,7 @@ import { allTargets, evaluate, expectedTries, quote, refineCost } from "../lib/g
 import { gemName, normalizeMarket } from "../lib/growth/market";
 import { powerPlanner, suggest, total } from "../lib/growth/plan";
 import { comparisonRows, stageChanges, withStages } from "../lib/growth/stages";
-import { parseProfile, ProfileError } from "../lib/growth/profile";
+import { parseProfile, potionStats, ProfileError } from "../lib/growth/profile";
 import { roundHalfUp2 } from "../lib/score";
 import type { Profile } from "../lib/growth/types";
 
@@ -245,4 +245,15 @@ test("보석 두 개의 기본 공격력과 스킬 보너스를 각각 합산한
   assert.equal(total(p,rows).gain,expected);
   assert.deepEqual(suggest(p,rows,[],200),rows);
   assert.deepEqual(powerPlanner(p,rows,[])!.cheapest(total(p,rows).power),rows);
+});
+
+test("물약으로 오른 특성을 특성마다 따로 읽는다",()=>{
+  const text=(a:string,b:string)=>`전투 특성
+    치명 1836 치명타 적중률이 65.71% 증가합니다. ${a}
+    특화 75 각성 스킬의 피해량이 1.63% 증가합니다. ${b}
+    신속 1377 공격 속도가 23.65% 증가합니다. 물약 및 원정대 레벨 보상 효과로 28만큼 영구적으로 증가되었습니다.
+    기량 379 적에게 주는 피해가 10.85% 증가합니다. 물약 및 원정대 레벨 보상 효과로 0만큼 영구적으로 증가되었습니다.`;
+  const line="물약 및 원정대 레벨 보상 효과로 32만큼 영구적으로 증가되었습니다.";
+  assert.deepEqual(potionStats(text(line,line)),[32,32,28,0]);
+  assert.deepEqual(potionStats(""),[null,null,null,null]);
 });

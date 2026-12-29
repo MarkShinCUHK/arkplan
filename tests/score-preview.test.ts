@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { needsPetChoice, previewScore, projectGrid, projectNaesil, scoreModel, withPetChoice, withRosterEvidence } from "../lib/growth/projection";
+import { needsPetChoice, previewScore, projectGrid, projectNaesil, scoreModel, usesRoster, withPetChoice, withRosterEvidence } from "../lib/growth/projection";
 import { candidates, estimate } from "../lib/growth/power";
 import { powerPlanner, suggest, total } from "../lib/growth/plan";
 import { evaluate } from "../lib/growth/cost";
@@ -69,7 +69,7 @@ test("no preview when evidence, gems or the starting state are unreliable",()=>{
   assert.equal(previewScore({...p,gemsIncomplete:true},[]),null);
   assert.equal(previewScore({...p,evidence:undefined},[]),null);
   assert.equal(previewScore({...p,power:3000},[]),null);
-  p.gems[0].level=3;
+  p.gems[0].level=13;
   assert.equal(previewScore(p,[]),null);
 });
 
@@ -144,4 +144,51 @@ test("펫 선택은 함께 누락된 카드 도감 특성을 지우지 않는다
   assert.equal(scoreModel(withPetChoice(unsure,"off"))?.state.statBonus,175);
   assert.equal(scoreModel(withPetChoice(unsure,"on"))?.state.statBonus,335);
   assert.equal(withRosterEvidence(p,[p,{...p,name:"other",server:"other"}]),p);
+});
+
+test("원정대원의 공격력이 한 명으로 정하지 못한 주스탯을 정한다",()=>{
+  const member=(name:string,main:number,basic:number,attack:number,power:number)=>{
+    const p=support();
+    p.name=name; p.gear[1].main!+=main; p.power=power;
+    p.combat!.profileBaseAttackPower=basic; p.combat!.profileAttackPower=attack;
+    return p;
+  };
+  const p=member("하나",16208,539553,546837,5027.15), other=member("둘",90000,551344,558787,5134.02);
+  assert.equal(usesRoster(p),true);
+  assert.equal(scoreModel(p)?.state.main,2493);
+  assert.equal(scoreModel(p)?.before.power,5027.14);
+  const joint=withRosterEvidence(p,[other]);
+  assert.equal(scoreModel(joint)?.state.main,2494);
+  assert.equal(scoreModel(joint)?.before.power,p.power);
+  // Nothing new to learn keeps the same object, so the page does not recompute.
+  assert.equal(withRosterEvidence(joint,[other]),joint);
+  assert.equal(withRosterEvidence(p,[]),p);
+  // The page itself settles this pet, so knowing that nobody else exists changes nothing.
+  assert.equal(withRosterEvidence(p,[],{whole:true}),p);
+  assert.equal(usesRoster({...p,gemsIncomplete:true}),false);
+  assert.equal(usesRoster({...p,evidence:undefined}),false);
+});
+
+test("형제가 없어도 수집품 개수로 숨은 주스탯을 바로잡는다",()=>{
+  // Few collections and little vitality: a lower main stat with more attack % gives almost the same display.
+  const p=support(), truth={main:2140,baseBp:44,mainPct:1,statBonus:0};
+  p.gear[1].vitality!+=185;
+  const shown=evaluateBuild(scoreModel(support())!.build,truth);
+  p.combat!.profileBaseAttackPower=Math.floor(shown.basic);
+  p.combat!.profileAttackPower=Math.floor(shown.basic*1.0135);
+  p.power=shown.power;
+  assert.ok(Math.abs(scoreModel(p)!.before.power-p.power)>5);
+  const read=withRosterEvidence(p,[],{whole:true,collectibles:{"이그네아의 징표":3,"기억의 오르골":2,"위대한 미술품":40}});
+  const {state,before}=scoreModel(read)!;
+  assert.ok(Math.abs(before.power-p.power)<.02);
+  assert.deepEqual([state.baseBp,state.mainPct],[44,1]);
+  assert.ok(Math.abs(state.main-truth.main)<=5);
+});
+
+test("위상만 있고 옵션이 없는 장비는 계산하고, 옵션을 읽지 못한 장비는 계산하지 않는다",()=>{
+  const [bare,unread]=[support(),support()];
+  for (const p of [bare,unread]) p.gear.find(g=>g.id===37)!.phase=2;
+  bare.gear.find(g=>g.id===37)!.bare=true;
+  assert.ok(scoreModel(bare));
+  assert.equal(scoreModel(unread),null);
 });
