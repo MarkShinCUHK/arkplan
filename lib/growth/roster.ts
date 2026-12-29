@@ -2,6 +2,20 @@ import type { Market, Profile } from "./types";
 import { candidates, estimate } from "./power";
 import { gemCost } from "./gems";
 
+export type SharedUpgrade = ReturnType<typeof sharedUpgrades>["rows"][number];
+
+/** Slots that take the same step for the same characters at the same price read as one line. */
+export function groupShared(rows: SharedUpgrade[]) {
+  const lines = new Map<string, SharedUpgrade & { slots: number }>();
+  for (const row of rows) {
+    const key = [row.from, row.to, row.cost.gold, ...row.users.map(u => u.name + u.gain).sort()].join("|");
+    const line = lines.get(key);
+    if (line) line.slots++;
+    else lines.set(key, { ...row, slots: 1 });
+  }
+  return [...lines.values()];
+}
+
 // A shared slot can power different skills on different characters. Only
 // aggregate matching snapshots; never infer a link just from the gem level.
 export function sharedUpgrades(main: Profile, others: Profile[], market: Market, reuse: boolean, deepCraft = false) {

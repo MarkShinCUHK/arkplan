@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { skillGems } from "../lib/growth/profile";
 import { candidates, estimate } from "../lib/growth/power";
 import { gemCost } from "../lib/growth/gems";
-import { sharedUpgrades } from "../lib/growth/roster";
+import { groupShared, sharedUpgrades } from "../lib/growth/roster";
 import { gemName, normalizeMarket } from "../lib/growth/market";
 import type { Profile } from "../lib/growth/types";
 
@@ -65,4 +65,8 @@ test("공유 슬롯별로 한 번만 비용 계산하고 동일 캐릭터·귀�
   assert.equal(r.users.length,2);
   assert.equal(r.gain,Math.round((estimate(p,rows(p)).gain+estimate(alt,rows(alt)).gain)*100)/100);
   assert.equal(result.length,4);
+  // Another slot with the same users and price joins the line. A different price does not.
+  const again=groupShared([...result,{...r,index:5},{...r,index:6,cost:{...r.cost,gold:999}}]);
+  assert.deepEqual(again.map(g=>g.slots).sort(),[1,1,1,1,2]);
+  assert.equal(again.find(g=>g.slots===2)?.to,9);
 });
