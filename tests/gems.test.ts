@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { skillGems } from "../lib/growth/profile";
+import { load } from "cheerio/slim";
+import { shownGems, skillGems } from "../lib/growth/profile";
 import { candidates, estimate } from "../lib/growth/power";
 import { gemCost } from "../lib/growth/gems";
 import { groupShared, sharedUpgrades } from "../lib/growth/roster";
@@ -41,6 +42,12 @@ test("귀속 전용, 공용 전용, 미배치 공유 보석과 빈 슬롯 구분
   const inactive=skillGems([equip(0,0),...empty.slice(1)],[skill(12)],0);
   assert.equal(rows({...p,...inactive}).length,0);
   assert.equal(rows({...p,...skillGems(empty,[skill(1)],0)},true).length,0);
+});
+
+test("변신 스킬이 되풀이하는 보석 설명은 한 번만 센다",()=>{
+  const tip=(text:string)=>`<div data-gemtooltip="${text}"></div>`;
+  const page=load(tip("블레이즈 스윕 피해")+tip("블레이즈 스윕 피해")+tip("블레이즈 스윕 재사용")+tip("임페일 쇼크 피해"));
+  assert.equal(shownGems(page),3);
 });
 
 test("누락, 잘못된 레벨, 중복, 상충하는 스킬 정보를 빈 슬롯 구매로 바꾸지 않는다",()=>{

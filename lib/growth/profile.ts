@@ -108,6 +108,14 @@ function equipment(data: Armory): Equipment[] {
   return gear.sort((a, b) => a.id - b.id);
 }
 
+/**
+ * Gems on the skill list. A transformed skill, such as those of 가디언나이트, repeats the tooltip of the skill
+ * it comes from word for word. Two real gems never match, since a tooltip names the skill and the effect.
+ */
+export function shownGems($: ReturnType<typeof load>) {
+  return new Set($("[data-gemtooltip]").toArray().map(el => $(el).attr("data-gemtooltip"))).size;
+}
+
 // GrowthGem is the shared inventory, not the set of active skill gems.
 // The two sockets of a single skill may have different sources at the same level.
 export function skillGems(roster: Armory["GrowthGem"], skills: string[], tooltipCount: number) {
@@ -198,7 +206,7 @@ export function parseProfile(html: string): Profile {
 
   const equipped = skillGems(data.GrowthGem,
     $("[data-skill]").toArray().map(el => $(el).attr("data-skill") ?? ""),
-    $("[data-gemtooltip]").length);
+    shownGems($));
   const job = $(".profile-character-info__img img").first().attr("alt") ?? "";
   const supportBooks = ["각성","전문의","구슬동자","마나의 흐름","중갑 착용","급소 타격"];
   const support = ["바드","홀리나이트","도화가","발키리"].includes(job) && (style
