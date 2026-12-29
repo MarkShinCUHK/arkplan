@@ -1,4 +1,4 @@
-// Generated from lostark-score dea2afba0e32bd9c3f0f4daf4fe92f503d7675dc by scripts/sync-score.mjs
+// Generated from lostark-score 61d5739ca3a999f66f0b9fbf803e8ba5fe7c5b27 by scripts/sync-score.mjs
 // 2026-12-23 Part 2, experimental. Values in basis points unless noted.
 export const BUILD_RULES = {
   // Dec 27: empirical weights for ambiguous AP inversions, not damage bonuses.
@@ -105,7 +105,8 @@ export const BUILD_RULES = {
   },
   // The cooldown core: 0.00 on the one dealer seen above 10 points (relic 20).
   // 구원 18 and 불굴의 강화 19 are 0.00 together on one dealer beside five exact siblings.
-  inactiveForDealer: new Set(['강철의 흔적','치명적인 흔적','신념의 강화','낙인의 흔적','생명','흐르는 마나','속도','구원','불굴의 강화']),
+  // 방어 at ancient 19 is -0.007 +/- 0.012 bp on a dealer whose AP fits to the unit beside two exact siblings.
+  inactiveForDealer: new Set(['강철의 흔적','치명적인 흔적','신념의 강화','낙인의 흔적','생명','흐르는 마나','속도','구원','불굴의 강화','방어']),
   // Health, attack speed and rescue: nothing at relic 17 or 18.
   inactiveForSupporter: new Set(['생명','속도','구원']),
   // Esther weapons by ella stage. Seven rosters solved from AP alone give 1.080000 +/- 1e-6 at stage 4,
@@ -136,7 +137,7 @@ export const BUILD_RULES = {
     '불굴의 강화':[0,50,150], '강철의 흔적':[0,50,150],
     // 149.98 at relic 17 on two supporters of different rosters, 49.99 at 14 on a third.
     '치명적인 흔적':[0,50,150],
-    // Exactly nothing at 10 points (방어 at 14 as well), not seen higher.
+    // Supporters only: exactly nothing at 10 and 14 points, not seen higher.
     '방어':[0,0,NaN],
     '신념의 강화':[50,100,250], '낙인의 흔적':[50,100,250],
   } as Record<string,number[]>,
