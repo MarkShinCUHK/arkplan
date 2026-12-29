@@ -3,6 +3,7 @@ import { Sparkles } from "lucide-react";
 import { firstPolish, polishFactor, polishGroup, polishOdds, polishPool } from "@/lib/growth/polish";
 import { candidates } from "@/lib/growth/power";
 import { evaluate } from "@/lib/growth/cost";
+import { tuners, withSupply, type Refining } from "@/lib/growth/refine";
 import { categories, slots, type Market, type Profile } from "@/lib/growth/types";
 import { amount, NumberField, percent } from "./infusion";
 import { num } from "./shared";
@@ -11,16 +12,18 @@ import f from "./infusion.module.css";
 
 const slotIds = [0,34,1,2,3,4,5,36,35,37,6,7,8,9,10,26];
 const signed = (n: number | null) => n === null ? "미산정" : (n > 0 ? "+" : "") + amount(n);
-type Props = { profile?: Profile; market?: Market; initialSlot?: number; initialLine?: number };
+type Props = { profile?: Profile; market?: Market; initialSlot?: number; initialLine?: number;
+  settings: Refining; update: (next: Refining) => void };
 
-export function Polish({profile, market, initialSlot, initialLine}: Props) {
+export function Polish({profile, market, initialSlot, initialLine, settings, update}: Props) {
   const [id,setId] = useState(initialSlot ?? profile?.gear.find(g=>g.grade === "고대")?.id ?? 0);
   const [line,setLine] = useState(initialLine ?? 1);
   const [role,setRole] = useState(profile?.role ?? "dealer");
-  const [stock,setStock] = useState("");
   const [price,setPrice] = useState("");
   const item = profile?.gear.find(g=>g.id===id);
   const group = polishGroup(id);
+  const tuner = tuners.find(k=>k.startsWith(group))!;
+  const stock = settings.stock[tuner] ?? 0;
   const support = role === "support";
   const pool = polishPool(id,line,support);
   const [idx,select] = useState(0);
@@ -47,7 +50,7 @@ export function Polish({profile, market, initialSlot, initialLine}: Props) {
   const minStep = flashing ? 6 : cut;
   const done = !opening && oldId === idx && oldStep >= minStep;
   const locked = !done && flashing && oldId === 0 && lock;
-  const odds = polishOdds(target.chance, (6-minStep)/6, idx===0 || !lock, flashing, opening, +stock);
+  const odds = polishOdds(target.chance, (6-minStep)/6, idx===0 || !lock, flashing, opening, stock);
   const fee = Number(price) || (group === "무기" ? 1000 : 300);
   const startFee = opening ? group === "무기" ? 15000 : 4500 : 0;
   const gold = startFee + odds.stones * fee;
@@ -85,7 +88,7 @@ export function Polish({profile, market, initialSlot, initialLine}: Props) {
         <div className={f.pair}>
           <label>부위<select aria-label="연마 부위" value={id} onChange={e=>{
             const next = +e.target.value;
-            if (polishGroup(next) !== group) {setStock("");setPrice("");}
+            if (polishGroup(next) !== group) setPrice("");
             setId(next);reset();
           }}>{slotIds.map(k=><option key={k} value={k}>{slots[k]}</option>)}</select></label>
           <label>효과 위치<select aria-label="효과 위치" value={line} onChange={e=>{setLine(+e.target.value);reset();}}>
@@ -116,7 +119,8 @@ export function Polish({profile, market, initialSlot, initialLine}: Props) {
           </select></label>
         </div>
         <div className={f.pair}>
-          <NumberField label={"보유 " + group + " 조율석"} value={stock} update={setStock} suffix="개" />
+          <NumberField label={"보유 " + tuner} value={stock ? String(stock) : ""} suffix="개"
+            update={v=>update(withSupply(settings,tuner,"stock",Number(v)))} />
           <NumberField label="변환 1회 수수료" value={price} update={setPrice} suffix="G"
             hint={num(group === "무기" ? 1000 : 300)} />
         </div>

@@ -63,7 +63,7 @@ export function Refinement({settings, update}: {settings: Refining; update:(v:Re
           <Energy index={index} settings={settings} update={update}/>
           <label className={s.owned}><input type="checkbox" checked={owned}
             onChange={e => setOwned(e.target.checked)} />재련 재료 보유 (누름 골드만)</label>
-          <Inventory {...controls}/>
+          <Inventory {...controls} groups={["재련"]}/>
         </div>
         <div className={s.preview} aria-live="polite">
           <div className={s.between}>

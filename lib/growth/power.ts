@@ -72,7 +72,7 @@ export function candidates(p: Profile, replaceBound = false): Upgrade[] {
   for (const g of p.gems) {
     if (p.gemsIncomplete || !Number.isInteger(g.level) || g.level < 1 || g.level > 12) continue;
     if (g.source === "character" && (!replaceBound || unused < bound)) continue;
-    add("gem", g.id, g.skill + " · " + g.socket, g.icon, g.level, 12);
+    add("gem", g.id, g.level + "레벨 보석", g.icon, g.level, 12);
   }
   if (p.role === "dealer" || current) {
     const cores = p.combat?.arkGrid?.cores ?? [];

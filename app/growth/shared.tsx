@@ -53,5 +53,5 @@ export function Mark({ row }: { row: Upgrade }) {
 }
 
 export function label(row: Upgrade) {
-  return row.name.endsWith(categories[row.kind]) ? row.name : row.name + " " + categories[row.kind];
+  return row.kind === "gem" || row.name.endsWith(categories[row.kind]) ? row.name : row.name + " " + categories[row.kind];
 }

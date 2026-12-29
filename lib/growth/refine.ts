@@ -1,11 +1,29 @@
 import { isWeapon, type Market, type Upgrade } from "./types";
 
 export const supplies = ["생명의 파괴석", "생명의 수호석", "루멘테르 융화 재료", "위대한 불씨", "위대한 바늘"] as const;
-export type Supply = typeof supplies[number];
+/** Spent by infusion, in the order normal and relic slots. */
+export const cores = ["장신구 마력핵", "보구 마력핵"] as const;
+/** Spent when an ancient polish effect is changed. They cannot be bought. */
+export const tuners = ["무기 조율석", "방어구 조율석", "장신구 조율석", "보구 조율석"] as const;
+export type Supply = typeof supplies[number] | typeof cores[number] | typeof tuners[number];
+export const supplyGroups = [
+  { name: "재련", items: supplies as readonly Supply[] },
+  { name: "마력 주입", items: cores as readonly Supply[] },
+  { name: "연마", items: tuners as readonly Supply[] }
+];
 export type Stock = Partial<Record<Supply, number>>;
 export type Refining = { stock: Stock; energy: Record<number, number>; prices: Stock; deepCraft?: boolean };
 export const initialRefining: Refining = { stock: {}, energy: {}, prices: {} };
 type Target = Pick<Upgrade, "index" | "from" | "to">;
+
+/** Store an amount or unit price. Anything that is not above zero clears it. */
+export function withSupply(settings: Refining, key: Supply, field: "stock" | "prices", raw: number): Refining {
+  const next = { ...settings[field] };
+  const amount = Math.min(999_999_999, raw);
+  if (amount > 0 && Number.isFinite(amount)) next[key] = amount;
+  else delete next[key];
+  return { ...settings, [field]: next };
+}
 
 // Per attempt: stones, fusion materials, fee. Community tables, not official odds.
 // loalogol.kr/refining, loasplit.co.kr/refining, loavesting.com/calculator/t4 (2026-12-25).

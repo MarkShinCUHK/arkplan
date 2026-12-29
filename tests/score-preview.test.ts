@@ -192,3 +192,18 @@ test("위상만 있고 옵션이 없는 장비는 계산하고, 옵션을 읽지
   assert.ok(scoreModel(bare));
   assert.equal(scoreModel(unread),null);
 });
+
+test("보석을 바꾸기 전 기록으로 확인되면 지금 보석으로 계산하고 공식 기록은 따로 남긴다",()=>{
+  const p={...support(),name:"나"}, mate={...support(),name:"형제"};
+  const model=scoreModel(p)!, then=model.build.gems.map((g,i)=>i<2 ? {level:g.level+1,basePct:g.basePct+.2} : g);
+  const official=evaluateBuild({...model.build,gems:then},model.state).power;
+  const read=withRosterEvidence({...p,power:official},[mate]);
+  assert.equal(read.recorded,official);
+  assert.equal(read.power,model.before.power);
+  assert.equal(scoreModel(read)?.before.power,read.power);
+  // An unexplained gap is never replaced.
+  const odd=withRosterEvidence({...p,power:Math.round(official*1.0013*100)/100},[mate]);
+  assert.equal(odd.recorded,undefined);
+  // Alone, one record is too little to say which gems were worn.
+  assert.equal(withRosterEvidence({...p,power:official},[],{whole:true}).recorded,undefined);
+});

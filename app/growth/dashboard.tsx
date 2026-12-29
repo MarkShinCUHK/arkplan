@@ -7,18 +7,20 @@ import {
   CirclePlus, Coins, ExternalLink, Layers3, ListChecks, Plus, RotateCcw, SlidersHorizontal, Sparkles,
   Swords, TableProperties, TrendingUp, X
 } from "lucide-react";
-import { categories, isProgress, isRelic, Kind, Snapshot } from "@/lib/growth/types";
+import { categories, type Collected, isProgress, isRelic, Kind, Snapshot } from "@/lib/growth/types";
 import { allTargets, Comparison } from "@/lib/growth/cost";
 import { candidates } from "@/lib/growth/power";
 import { powerPlanner, suggest, total } from "@/lib/growth/plan";
 import { allocate, finiteStock, stockPlan } from "@/lib/growth/resource-plan";
 import { comparisonRows, stageChanges, withStages, type StageMode } from "@/lib/growth/stages";
 import { gemCost } from "@/lib/growth/gems";
+import { groupGems, sameGems, type Line } from "@/lib/growth/gem-groups";
 import { type Refining, initialRefining } from "@/lib/growth/refine";
 import { Energy, Inventory, Strategies, money } from "./refine-controls";
 import f from "./refine.module.css";
 import { digits, label, Mark, Modal, ModelLink, num, power } from "./shared";
-import { belowCurrent, type Goal, GoalAmount, GoalModes, RaidPresets } from "./goal";
+import { belowCurrent, type Goal, GoalAmount, GoalModes, PowerSteps } from "./goal";
+import { GemLine } from "./gem-line";
 import { Scatter } from "./scatter";
 import { RosterGems } from "./roster-gems";
 import { ArkGridGemPanel, NaesilPanel } from "./naesil-panel";
@@ -64,7 +66,7 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
 }) {
   const [price, setPrice] = useState(row.gold?.toString() ?? "");
   const gem = row.kind==="gem" ? gemCost(data.profile,data.market,row,reuse,deepCraft) : null;
-  const stageSuffix = row.kind === "avatar" || row.kind === "core" ? "" : "단계";
+  const stageSuffix = row.kind === "avatar" || row.kind === "core" ? "" : row.kind === "gem" ? "레벨" : "단계";
   return (
     <Modal title={label(row)} onClose={close}>
       <div className={s.details}>
@@ -105,7 +107,7 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
         </div>}
         {!isProgress(row.kind) &&
           <form onSubmit={e => { e.preventDefault(); if (price) change(Number(price)); }}>
-            <label>직접 입력할 총 골드
+            <label>{row.kind === "gem" ? "직접 입력할 1개당 골드" : "직접 입력할 총 골드"}
               <input inputMode="numeric" value={price ? num(+price) : ""}
                 placeholder="골드 직접 입력" onChange={e => setPrice(digits(e.target.value))} />
             </label>
@@ -119,13 +121,14 @@ function CostDialog({ row, close, change, paths, apply, limit, compare, showPoli
   );
 }
 
-export function Dashboard({ data, initialGoal, compare, showPolish, settings, update, showGrid, tab = "main", checking }: {
+export function Dashboard({ data, initialGoal, compare, showPolish, settings, update, showGrid, tab = "main", checking, collection }: {
   settings: Refining; update: (next:Refining)=>void;
   data: Snapshot; initialGoal: Goal; compare: (slot: number, phase: number) => void;
   showPolish: (slot: number, line: number) => void;
   showGrid: () => void;
   tab?: "main" | "gems" | "grid";
   checking?: boolean;
+  collection?: Collected[];
 }) {
   const { profile: p, market } = data;
   const model = scoreModel(p);
@@ -219,9 +222,11 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
     if (x === null || y === null) return x === y ? b.gain - a.gain : x === null ? 1 : -1;
     return (asc ? x - y : y - x) || b.gain - a.gain;
   });
+  const lines = groupGems(p, list);
   const gemRows = rows.filter(r => r.kind === "gem")
     .map(r => preview.find(item => item.id === r.id) ?? r)
     .sort((a, b) => b.gain - a.gain);
+  const gemLines = groupGems(p, gemRows), chosenLines = groupGems(p, chosen);
   const stageModes: { id: StageMode; text: string; title: string }[] = [
     { id: "best", text: budget ? "예산" : "추천", title: budget ? "예산 기준 추천 단계" : "추천 단계" },
     { id: "step", text: "+1단계", title: "현재보다 한 단계 위" },
@@ -229,10 +234,11 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
   ];
   const modeIdx = Math.max(0, stageModes.findIndex(m => m.id === mode));
   const gridVisible=!!p.grid?.cores.length && filter!=="progress" && (!kind || kind==="core") && !chart;
-  const editingRow = (editPlan ? chosen : list).find(r => r.id === editing) ?? coreRows.find(r=>r.id===editing);
+  const editingRow = (editPlan ? chosen : list).find(r => r.id === editing) ??
+    [...coreRows, ...gemRows].find(r=>r.id===editing);
   const editStock = editPlan ? allocation : previewStock;
   const editSettings = editStock?.before[editing] ?? settings;
-  const editingPaths = editingRow?.kind==="refine" && editSettings!==settings
+  const editingPaths = (editingRow?.kind==="refine" || editingRow?.kind==="phase") && editSettings!==settings
     ? allTargets(p,market,editingRow,owned,prices,editSettings,reuse) : paths.filter(r=>r.id===editing);
   const bound = p.gems.filter(g=>g.source==="character");
   const free = p.rosterSlots?.filter(l=>l===0).length ?? 0;
@@ -286,6 +292,30 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
     if (optimizing) setExcluded(prev => [...prev, row.id]);
   }
 
+  const pickedOf = (line: Line) => line.members.filter(r => selected.has(r.id));
+
+  function aim(line: Line, to: number) {
+    setTargets(prev => ({ ...prev, ...Object.fromEntries(line.members.map(r => [r.id, to])) }));
+  }
+
+  // A target chosen for a line of gems moves the ones in the plan, or puts the first one in.
+  function applyPath(path: Comparison) {
+    const line = [...lines, ...gemLines, ...chosenLines].find(l => l.members.some(r => r.id === path.id));
+    if (path.kind !== "gem" || !line) return pin(path);
+    const picked = pickedOf(line);
+    aim(line, path.to);
+    for (const r of picked.length ? picked : [path]) pin({ ...r, to: path.to });
+  }
+
+  function gemLine(line: Line) {
+    const { row, members } = line, picked = pickedOf(line);
+    return <GemLine key={row.id} line={line} picked={picked.length} source={category(row)}
+      gain={members.length > 1 ? total(p, members).gain : row.gain}
+      pending={members.some(r => !!changes[r.id])} focused={members.some(r => r.id === focus)}
+      edit={() => edit(row)} aim={to => aim(line, to)}
+      add={() => pin(members.find(r => !selected.has(r.id))!)} remove={() => toggle(picked[picked.length - 1])} />;
+  }
+
   function reveal(row: Comparison) {
     setFocus(row.id);
     setChart(false);
@@ -320,7 +350,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
         <div className={s.metric}><span>아이템 레벨</span><strong>{power(p.level)}</strong>
           {plan.level !== p.level && <small>변경 후 {power(plan.level)}</small>}</div>
         <div className={s.metric}><span><Swords size={14} />현재 전투력</span><strong>{power(p.power)}</strong>
-          <small>공식 전투정보실</small></div>
+          <small>{p.recorded ? <>지금 보석 기준 계산 · 공식 기록 {power(p.recorded)}은 보석을 바꾸기 전 값</> : "공식 전투정보실"}</small></div>
         <ArrowRight className={s.forward} size={20} />
         <div className={s.metric}><span><TrendingUp size={15} />변경 후 예상 전투력</span>
           <strong>{power(plan.power)}</strong><small>+{power(plan.gain)} ({plan.percent.toFixed(2)}%)</small></div>
@@ -331,7 +361,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
           <>기존 추정식 · {p.role==="dealer" ? "장착 비율" : "로아스플릿"}</>}
         {checking && " · 원정대 확인 중"}
       </div>
-      <RaidPresets current={p.power} goal={goal} change={next => { changeGoal(next); setAuto(true); }} />
+      <PowerSteps current={p.power} goal={goal} change={next => { changeGoal(next); setAuto(true); }} />
       <div className={s.layout}>
         {gridSeen && (
           <section id="grid-view" className={s.compare} hidden={tab !== "grid"}>
@@ -394,7 +424,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
                     : replaceBound ? "현재 레벨 대비 교체 차이만 반영" : "기존 보석 유지"}
                 </p>
               )}
-              {gemRows.length === 0 ? (
+              {gemLines.length === 0 ? (
                 <div className={s.empty}>올릴 수 있는 보석이 없습니다.</div>
               ) : (
                 <div className={s.tableWrap}>
@@ -404,37 +434,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
                       <th>전투력 상승</th><th>추가 골드</th><th>1당 골드</th>
                       <th>담기</th>
                     </tr></thead>
-                    <tbody>{gemRows.map(r => {
-                      const picked = selected.has(r.id);
-                      return (
-                        <tr key={r.id} id={r.id} data-picked={picked} data-focus={focus === r.id}>
-                          <td><button className={s.item} onClick={() => edit(r)} title={r.detail}>
-                            <Mark row={r} /><span><b className={s.popTitle}>{r.name}<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></b><small data-kind={r.kind}>{category(r)}</small></span>
-                          </button></td>
-                          <td><div className={s.target} data-pending={!!changes[r.id]}>
-                            <span>{r.from}<ChevronRight size={13} /></span>
-                            <select aria-label={label(r) + " 목표"} value={r.to} onChange={e => {
-                              setTargets({ ...targets, [r.id]: Number(e.target.value) });
-                            }}>{Array.from({ length: r.max - r.min + 1 }, (_, i) =>
-                              <option key={i} value={i + r.min}>{i + r.min}</option>)}</select>
-                          </div>
-                            {r.max > r.min && <button className={s.expand} onClick={() => edit(r)}>
-                              단계 비교<ExternalLink size={11} className={s.popIcon} aria-hidden="true" />
-                            </button>}
-                          </td>
-                          <td><b className={s.gain}>+{power(r.gain)}</b><small>{power(r.power)}</small></td>
-                          <td><button className={s.price} onClick={() => edit(r)} title={r.detail}>
-                            {r.gold !== null ? num(r.gold) : "가격 입력"}
-                            <small>{r.manual ? "직접 입력" : r.gold == null ? "시세 확인 필요" : r.source ?? "최저가"}</small>
-                          </button></td>
-                          <td>{r.efficiency !== null ? num(r.efficiency) : "-"}</td>
-                          <td><button className={s.pick} aria-pressed={picked} aria-label={label(r) + (picked ? " 빼기" : " 담기")}
-                            title={picked ? "계획에서 빼기" : "계획에 담기"} onClick={() => toggle(r)}>
-                            {picked ? <Check size={16} /> : <Plus size={16} />}
-                          </button></td>
-                        </tr>
-                      );
-                    })}</tbody>
+                    <tbody>{gemLines.map(gemLine)}</tbody>
                   </table>
                 </div>
               )}
@@ -448,7 +448,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
         ) : (
         <section id="comparison" className={s.compare}>
           <div className={s.compareHead}>
-            <h2>업그레이드 목록 <span>{list.length+(gridVisible?1:0)}</span></h2>
+            <h2>업그레이드 목록 <span>{lines.length+(gridVisible?1:0)}</span></h2>
             <div className={s.tabbar} role="group" aria-label="항목 분류">
               {(Object.keys(filters) as Filter[]).map(f => (
                 <button key={f} aria-pressed={filter === f} onClick={() => {
@@ -496,7 +496,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
               <label><input type="checkbox" checked={planFirst}
                 onChange={e => setPlanFirst(e.target.checked)} />담은 항목 위</label>}
           </div>
-          {filter === "progress" && <NaesilPanel profile={p} />}
+          {filter === "progress" && <NaesilPanel profile={p} collection={collection} checking={checking} />}
           {!p.grid?.cores.length && kind==="core" && <ArkGridGemPanel profile={p} />}
           <div className={s.stageStatus} id="stage-status" role="status" data-pending={!!changeCount}>
             {changeCount ? <>
@@ -514,7 +514,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
           </div>
 
           {!list.length && !gridVisible ? <div className={s.empty}>조건에 맞는 항목이 없습니다.</div>
-            : chart ? <Scatter rows={list} reveal={reveal} />
+            : chart ? <Scatter rows={lines.map(l => l.row)} reveal={reveal} />
             : <>
               <div className={s.tableWrap}>
                 <table className={s.table}>
@@ -536,8 +536,9 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
                     <td><button type="button" className={s.pick} aria-label="아크 그리드 메뉴 열기" title="아크 그리드 메뉴 열기"
                       onClick={showGrid}><ChevronRight size={16}/></button></td>
                   </tr>}
-                  {list.map(r => {
-                    const picked = selected.has(r.id);
+                  {lines.map(line => {
+                    if (line.row.kind === "gem") return gemLine(line);
+                    const r = line.row, picked = selected.has(r.id);
                     return (
                       <Fragment key={r.id}><tr id={r.id} data-picked={picked} data-focus={focus === r.id}>
                         <td><button className={s.item} onClick={() => r.kind==="refine" ?
@@ -594,7 +595,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
         <aside className={s.side} data-below={tab === "grid"}>
           <section className={s.plan} data-idle={!chosen.length && !goal[goal.mode]}>
             <div className={s.between}>
-              <h2><ListChecks size={19} />강화 계획 <span>{chosen.length}</span></h2>
+              <h2><ListChecks size={19} />강화 계획 <span>{chosenLines.length}</span></h2>
               <button type="button" className={s.resetPlanBtn} title="계획과 입력 숫자 모두 초기화"
                 disabled={!chosen.length && !auto && !goal.budget && !goal.target && !goal.gain &&
                   !Object.keys(prices).length && !Object.keys(settings.stock).length &&
@@ -667,14 +668,14 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
               {inverse && manual.length > 0 && !unreachable && !plan.missing && <p>직접 담은 항목을 포함한 금액입니다.</p>}
             </div>
             {!!chosen.length && <ul className={s.chosen}>
-              {chosen.map(row => <li key={row.id}>
+              {chosenLines.map(({ row, members }) => <li key={row.id}>
                 <Mark row={row} />
                 {row.gridSwap ? <div><b>{row.name}</b><small>{row.gridSwap.layout ? row.detail : "젬 교체"} · {row.gold ? "평균 " : ""}+{power(row.gain)}{row.gridSwap.pheons ? " · 페온 "+num(row.gridSwap.pheons)+"개" : ""}</small></div> :
                 <button onClick={() => edit(row, true)}><b className={s.popTitle}>{row.name}<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></b>
-                  <small>{pinned[row.id] !== undefined ? "직접 담음 · " : ""}{category(row)} {stageLabel(row, row.from)} → {stageLabel(row, row.to)}</small>
+                  <small>{members.some(r => pinned[r.id] !== undefined) ? "직접 담음 · " : ""}{category(row)} {stageLabel(row, row.from)} → {stageLabel(row, row.to)}{members.length > 1 && " · " + members.length + "개"}</small>
                 </button>}
-                <strong>{row.gold !== null ? num(row.gold) + " G" : row.kind === "slot" ? "비법서" : isProgress(row.kind) ? "내실" : "미입력"}</strong>
-                <button className={s.icon} aria-label={label(row) + " 삭제"} onClick={() => toggle(row)}><X size={15} /></button>
+                <strong>{row.gold !== null ? num(row.gold * members.length) + " G" : row.kind === "slot" ? "비법서" : isProgress(row.kind) ? "내실" : "미입력"}</strong>
+                <button className={s.icon} aria-label={label(row) + " 삭제"} onClick={() => members.forEach(toggle)}><X size={15} /></button>
               </li>)}
             </ul>}
           </section>
@@ -692,9 +693,10 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
       </div>
       <footer className={s.foot}>{!model && p.role==="support" && <><ModelLink /> · </>} 캐릭터 및 아이템 이미지 © Smilegate RPG · 시세 LOST ARK Open API</footer>
       {editingRow && <CostDialog row={editingRow} close={() => setEditing("")} limit={limit} compare={compare} showPolish={showPolish}
-        data={data} reuse={reuse} deepCraft={settings.deepCraft} paths={editingPaths} apply={r => { pin(r); setEditing(""); }}
+        data={data} reuse={reuse} deepCraft={settings.deepCraft} paths={editingPaths} apply={r => { applyPath(r); setEditing(""); }}
         change={n => {
-        setPrices({ ...prices, [editingRow.id + ":" + editingRow.to]: n }); setEditing("");
+        setPrices({ ...prices, ...Object.fromEntries(sameGems(p, editingRow, rows).map(r => [r.id + ":" + editingRow.to, n])) });
+        setEditing("");
       }} />}
     </>
   );
@@ -703,7 +705,7 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
 function Highlight({ title, row, p, click, picked }: {
   title: string; row: Comparison; p: Snapshot["profile"]; click: (row: Comparison) => void; picked: boolean;
 }) {
-  const suffix = row.kind === "avatar" || row.kind === "core" ? "" : "단계";
+  const suffix = row.kind === "avatar" || row.kind === "core" ? "" : row.kind === "gem" ? "레벨" : "단계";
   return (
     <button className={s.highlight} aria-pressed={picked} onClick={() => click(row)}
       aria-label={title + " " + label(row) + (picked ? " 빼기" : " 담기")}>

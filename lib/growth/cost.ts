@@ -1,27 +1,41 @@
 import { gemCost } from "./gems";
-import { bestCosts, initialRefining, type Refining, type RefinementCost } from "./refine";
+import { bestCosts, cores, initialRefining, type Refining, type RefinementCost } from "./refine";
 export { expectedTries, refineCost } from "./refine";
-import { coresPerTry, fee, phaseStep } from "./infusion";
+import { coresPerTry, fee, infusionCost, infusionTime } from "./infusion";
 import { scoreModel } from "./projection";
 import { estimate } from "./power";
 import { coreSteps } from "./dealer";
 import { isProgress, isRelic, isWeapon, Market, Profile, Quote, Upgrade } from "./types";
 
-function phaseCost(row: Upgrade, market: Market, owned: boolean): Quote {
+// Tries depend on the two phases alone, and stock searches ask for them again and again.
+const timings = new Map<string, ReturnType<typeof infusionTime>>();
+function phaseTime(from: number, to: number) {
+  const key = from + ":" + to;
+  const known = timings.get(key) ?? infusionTime(from, to, 0, 1, true);
+  timings.set(key, known);
+  return known;
+}
+
+function phaseCost(row: Upgrade, market: Market, owned: boolean, settings: Refining): Quote {
   const special = isRelic(row.index);
-  const material = special ? "보구 마력핵" : "장신구 마력핵";
-  let tries = row.from === 0 ? 1 : 0;
-  for (let stage = Math.max(1, row.from); stage < row.to; stage++) {
-    const { jump: chance, limit } = phaseStep(stage);
-    tries += (1 - (1 - chance) ** limit) / chance;
-  }
-  const base = tries * (special ? 3000 : fee);
-  const value = base + tries * market.prices[material] * coresPerTry;
-  const total = owned ? base : value;
+  const material = cores[Number(special)];
+  const price = settings.prices[material] ?? market.prices[material];
+  const charge = special ? 3000 : fee;
+  // The first infusion of a bare item always ends at phase 1.
+  const first = row.from === 0 ? 1 : 0;
+  const timing = phaseTime(Math.max(1, row.from), row.to);
+  const tries = timing.tries + first, amount = tries * coresPerTry;
+  const held = settings.stock[material] ?? 0, opening = first * coresPerTry;
+  const buy = owned ? 0 : Math.max(0, opening - held) +
+    infusionCost(timing, Math.max(0, held - opening), null, null, charge).missing;
+  const value = tries * charge + amount * price;
+  const total = tries * charge + (buy > 0 ? buy * price : 0);
   return {
     value: Number.isFinite(value) ? Math.round(value) : null,
     gold: Number.isFinite(total) ? Math.round(total) : null,
-    detail: "평균 " + tries.toFixed(1) + "회 · " + material + " " + Math.round(tries * 10) + "개 · 위상 기본 효과만 반영"
+    remaining: { ...settings.stock, [material]: owned ? held : Math.max(0, held - (amount - buy)) },
+    detail: "평균 " + tries.toFixed(1) + "회 · " + material + " " + Math.round(amount) + "개" +
+      (held && !owned ? " (구매 " + Math.round(buy) + "개)" : "") + " · 위상 기본 효과만 반영"
   };
 }
 
@@ -66,14 +80,14 @@ export function quote(p: Profile, market: Market, row: Upgrade, owned: boolean,
       };
     }
     case "phase": {
-      const cost=phaseCost(row,market,owned);
+      const cost=phaseCost(row,market,owned,settings);
       if ((p.role==="dealer" || scoreModel(p)) && p.gear.find(g=>g.id===row.index)?.effects?.length)
         cost.detail=cost.detail.replace("위상 기본 효과만 반영","저장 옵션 유지");
       return cost;
     }
     case "refine": {
       const refinement = computed ?? bestCosts(row, market, owned, settings).at(-1)!;
-      return { gold: refinement.gold, value: refinement.value, detail: refinement.detail, refinement };
+      return { gold: refinement.gold, value: refinement.value, detail: refinement.detail, refinement, remaining: refinement.remaining };
     }
     case "gem": {
       const cost = gemCost(p, market, row, reuse, settings.deepCraft);

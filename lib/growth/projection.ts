@@ -4,8 +4,8 @@ import { DEFAULT_COEFFICIENTS } from "../score";
 import { effectValue, phase } from "./gear-values";
 import type { Roll } from "./infusion";
 import {
-  evaluateBuild, healthEvidence, infusionBp, missingStatBonus, petInactive, petStatAbsent,
-  profileVitality, resolveRoster, staleStats, type Build, type HiddenState, type ProfileEvidence
+  cardStats, evaluateBuild, healthEvidence, infusionBp, missingStatBonus, petEffect, petInactive, petStatAbsent,
+  profileVitality, recordedMoment, resolveRoster, splitBase, staleStats, type Build, type HiddenState, type ProfileEvidence
 } from "../score/experimental";
 import { isRelic, type Profile, type Upgrade } from "./types";
 
@@ -68,7 +68,7 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
   };
 }
 
-// Only pre-change evidence enters the solver. The official CP only settles the pet, see petFromPower.
+// Only pre-change evidence enters the solver. The official CP only settles the pet and the gems of the record, see petFromPower and oldGems.
 function evidence(p: Profile): ProfileEvidence | null {
   const info=p.evidence, input=dealer(p).base;
   const basic=input.profileBaseAttackPower, final=input.profileAttackPower;
@@ -98,7 +98,7 @@ function evidence(p: Profile): ProfileEvidence | null {
 
 export type PetChoice = "on" | "off";
 type Projection = { build:Build; state:HiddenState; before:ReturnType<typeof evaluateBuild> };
-type Reading = { ambiguous:false; auto:Projection } | { ambiguous:true; on:Projection; off:Projection };
+type Reading = { ambiguous:false; auto:Projection; stale?:boolean } | { ambiguous:true; on:Projection; off:Projection };
 
 // A pet is worth over 2% of power, so a reading this close to the official figure settles it.
 const petMatch=.003;
@@ -116,6 +116,16 @@ function petFromPower(p:Profile, input:ProfileEvidence, estimate:HiddenState): H
   return best.error<=petMatch ? best.state : null;
 }
 
+/**
+ * Gems are listed live, but the official power keeps the ones it was recorded with. When other gems
+ * give that figure to the cent, it says nothing about today, and today's gems have to be calculated.
+ */
+function oldGems(p:Profile, inputs:ProfileEvidence[], results:ReturnType<typeof resolveRoster>): HiddenState | null {
+  const [own,...mates]=inputs.map((e,i)=>({build:e.build,offsets:e.offsets,result:results[i]}));
+  const moment=recordedMoment(own,mates,p.power);
+  return moment?.changed.includes("gems") || (moment && own.result?.gemsHeld) ? moment.state : null;
+}
+
 type RosterFacts = {
   /** The roster has no further sibling, so a pet that nobody shows is really absent. */
   whole?: boolean;
@@ -129,11 +139,16 @@ function readProfile(p: Profile, others:ProfileEvidence[]=[], {whole,collectible
   try {
     const input=evidence(p);
     if (!input) return null;
-    const [result]=resolveRoster([input,...others].map(e=>({...e,collectibles})),whole);
-    const {estimate}=result;
-    if (!estimate || result.gemStale) return null;
+    const inputs=[input,...others], results=resolveRoster(inputs.map(e=>({...e,collectibles})),whole);
+    const [result]=results, {estimate}=result;
+    if (!estimate) return null;
     const project=(state:HiddenState)=>({build:input.build,state,before:evaluateBuild(input.build,state)});
     const settled=petFromPower(p,input,estimate);
+    const near=(state:HiddenState)=>Math.abs(evaluateBuild(input.build,state).power-p.power)<=p.power*petMatch;
+    if (others.length && !near(settled ?? estimate)) {
+      const then=oldGems(p,inputs,results);
+      if (then) return {ambiguous:false,stale:true,auto:project({...estimate,statBonus:then.statBonus})};
+    }
     if (settled) return {ambiguous:false,auto:project(settled)};
     if (!result.petAmbiguous) return {ambiguous:false,auto:project(estimate)};
     const options=result.states.filter(s=>s.main===estimate.main && s.baseBp===estimate.baseBp &&
@@ -179,8 +194,9 @@ export function withRosterEvidence(p:Profile, siblings:Profile[], roster:RosterF
   const result=readProfile(p,inputs,roster);
   if (!result) return p;
   const own=reading(p);
-  if (own && !own.ambiguous && !result.ambiguous && sameState(own.auto.state,result.auto.state)) return p;
+  if (own && !own.ambiguous && !result.ambiguous && !result.stale && sameState(own.auto.state,result.auto.state)) return p;
   const updated={...p};
+  if (!result.ambiguous && result.stale) Object.assign(updated,{power:result.auto.before.power,recorded:p.power});
   readings.set(updated,result);
   return updated;
 }
@@ -191,6 +207,23 @@ function reading(p: Profile) {
   if (p.gemsIncomplete || p.gems.some(g=>g.level<1 || g.level>12)) return null;
   if (!readings.has(p)) readings.set(p,readProfile(p));
   return readings.get(p);
+}
+
+/** Permanent roster bonuses that the solver read from attack power, or null without a solution. */
+export function hiddenBonuses(p: Profile) {
+  const model=scoreModel(p);
+  if (!model) return null;
+  const {main,baseBp,mainPct}=model.state;
+  return {main,base:baseBp+100,mainPct,split:splitBase(model.state)};
+}
+
+/** What the four combat stats show beyond passive points: potions, card collection and the pet. */
+export function statSources(p: Profile) {
+  const stats=p.combat?.combatStats, info=p.evidence;
+  if (!stats || info?.points.length!==4 || info.points.some(n=>n<0)) return null;
+  const offsets=[stats.crit,stats.specialization,stats.swiftness,stats.prowess].map((n,i)=>Number(n)-100*info.points[i]);
+  if (staleStats(offsets) || !offsets.every(Number.isFinite)) return null;
+  return {potions:info.potions?.slice(0,3) ?? [],cards:cardStats(offsets,info.potions),pet:petEffect(offsets)};
 }
 
 export function needsPetChoice(p: Profile) {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, PackageOpen, RotateCcw } from "lucide-react";
-import { compareStrategies, initialRefining, supplies, type Refining, type Supply,
+import { compareStrategies, supplyGroups, tuners, withSupply, type Refining, type Supply,
   type RefinementCost, type Step } from "@/lib/growth/refine";
 import { slots, type Market, type Upgrade } from "@/lib/growth/types";
 import { digits, num } from "./shared";
@@ -13,42 +13,48 @@ const actions = [
   ["none","미사용"], ["always","매번 사용"], ["mixed","시도별 선택"]
 ] as const;
 
-export function Inventory({market, settings, update}: Controls) {
-  const sum = supplies.filter(k=>settings.stock[k]).length;
-  const hasAny = sum > 0 || Object.keys(settings.prices).length > 0;
+const short = (k: Supply) => k.replace(/생명의 |루멘테르 |위대한 /g,"");
+const everything = supplyGroups.map(g => g.name);
+
+export function Inventory({market, settings, update, groups=everything}: Controls & { groups?: string[] }) {
+  const shown = supplyGroups.filter(g => groups.includes(g.name));
+  const count = (items: readonly Supply[]) => items.filter(k => settings.stock[k]).length;
+  const sum = shown.reduce((n,g) => n + count(g.items), 0);
+  const hasAny = shown.some(g => g.items.some(k => settings.stock[k] || settings.prices[k]));
   const prices = {...market.prices, ...settings.prices};
   const box = [3*(prices["위대한 불씨"]??0),9*(prices["위대한 바늘"]??0)];
-  function set(k: Supply, input: string, field: "stock" | "prices") {
-    const next = { ...settings[field] };
-    const raw = field === "stock" ? Number(digits(input)) : Number(input);
-    const amount = Math.min(999_999_999, raw);
-    if (amount > 0 && Number.isFinite(amount)) next[k] = amount;
-    else delete next[k];
-    update({ ...settings, [field]:next });
+  function clear() {
+    const keys = shown.flatMap(g => g.items);
+    update(keys.reduce((next,k) => withSupply(withSupply(next,k,"stock",0),k,"prices",0), settings));
   }
   return <details className={f.storage}>
     <summary><PackageOpen size={17}/>현재 보유 재료 입력
       <span className={sum ? f.stockDone : f.stockNeed}>{sum ? sum+"종 입력됨" : "입력 필요"}</span><ChevronDown size={16}/></summary>
-    <div className={f.inventory}>
-      <div><span>재료</span><span>보유량</span><span>개당 G</span></div>
-      {supplies.map(k=><div key={k}>
-        <span>{k.replace(/생명의 |루멘테르 |위대한 /g,"")}</span>
-        <input inputMode="numeric" aria-label={k+" 보유량"} placeholder="0"
-          value={settings.stock[k] ? num(settings.stock[k]!) : ""} onChange={e=>set(k,e.target.value,"stock")}/>
-        <input type="number" min="0" max="999999999" step="any" aria-label={k+" 개당 골드"}
-          placeholder={market.prices[k]?.toString() ?? "미수신"}
-          value={settings.prices[k] ?? ""} onChange={e=>set(k,e.target.value,"prices")}/>
-      </div>)}
-    </div>
+    {shown.map(({name, items}) => {
+      const priced = !items.includes(tuners[0]);
+      return <section key={name} className={f.inventory} aria-label={name+" 재료"}>
+        <div><h4>{name}</h4><span>보유량</span><span>{priced ? "개당 G" : ""}</span></div>
+        {items.map(k=><div key={k}>
+          <span>{short(k)}</span>
+          <input inputMode="numeric" aria-label={k+" 보유량"} placeholder="0"
+            value={settings.stock[k] ? num(settings.stock[k]!) : ""}
+            onChange={e=>update(withSupply(settings,k,"stock",Number(digits(e.target.value))))}/>
+          {priced ? <input type="number" min="0" max="999999999" step="any" aria-label={k+" 개당 골드"}
+            placeholder={market.prices[k] ? String(+market.prices[k].toFixed(2)) : "미수신"} value={settings.prices[k] ?? ""}
+            onChange={e=>update(withSupply(settings,k,"prices",Number(e.target.value)))}/> : <small>거래 불가</small>}
+        </div>)}
+        {name === "재련" && box.every(n=>n>0) && <div className={f.box}>
+          <b>재련 보조 재료 선택 상자</b>
+          <span>불씨 3개 <b>{money(box[0])}</b></span>
+          <span>바늘 9개 <b>{money(box[1])}</b></span>
+          <p>{box[0]===box[1] ? "두 선택의 구매가가 같습니다." :
+            "둘 다 필요하다면 "+(box[0]>box[1]?"불씨":"바늘")+"의 구매가가 "+money(Math.abs(box[0]-box[1]))+" 더 높습니다."} 귀속 재료로 판매는 불가합니다.</p>
+        </div>}
+        {name === "연마" && <p>고대 연마 메뉴의 효과 변환 확률에 씁니다. 단계 상승에 드는 동일 장비는 포함하지 않습니다.</p>}
+      </section>;
+    })}
     <p>추가 골드는 보유 재료를 뺀 금액입니다. 효율 계산은 시세 기준이며, 단가를 비우면 거래소 시세를 씁니다.</p>
-    {box.every(n=>n>0) && <div className={f.box}>
-      <b>재련 보조 재료 선택 상자</b>
-      <span>불씨 3개 <b>{money(box[0])}</b></span>
-      <span>바늘 9개 <b>{money(box[1])}</b></span>
-      <p>{box[0]===box[1] ? "두 선택의 구매가가 같습니다." :
-        "둘 다 필요하다면 "+(box[0]>box[1]?"불씨":"바늘")+"의 구매가가 "+money(Math.abs(box[0]-box[1]))+" 더 높습니다."} 귀속 재료로 판매는 불가합니다.</p>
-    </div>}
-    <button type="button" className={f.resetStock} disabled={!hasAny} onClick={()=>update({...settings, stock:{}, prices:{}})}>
+    <button type="button" className={f.resetStock} disabled={!hasAny} onClick={clear}>
       <RotateCcw size={14}/>보유량·단가 초기화
     </button>
   </details>;
@@ -108,7 +114,7 @@ export function Strategies({row,market,settings,owned,expanded=false}: Omit<Cont
       })}
     </div>
     <p className={f.context}>평균 재련비 {money(result.fees)} · {result.goods.map(g=>
-      g.name.replace(/생명의 |루멘테르 |위대한 /g,"")+" 구매 "+units(g.buy)+"개").join(" · ")}</p>
+      short(g.name)+" 구매 "+units(g.buy)+"개").join(" · ")}</p>
     {result.steps.length===1 && <p>장기백까지 {result.guaranteed}회 · {money(result.ceiling)}</p>}
     <StepList result={result}/>
     {result.steps.length>1 && <p>단계가 오르면 시도 횟수와 장인의 기운은 초기화됩니다. 다음 단계의 보유량은 앞 단계의 평균 소모량을 뺀 추정치입니다.</p>}

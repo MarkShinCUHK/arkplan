@@ -36,6 +36,9 @@ export type Equipment = {
   phasePct?: number;
 };
 
+/** One roster collection. left names the areas that still miss some. */
+export type Collected = { name: string; count: number; max: number; left: string[] };
+
 export type Engraving = { name: string; slot: number; book: number };
 export type SkillGem = {
   id: number; level: number; skill: string; icon: string;
@@ -76,6 +79,8 @@ export type Profile = {
   role: Role;
   portrait: string;
   power: number;
+  /** The official power, when it was recorded with other gems. power then holds the value for the gems worn now. */
+  recorded?: number;
   level: number;
   gear: Equipment[];
   engravings: Engraving[];
@@ -115,6 +120,8 @@ export type Upgrade = {
   to: number;
 };
 export type Quote = {
+  /** What is left of the owned materials, for upgrades that spend them. */
+  remaining?: Record<string, number>;
   gold: number | null;
   value?: number | null;
   detail: string;

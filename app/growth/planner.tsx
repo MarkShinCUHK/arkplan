@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers2, Layers3, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
 import { Modal, ModelLink, power } from "./shared";
-import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, RaidPresets, raidSource } from "./goal";
+import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, PowerSteps } from "./goal";
+import { entrySource } from "@/lib/growth/thresholds";
 import { usePetCheck } from "./pet-check";
 import { useCharacterCheck } from "./use-character-check";
 import { Refinement } from "./refinement";
@@ -82,7 +83,7 @@ function Basis({ onClose }: { onClose: () => void }) {
     <Modal title="전투력과 비용 계산 기준" onClose={onClose}>
       <div className={s.basis}>
         <h3>현재 전투력과 변경 후 전투력</h3>
-        <p>현재 전투력은 공식 전투정보실 수치입니다. 보상 전투력이나 LOPEC 점수가 아닙니다.</p>
+        <p>현재 전투력은 공식 전투정보실 수치입니다. 보상 전투력이나 LOPEC 점수가 아닙니다. 공식 기록이 보석을 바꾸기 전 값으로 확인되면 지금 보석으로 계산한 값을 보여 주고 공식 기록을 함께 적습니다.</p>
         <p><b>변경 후 예상 전투력 = 공식 전투력 + 장비 변경 전후의 계산값 차이</b></p>
         <p>현재 장비와 기본·최종 공격력, 생명력, 전투 특성으로 원정대 보너스를 추정합니다. 변경 전후에 같은 보너스를 적용하고 소수 둘째 자리까지 남긴 두 값의 차이를 구합니다.</p>
         <p>정보가 불완전하거나 계산한 현재값이 공식 수치와 4% 넘게 다르면 기존 추정식으로 표시합니다. 펫 상태 확인 중에도 기존 추정치를 보여 줍니다.</p>
@@ -100,13 +101,13 @@ function Basis({ onClose }: { onClose: () => void }) {
         <p>마력 주입은 경험치 0부터 계산합니다. 확인된 저장 옵션도 위상에 맞춰 올립니다. 서포터의 기존 추정식은 위상 기본 효과만 반영합니다.</p>
         <p>보석은 스킬에 실제 적용된 것만 비교합니다. 귀속 보석은 기본적으로 유지하고 합성 재료로 쓰지 않습니다. 원정대 합산 효율은 보석 탭에서 따로 볼 수 있습니다.</p>
         <p>직접 담은 항목은 고정합니다. 나머지는 가격이 있는 골드 강화만 추천하며, 후보가 많으면 주요 항목만 추려 계산해 최저가와 다소 다를 수 있습니다.</p>
-        <p>레이드 컷은 2부 최소 입장 전투력입니다. 파티 모집 조건과 다를 수 있습니다.</p>
+        <p>전투력 구간은 2부 최소 입장 전투력과, 모험가 의뢰·지옥 보상이 달라지는 전투력입니다. 파티 모집 조건과 다를 수 있습니다.</p>
         <h3>자료 출처 · 2026.12.23 패치 기준</h3>
         <div className={s.sources}>
           <a href="https://lostark.game.onstove.com/News/Notice/Views/13623" target="_blank" rel="noreferrer">공식 패치 노트</a>
           <a href="https://lostark.game.onstove.com/GameGuide/Pages/각인" target="_blank" rel="noreferrer">각인 가이드</a>
           <ModelLink />
-          <a href={raidSource} target="_blank" rel="noreferrer">공식 입장 조건표</a>
+          <a href={entrySource} target="_blank" rel="noreferrer">공식 입장 조건표</a>
           <a href="https://developer-lostark.game.onstove.com/getting-started#API-MARKETS" target="_blank" rel="noreferrer">공식 거래소 API</a>
           <a href="https://lostark.game.onstove.com/GameGuide/Pages/보석" target="_blank" rel="noreferrer">보석 합성</a>
           <a href="https://www.loavesting.com/calculator/t4" target="_blank" rel="noreferrer">재련 추가 재료</a>
@@ -135,7 +136,6 @@ export default function GrowthPlanner() {
   const [composing, setComposing] = useState(false);
   const [view, setView] = useState<ViewId>("home");
   const [polish, setPolish] = useState<{ slot?: number; line?: number }>();
-  const [cores, setCores] = useState("");
   const [refining, setRefining] = useState(initialRefining);
   const [tool, setTool] = useState<{ slot?: number; phase?: number; version: number }>();
   const { check, verify } = useCharacterCheck(name.trim(), composing);
@@ -319,7 +319,7 @@ export default function GrowthPlanner() {
             <GoalModes goal={goal} change={setGoal} disabled={busy} />
             {searchForm}
             {feedback}
-            <RaidPresets goal={goal} change={setGoal} current={profile?.power}
+            <PowerSteps goal={goal} change={setGoal} current={profile?.power}
               disabled={busy || (!!name.trim() && !profile)} />
           </section>
           <section className={s.toolHub} aria-label="단독 계산 도구">
@@ -372,7 +372,7 @@ export default function GrowthPlanner() {
         {view!=="craft" && pet.prompt}
         {view==="craft" && <Craft/>}
         {(loaded || view !== "home") && <div hidden={view !== "main" && view !== "gems" && view !== "grid"}>
-          {loaded ? <Dashboard key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} initialGoal={loaded.goal} compare={compare} checking={pet.checking}
+          {loaded ? <Dashboard key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} initialGoal={loaded.goal} compare={compare} checking={pet.checking} collection={pet.collection}
             settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" || view === "grid" ? view : "main"}
             showGrid={() => { setView("grid"); syncUrl("grid"); }} />
             : opening ? <Opening name={opening} />
@@ -386,11 +386,11 @@ export default function GrowthPlanner() {
         </div>}
         {polish && (loaded || view !== "home") && <div hidden={view !== "polish"}>
           <Polish profile={character} market={loaded?.data.market ?? (check?.status === "ready" ? check.data.market : undefined)}
-            initialSlot={polish.slot} initialLine={polish.line}
+            initialSlot={polish.slot} initialLine={polish.line} settings={refining} update={setRefining}
             key={[character?.name, polish.slot, polish.line].join(":")} />
         </div>}
         {tool && (loaded || view !== "home") && <div hidden={view !== "infuse"}>
-          <Infusion key={tool.version + ":" + (character?.name ?? "")} profile={character} stock={cores} setStock={setCores}
+          <Infusion key={tool.version + ":" + (character?.name ?? "")} profile={character} settings={refining} update={setRefining}
             initialSlot={tool.slot} initialPhase={tool.phase} />
         </div>}
       </main>

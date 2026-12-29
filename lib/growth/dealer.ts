@@ -82,21 +82,6 @@ export type NaesilDelta = {
   orb?: { name: string; paradisePower?: number; fixedDamage?: number } | null;
 };
 
-export const PART2_ORBS = [
-  { name: "뇌운의 보주", kind: "paradise" as const },
-  { name: "운율의 파도 보주", kind: "fixed" as const },
-  { name: "확산하는 안개의 보주", kind: "fixed" as const },
-  { name: "타오르는 태양의 보주", kind: "fixed" as const },
-  { name: "생명의 대지 보주", kind: "fixed" as const }
-];
-
-export const PET_TIERS = [
-  { id: "none", label: "미보유", pct: 0 },
-  { id: "rare", label: "희귀", pct: 0.4 },
-  { id: "epic", label: "영웅", pct: 0.7 },
-  { id: "legend", label: "전설", pct: 1.0 }
-] as const;
-
 export const dealerVersion = DEFAULT_COEFFICIENTS.formulaVersion;
 export function gemAttack(p: Profile, level: number) {
   return p.gemBasePct?.[level] ?? Math.max(0,level-4)*.2;

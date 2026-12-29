@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CircleCheck, CircleHelp, RefreshCw, RotateCcw, WandSparkles } from "lucide-react";
 import { accessories, compareInfusion, coresPerTry, effectName, grades, infusionCost, infusionTime, kinds, partOf, phaseStep,
   scrollName, scrolls, type Effect, type Roll } from "@/lib/growth/infusion";
+import { cores, withSupply, type Refining } from "@/lib/growth/refine";
 import type { InfusionMarket } from "@/lib/growth/scroll-market";
 import { isRelic, slots, type Profile } from "@/lib/growth/types";
 import { conditionalGain, infusionPower } from "@/lib/growth/effect-power";
@@ -187,9 +188,9 @@ function Info({ close }: { close: () => void }) {
   </Modal>;
 }
 
-export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }: {
+export function Infusion({ profile, initialSlot, initialPhase, settings, update }: {
   profile?: Profile; initialSlot?: number; initialPhase?: number;
-  stock: string; setStock: (n: string) => void;
+  settings: Refining; update: (next: Refining) => void;
 }) {
   const [market, setMarket] = useState<InfusionMarket>();
   const [refresh, setRefresh] = useState(0);
@@ -201,7 +202,6 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
     Math.max(1, scrolls.filter(s => s.phase >= initialPhase).length));
   const [xp, setXp] = useState("");
   const [from, setFrom] = useState<number>();
-  const [coreOverride, setCoreOverride] = useState("");
   const [scrollOverride, setScrollOverride] = useState("");
   const [mode, setMode] = useState(initialPhase ? 1 : 0);
   const [custom, setCustom] = useState<Roll | undefined>(() =>
@@ -209,14 +209,14 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
   const [edited, setEdited] = useState<Roll>();
   const [checked, setChecked] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [relicStock, setRelicStock] = useState("");
   const [controllers, setControllers] = useState(["",""]);
   const [crystals, setCrystals] = useState("");
   const [pending, setPending] = useState(false);
   const relic = isRelic(slot);
   const canBuy = slot >= 6 && slot <= 10;
   const charge = relic ? 3000 : 1000;
-  const owned = Number(relic ? relicStock : stock);
+  const material = cores[Number(relic)];
+  const owned = settings.stock[material] ?? 0;
   const support = profile?.role === "support";
   const gear = profile?.gear.find(g => g.id === slot);
   const phase = from ?? gear?.phase ?? 1;
@@ -228,7 +228,7 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
     phase: Math.min(11,phase+1), effects: [{kind:0,grade:4},none,none]
   }),[canBuy,custom,scroll,phase]);
   const quote = relic ? market?.relicCore : market?.core;
-  const core = coreOverride ? Number(coreOverride) || null : quote ?? null;
+  const core = settings.prices[material] ?? quote ?? null;
   const price = !canBuy ? null : scrollOverride ? Number(scrollOverride) || null : market?.prices[scrollName(part, tier)] ?? null;
   const currentEffects = from === undefined ? gear?.effects : undefined;
   const comparison = useMemo(() => {
@@ -283,7 +283,6 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
   }
   function switchSlot(next: number) {
     if (next === slot) return;
-    if (isRelic(next) !== relic) setCoreOverride("");
     setSlot(next); setFrom(undefined); setXp("");
     if (partOf(next) !== part || (next <= 10) !== canBuy) switchScroll(tier);
   }
@@ -328,9 +327,10 @@ export function Infusion({ profile, initialSlot, initialPhase, stock, setStock }
             <label>현재 위상 경험치<input disabled value={phase ? "최대 위상" : "미주입"} /></label>}
         </div>
         <div className={f.pair}>
-          <NumberField label={relic ? "보유 보구 마력핵" : "보유 마력핵"} suffix="개" value={relic ? relicStock : stock}
-            update={relic ? setRelicStock : setStock} />
-          <NumberField label="마력핵 개당 가격" suffix="G" value={coreOverride} update={setCoreOverride}
+          <NumberField label={"보유 " + material} suffix="개" value={owned ? String(owned) : ""}
+            update={v => update(withSupply(settings,material,"stock",Number(v)))} />
+          <NumberField label="마력핵 개당 가격" suffix="G" value={settings.prices[material]?.toString() ?? ""}
+            update={v => update(withSupply(settings,material,"prices",Number(v)))}
             hint={quote ? num(quote) : loading ? "조회 중" : "가격 입력"} />
         </div>
         {canBuy && <><div className={f.pair}>

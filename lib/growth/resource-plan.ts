@@ -1,7 +1,9 @@
 import { allTargets, type Comparison, evaluate } from "./cost";
-import { supplies, type Refining } from "./refine";
+import { cores, supplies, type Refining } from "./refine";
 import { powerPlanner, suggest, total } from "./plan";
 import type { Market, Profile } from "./types";
+
+const spends = (row: Comparison) => row.kind === "refine" || row.kind === "phase";
 
 // Reprice each selected slot once against the stock left by earlier slots.
 // Manually entered total costs replace a purchase and do not spend inventory.
@@ -9,10 +11,10 @@ export function allocate(profile: Profile, market: Market, items: Comparison[], 
   const before: Record<string, Refining> = {};
   let current = settings;
   const rows = items.map(row => {
-    if (row.kind !== "refine" || row.manual) return row;
+    if (!spends(row) || row.manual) return row;
     before[row.id] = current;
     const updated = evaluate(profile, market, row, owned, undefined, current);
-    current = { ...current, stock: updated.refinement!.remaining };
+    current = { ...current, stock: updated.remaining! };
     return updated;
   });
   return {rows, before, remaining:current};
@@ -30,7 +32,7 @@ export function stockPlan(profile: Profile, market: Market, eligible: Comparison
   const manual: Record<string,number> = {};
   for (const row of eligible) {
     if (required.has(row.id)) continue;
-    if (row.kind !== "refine") others.push(row);
+    if (!spends(row)) others.push(row);
     else {
       if (row.manual && row.gold !== null) manual[row.id+":"+row.to] = row.gold;
       const group = groups.get(row.id) ?? [];
@@ -54,10 +56,10 @@ export function stockPlan(profile: Profile, market: Market, eligible: Comparison
       const group = allTargets(profile, market, base, owned, manual, current);
       choices.push(...group);
       const reservation = group.find(r=>r.to===goals.get(r.id));
-      if (reservation && !reservation.manual) current = {...current, stock:reservation.refinement!.remaining};
+      if (reservation && !reservation.manual) current = {...current, stock:reservation.remaining!};
     }
     const proposal = solve(choices);
-    const wanted = proposal.filter(r=>!required.has(r.id) && r.kind==="refine");
+    const wanted = proposal.filter(r=>!required.has(r.id) && spends(r));
     const byOrder = bases.flatMap(r=>wanted.filter(p=>p.id===r.id));
     for (const order of [byOrder,byOrder.slice().reverse()]) {
       const allocated = allocate(profile,market,[...pinned,...order],owned,settings);
@@ -98,5 +100,7 @@ export function stockPlan(profile: Profile, market: Market, eligible: Comparison
 }
 
 export function finiteStock(settings: Refining, owned:boolean) {
-  return supplies.some((k,i)=>(!owned || i>=3) && !!settings.stock[k]);
+  // Owning everything covers stones, fusion and cores. Fire and needles stay counted.
+  const counted = owned ? supplies.slice(3) : [...supplies, ...cores];
+  return counted.some(k=>!!settings.stock[k]);
 }

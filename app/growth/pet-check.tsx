@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, LoaderCircle, PawPrint } from "lucide-react";
 import { needsPetChoice, usesRoster, withPetChoice, withRosterEvidence, type PetChoice } from "@/lib/growth/projection";
-import type { Profile } from "@/lib/growth/types";
+import type { Collected, Profile } from "@/lib/growth/types";
 import s from "./planner.module.css";
 
-type CheckResult = { source:Profile; resolved:Profile; choice?:PetChoice };
+type CheckResult = { source:Profile; resolved:Profile; choice?:PetChoice; collection?:Collected[] };
 
 // One display rounds away the split between main stat and attack %, so siblings are always read.
 // Three were as good as the whole roster in every validation sample.
 const siblingLimit=3;
 
-async function checkRoster(p:Profile, signal:AbortSignal) {
+async function checkRoster(p:Profile, signal:AbortSignal): Promise<Omit<CheckResult,"source">> {
   const res=await fetch("/api/growth/roster?name="+encodeURIComponent(p.name),{signal});
-  if (!res.ok) return p;
-  const {names,collectibles}=await res.json() as {names:string[]; collectibles?:Record<string,number>};
+  if (!res.ok) return {resolved:p};
+  const {names,collection}=await res.json() as {names:string[]; collection?:Collected[]};
+  const collectibles=collection && Object.fromEntries(collection.map(c=>[c.name,c.count]));
   const results=await Promise.allSettled(names.slice(0,siblingLimit).map(async name=>{
     const response=await fetch("/api/growth?name="+encodeURIComponent(name)+"&profileOnly=1",{signal});
     if (!response.ok) return null;
@@ -21,7 +22,7 @@ async function checkRoster(p:Profile, signal:AbortSignal) {
   }));
   // After a timeout, whichever siblings did arrive still count.
   const siblings=results.flatMap(r=>r.status==="fulfilled" && r.value ? [r.value] : []);
-  return withRosterEvidence(p,siblings,{whole:siblings.length===names.length,collectibles});
+  return {resolved:withRosterEvidence(p,siblings,{whole:siblings.length===names.length,collectibles}),collection};
 }
 
 export function usePetCheck(source?:Profile) {
@@ -33,9 +34,9 @@ export function usePetCheck(source?:Profile) {
     const controller=new AbortController();
     const timeout=window.setTimeout(()=>controller.abort(),4500);
     let cancelled=false;
-    checkRoster(source,controller.signal).catch(()=>source).then(resolved=>{
+    checkRoster(source,controller.signal).catch(()=>({resolved:source})).then(found=>{
       window.clearTimeout(timeout);
-      if (!cancelled) setResult({source,resolved});
+      if (!cancelled) setResult({source,...found});
     });
     return ()=>{ cancelled=true; window.clearTimeout(timeout); controller.abort(); };
   },[check,source]);
@@ -65,5 +66,5 @@ export function usePetCheck(source?:Profile) {
       </div>
     </section>
   ) : null;
-  return {profile,prompt,checking};
+  return {profile,prompt,checking,collection:active?.collection};
 }

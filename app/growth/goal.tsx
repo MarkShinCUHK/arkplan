@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronRight, ExternalLink, Flag, Target, TrendingUp, Wallet, X } from "lucide-react";
+import { ExternalLink, Flag, Gift, Swords, Target, TrendingUp, Wallet, X } from "lucide-react";
+import { difficulties, entries, entrySource, nextGoals, raids, rewards, rewardSources, rewardStep, rewardSteps } from "@/lib/growth/thresholds";
 import { digits, Modal, num, power } from "./shared";
 import s from "./planner.module.css";
 
@@ -52,59 +53,65 @@ export function GoalAmount({ goal, change, disabled, entry, current }: Controls 
   </label>;
 }
 
-export const raidSource = "https://cdn-lostark.game.onstove.com/uploadfiles/97f8fbe1de1f40a4ad8fd25d347c96f4.html";
-const difficulties = ["노말", "하드", "마스터", "나이트메어"];
-const raids = [
-  { name: "지평의 성당", cuts: [1000, 2350, 3900] },
-  { name: "세르카", cuts: [1250, 2650, 4400, 6900] },
-  { name: "벨가르딘", cuts: [2000, 3400, 5700, 8800] }
-];
-const thresholds = raids.flatMap(({name, cuts}) => cuts.map((cut, i) =>
-  ({ label: name + " " + difficulties[i], cut }))).sort((a,b) => a.cut - b.cut);
+const common = entries.filter(t => t.cut === 4400 || t.cut === 5700).concat(rewardSteps.filter(t => t.cut === 4750));
 
-export function RaidPresets({ goal, change, current, disabled }: Controls & { current?: number }) {
+export function PowerSteps({ goal, change, current, disabled }: Controls & { current?: number }) {
   const [open, setOpen] = useState(false);
   const active = goal.mode === "target" && !belowCurrent(goal, current) ? Number(goal.target) : 0;
   const locked = (cut: number) => disabled || (current !== undefined && cut < current);
-  const selected = thresholds.find(t => t.cut === active);
-  const quick = current === undefined
-    ? thresholds.filter(t => t.cut === 4400 || t.cut === 5700)
-    : thresholds.filter(t => t.cut > current).slice(0, 2);
-  if (current !== undefined) {
-    const previous = thresholds.filter(t => t.cut <= current).at(-1);
-    if (previous) quick.unshift(previous);
-  }
-  if (selected && !quick.includes(selected)) quick.splice(quick.length - 1, 1, selected);
+  const step = current === undefined ? 0 : rewardStep(current);
+  const quick = current === undefined ? [...common].sort((a,b) => a.cut - b.cut) : nextGoals(current);
+  const selected = [...entries, ...rewardSteps].find(t => t.cut === active);
+  if (selected && !quick.some(t => t.cut === active)) quick.push(selected);
+  const passed = current === undefined ? undefined : entries.filter(t => t.cut <= current).at(-1);
   function pick(cut: number) {
     if (locked(cut)) return;
     change({ ...goal, mode: "target", target: String(cut) });
     setOpen(false);
   }
 
-  return <div className={s.raids} role="group" aria-label="레이드 입장 전투력">
-    <span><Flag size={15} />레이드 컷</span>
+  return <div className={s.raids} role="group" aria-label="입장 전투력과 보상 구간">
+    <span><Flag size={15} />전투력 구간</span>
+    {current !== undefined && <p className={s.standing}>
+      <b>{passed ? passed.label : "입장 컷 미만"}</b> · <b>보상 {step}단계</b>
+    </p>}
     <div className={s.shortcuts}>
-      {quick.map(({label, cut}) =>
-        <button key={cut} type="button" aria-pressed={active === cut} disabled={locked(cut)} onClick={() => pick(cut)}>
+      {quick.map(({kind, label, cut}) =>
+        <button key={kind + cut} type="button" data-kind={kind} aria-pressed={active === cut} disabled={locked(cut)} onClick={() => pick(cut)}>
+          {kind === "reward" ? <Gift size={13} aria-hidden="true" /> : <Swords size={13} aria-hidden="true" />}
           {label} <b>{num(cut)}</b>
+          {current !== undefined && cut > current && <small>{num(Math.ceil(cut - current))} 남음</small>}
         </button>)}
     </div>
     <button type="button" className={s.allRaids} onClick={() => setOpen(true)}>
-      전체 컷<ExternalLink size={12} className={s.popIcon} aria-hidden="true" />
+      전체 구간<ExternalLink size={12} className={s.popIcon} aria-hidden="true" />
     </button>
-    {open && <Modal title="난이도별 입장 전투력" onClose={() => setOpen(false)}>
+    {open && <Modal title="입장 전투력과 보상 구간" onClose={() => setOpen(false)}>
       <div className={s.raidList}>
-        {current !== undefined && <p>현재 전투력 <b>{power(current)}</b></p>}
+        {current !== undefined && <p>현재 전투력 <b>{power(current)}</b> · 보상 {step}단계</p>}
+        <section>
+          <h3><Gift size={15} />보상이 달라지는 구간</h3>
+          <div className={s.rewardList}>
+            <div><span>단계</span><span>전투력</span><span>모험가 의뢰</span><span>지옥 10단계 금괴</span></div>
+            {rewards.map(({cut, gold, bars}, i) => <button key={cut} type="button" disabled={!cut || locked(cut)}
+              data-now={step === i + 1} aria-pressed={!!cut && cut === active} onClick={() => pick(cut)}>
+              <span>{i + 1}단계{step === i + 1 && <em>현재</em>}</span><b>{num(cut)}</b><span>{num(gold)} G</span><span>{num(bars)} G</span>
+            </button>)}
+          </div>
+          <p>파괴석·수호석·마력핵·젬 수량도 같은 구간에서 함께 늘어납니다. 받을 때 장착한 장비의 전투력이 기준입니다.
+            커뮤니티 집계값(2026-12-30)이라 업데이트로 바뀔 수 있습니다.</p>
+          <p>{rewardSources.map(x => <a key={x.url} href={x.url} target="_blank" rel="noreferrer">{x.name} <ExternalLink size={13} /></a>)}</p>
+        </section>
         {raids.map(({name, cuts}) => <section key={name}>
-          <h3>{name}</h3>
+          <h3><Swords size={15} />{name}</h3>
           <div>{cuts.map((cut, i) => <button key={cut} type="button"
             aria-label={name + " " + difficulties[i] + " " + num(cut)}
             disabled={locked(cut)} aria-pressed={cut === active} onClick={() => pick(cut)}>
             {difficulties[i]}<b>{num(cut)}</b>
           </button>)}</div>
         </section>)}
-        <p>게임에서 정한 최소 전투력입니다. 아이템 레벨 등 다른 입장 조건과 파티별 모집 기준은 별도입니다.</p>
-        <a href={raidSource} target="_blank" rel="noreferrer">공식 입장 조건표 <ExternalLink size={14} /></a>
+        <p>입장 전투력은 게임에서 정한 최소값입니다. 아이템 레벨 등 다른 입장 조건과 파티별 모집 기준은 별도입니다.</p>
+        <a href={entrySource} target="_blank" rel="noreferrer">공식 입장 조건표 <ExternalLink size={14} /></a>
       </div>
     </Modal>}
   </div>;
