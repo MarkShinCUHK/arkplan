@@ -1,4 +1,4 @@
-// Generated from lostark-score 61d5739ca3a999f66f0b9fbf803e8ba5fe7c5b27 by scripts/sync-score.mjs
+// Generated from lostark-score 30d4bf756dbf33a06a6372c42f954485c2c0802a by scripts/sync-score.mjs
 import { gridParts, ownMain, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 
@@ -608,8 +608,12 @@ function heldGems(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] {
   const states=[...count.values()], likely=Math.max(...states.map(c=>c.prior));
   const shared=states.filter(c=>c.prior>=likely-3).sort((a,b)=>b.n-a.n)[0]?.state;
   if (!shared) return out;
+  // Siblings that agree have settled the attack gene. Without another main gene, a member below what that
+  // gene alone gives would have lost it and companions at once, and lower gems are the simpler story.
+  const [book]=splitBase(shared), agreed=(count.get(shared.baseBp+'/'+shared.mainPct)?.n ?? 0)>2;
+  const below=(e:HiddenState)=>agreed && book!=null && book.share>.9 && e.mainPct===shared.mainPct && e.baseBp+100<book.gene;
   // A bonus that companions and pet books hardly ever add up to is a gem difference in disguise.
-  const open=out.flatMap((r,i)=>r.estimate && (r.fit==null || prior(r.estimate)<prior(shared)-3) ? [i] : []);
+  const open=out.flatMap((r,i)=>r.estimate && (r.fit==null || below(r.estimate) || prior(r.estimate)<prior(shared)-3) ? [i] : []);
   if (!open.length) return out;
   const prep=prepare(open.map(i=>profiles[i]),false);
   const fit=(main:number)=>prep.map((x,k)=>{
@@ -697,6 +701,19 @@ function cardGap(profiles:readonly ProfileEvidence[], i:number): number|null {
   return gap>(rest.length ? 0 : 159) && gap<=175 ? gap : null;
 }
 
+/** A finished collection gives 350 main stat and 175 combat stats. */
+export const MAIN_PER_CARD_STAT=2;
+
+/** What a young roster has usually collected, when no sibling shows how much this one has. */
+export function youngCards(e:ProfileEvidence): number|null {
+  const rows=priors.youngCards, last=rows.length-1;
+  if (e.missingStats<175 || e.rosterLevel>=rows[last]![0]!) return null;
+  const at=rows.findIndex(([level])=>e.rosterLevel<level!);
+  if (at<1) return at ? null : rows[0]![1]!;
+  const [a,b]=[rows[at-1]!,rows[at]!];
+  return Math.round(a[1]!+(b[1]!-a[1]!)*(e.rosterLevel-a[0]!)/(b[0]!-a[0]!));
+}
+
 /**
  * 175 is the finished card collection. A roster a few cards short of it lacks less, and
  * its awake members show how much: combat stats without the pet, less the potion caps
@@ -704,10 +721,12 @@ function cardGap(profiles:readonly ProfileEvidence[], i:number): number|null {
  */
 function shareCards(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[] {
   return out.map((r,i)=>{
-    const gap=cardGap(profiles,i);
+    const shown=cardGap(profiles,i), gap=shown ?? youngCards(profiles[i]!);
     if (gap==null || gap===175 || !r.estimate) return r;
     const short=175-gap;
-    const less=(e:HiddenState)=>e.statBonus>=175 ? {...e,statBonus:e.statBonus-short} : e;
+    // AP alone settled the main stat of a lone young roster, with a finished collection added to it.
+    const main=shown==null ? MAIN_PER_CARD_STAT*short : 0;
+    const less=(e:HiddenState)=>e.statBonus>=175 ? {...e,main:e.main-main,statBonus:e.statBonus-short} : e;
     return {...r,estimate:less(r.estimate),states:r.states.map(less)};
   });
 }

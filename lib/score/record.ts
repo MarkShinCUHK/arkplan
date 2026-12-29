@@ -1,10 +1,10 @@
-// Generated from lostark-score 61d5739ca3a999f66f0b9fbf803e8ba5fe7c5b27 by scripts/sync-score.mjs
+// Generated from lostark-score 30d4bf756dbf33a06a6372c42f954485c2c0802a by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
-import { explain, GEM_SETS, gemOf, knownBase, PET_STATS, petEffect, prepare, staleStats, type ProfileEvidence, type RosterResult } from './roster';
+import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
 
 /** What was different when the official CP was recorded. */
-export type RecordChange = 'pet' | 'gems' | 'roster' | 'stats' | 'cards' | 'grid' | 'orb' | 'avatar' | 'books';
+export type RecordChange = 'pet' | 'gems' | 'roster' | 'stats' | 'cards' | 'grid' | 'orb' | 'avatar' | 'books' | 'gear';
 export interface RecordedMoment {
   build: Build;
   state: HiddenState;
@@ -29,6 +29,8 @@ export interface Mate {
   power?:number;
   /** Basic attack in build.flat that comes from the orb, which only one kind of orb gives. */
   orbFlat?:number;
+  /** What the build loses when one piece of gear goes back a few refines. Gear is listed live as well. */
+  refines?:readonly {main:number; weapon:number; amplification:number; steps:number}[];
 }
 
 /** Official CP has two decimals, and the last one can round either way. */
@@ -289,8 +291,11 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
   if (estimate && own.result?.gemsHeld) for (const list of sameTotal(own.result.gemsHeld))
     for (const main of [0,-1,1,-2,2,-3,3]) attempt(2+Math.abs(main)/20,{...build,gems:list},{...estimate,main:estimate.main+main},['gems']);
   // A display without cards does not say how many there are. 175 is the finished collection.
-  if (estimate && own.profile && own.profile.missingStats>=175) for (let cards=1;cards<175;cards++)
-    attempt(2.5,build,{...estimate,statBonus:own.profile.missingStats-175+cards},['stats']);
+  if (estimate && own.profile && own.profile.missingStats>=175) {
+    const assumed=youngCards(own.profile);
+    for (let cards=1;cards<175;cards++) attempt(2.5,build,{...estimate,statBonus:own.profile.missingStats-175+cards,
+      main:estimate.main+(assumed==null ? 0 : MAIN_PER_CARD_STAT*(cards-assumed))},['stats']);
+  }
   // AP and official CP are often of the same earlier day. Both have to fit then, which leaves room for more gems.
   if (own.profile && estimate) {
     const [ap]=prepare([own.profile],false), sum=(list:Gems)=>list.reduce((n,g)=>n+g.basePct,0), now=sum(build.gems);
@@ -363,8 +368,14 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
     if (cards===BUILD_RULES.fullCards) continue;
     attempt(3,build,{...e,cards},['cards']);
     // Few cards can also mean no finished collection to be missing from the display.
-    if (e.statBonus>=175) attempt(3,build,{...e,main:e.main-350,statBonus:e.statBonus-175,cards},['cards']);
+    // Without its collection. A young roster has less than 175 to lose.
+    const held=(own.profile && youngCards(own.profile)) ?? 175;
+    if (e.statBonus>=held) attempt(3,build,{...e,main:e.main-MAIN_PER_CARD_STAT*held,statBonus:e.statBonus-held,cards},['cards']);
   }
+  // One piece was refined since. Two pieces already give too many figures to tell them apart.
+  if (!best) for (const {main,weapon,amplification,steps} of own.refines ?? []) for (const e of known) for (const statBonus of new Set([e.statBonus,e.statBonus%175 ? e.statBonus-160 : e.statBonus+160].filter(n=>n>=0)))
+    attempt(3+steps/4+Number(statBonus!==e.statBonus),{...build,main:build.main+main,weapon:build.weapon+weapon,amplification:build.amplification+amplification},
+      {...e,statBonus},['gear',statBonus===e.statBonus ? undefined : 'pet']);
   if (best || !estimate) return best;
   // Whoever wears an orb of this season, or one with next to no paradise power, has just changed it. Those characters
   // miss by what an earlier orb adds and never the other way, and fit as soon as their record is renewed.

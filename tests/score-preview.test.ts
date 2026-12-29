@@ -10,6 +10,7 @@ import { polishFactor } from "../lib/growth/polish";
 import type { Profile } from "../lib/growth/types";
 import { checklist } from "../lib/growth/checklist";
 import { evaluateBuild } from "../lib/score/experimental";
+import { amplification } from "../lib/growth/gear-values";
 
 // Anonymous pre-change totals. Only the shoulder needs individual base stats.
 function support(): Profile {
@@ -271,6 +272,24 @@ test("각인이나 아바타를 바꾸기 전 기록은 지금 장비로 다시 
   assert.equal(scoreModel(dressed)?.before.power,before.power);
 });
 
+test("재련하기 전 기록은 재련한 지금 장비로 다시 계산한다",()=>{
+  // The fixture keeps every amplification on the weapon. Give it a real weapon at +20 and the rest to the chest.
+  const weapon=amplification.weapon[20], worn=(name:string)=>{
+    const p={...support(),name}, sum=p.gear[0].amplification;
+    p.gear[0]={...p.gear[0],refine:20,amplification:weapon};
+    p.gear[2]={...p.gear[2],amplification:sum-weapon};
+    return p;
+  };
+  const p=worn("나"), {build,state,before}=scoreModel(p)!;
+  const cp=evaluateBuild({...build,amplification:build.amplification-weapon+amplification.weapon[18]},state).power;
+  const read=withRosterEvidence({...p,power:cp},[worn("형제")]);
+  assert.deepEqual(read.recorded,{power:cp,changed:["재련"]});
+  assert.equal(read.power,before.power);
+  // Three refines back is no longer guessed.
+  const far=evaluateBuild({...build,amplification:build.amplification-weapon+amplification.weapon[17]},state).power;
+  assert.equal(withRosterEvidence({...p,power:far},[worn("형제")]).recorded,undefined);
+});
+
 test("새 보주로 막 바꾼 캐릭터의 높은 공식 값은 이전 보주의 기록으로 추정한다",()=>{
   const low={season:4,name:"확산하는 안개의 보주",paradisePower:100000}, base=support();
   const p={...base,name:"나",combat:{...base.combat!,orbSpec:low}} as typeof base, {build,state,before}=scoreModel(p)!;
@@ -280,4 +299,34 @@ test("새 보주로 막 바꾼 캐릭터의 높은 공식 값은 이전 보주�
   assert.equal(read.power,before.power);
   // More than any orb gives is something else, and stays the official figure.
   assert.equal(withRosterEvidence({...p,power:cp(260)},[{...p,name:"형제",power:before.power}]).recorded,undefined);
+});
+
+test("특성 표시가 아크 패시브 포인트와 어긋난 화면은 형제의 특성으로 읽고, 공식 전투력이 맞을 때만 쓴다",()=>{
+  const mate={...support(),name:"형제"}, stale=(power:number)=>{
+    // The stats of another passive setup: 14 points moved from specialization to crit.
+    const p={...support(),name:"나",power};
+    p.combat!.combatStats={crit:1476,specialization:75,swiftness:1837,prowess:279};
+    return p;
+  };
+  const truth=scoreModel(support())!, p=stale(truth.before.power);
+  assert.equal(scoreModel(p),null);
+  assert.ok(usesRoster(p));
+  const read=withRosterEvidence(p,[mate]);
+  assert.equal(scoreModel(read)?.before.power,p.power);
+  assert.deepEqual(read.combat?.combatStats,support().combat?.combatStats);
+  assert.equal(estimate(read,candidates(read).filter(r=>r.id==="polish-5")).gain,estimate(support(),candidates(support()).filter(r=>r.id==="polish-5")).gain);
+  // Anything else on such a page can be old as well.
+  const off=stale(truth.before.power*1.02);
+  assert.equal(withRosterEvidence(off,[mate]),off);
+});
+
+test("화면에 펫 특성이 없으면 160보다 작은 펫도 공식 전투력과 끝자리까지 맞을 때 인정한다",()=>{
+  const hidden=()=>{ const p=support(); p.combat!.combatStats={crit:76,specialization:1475,swiftness:1677,prowess:279}; return p; };
+  const {build,state}=scoreModel(support())!, stats=build.stats-160;
+  const cp=(pet:number)=>evaluateBuild({...build,stats},{...state,statBonus:pet}).power;
+  for (const pet of [160,130,70]) {
+    const read=withRosterEvidence({...hidden(),name:"나",power:cp(pet)},[{...support(),name:"형제"}]);
+    assert.equal(scoreModel(read)?.before.power,cp(pet));
+    assert.equal(scoreModel(read)?.state.statBonus,pet);
+  }
 });

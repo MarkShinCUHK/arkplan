@@ -676,6 +676,7 @@ footer.foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--l
   .metric:nth-child(2) small { font-size: 11px; }
   .metric:nth-child(3), .metric:last-child { padding-top: 10px; border-top: 1px solid var(--line); }
   .forward { position: absolute; bottom: 32px; left: 43%; width: 16px; }
+  .forward[data-note] { display: none; }
   .compareHead { flex-wrap: wrap; gap: 6px 12px; padding-bottom: 0; }
   .compareHead h2 { font-size: 17px; }
   .compareHead .segment { margin-left: auto; margin-bottom: 0; }

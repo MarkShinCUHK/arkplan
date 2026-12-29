@@ -1,4 +1,4 @@
-// Generated from lostark-score 61d5739ca3a999f66f0b9fbf803e8ba5fe7c5b27 by scripts/sync-score.mjs
+// Generated from lostark-score 30d4bf756dbf33a06a6372c42f954485c2c0802a by scripts/sync-score.mjs
 // 2026-12-23 Part 2, experimental. Values in basis points unless noted.
 export const BUILD_RULES = {
   // Dec 27: empirical weights for ambiguous AP inversions, not damage bonuses.
@@ -13,6 +13,8 @@ export const BUILD_RULES = {
     petLevel: 250,
     // Below this no roster of the sample had a card collection worth a point.
     cardLevel: 90,
+    // Median combat stats from cards that 319 younger rosters show, by roster level. 175 is a finished collection.
+    youngCards: [[90,12],[110,36],[130,90],[150,122],[170,146],[190,160]],
     // Median main stat by roster level, 10,374 characters of 2,027 rosters.
     youngMain: [[20,550],[45,640],[60,730],[75,860],[90,1000],[110,1120],[130,1298],[150,1436],[170,1608],[190,1654],[210,1772],[230,1855],[250,1937],[270,2024]],
     // Roster level gives main stat on odd levels and vitality on even ones, 5 each (official

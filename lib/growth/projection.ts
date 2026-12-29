@@ -1,14 +1,15 @@
 import type { CombatPowerInput, OptionEffect } from "../score";
 import { dealer, type NaesilDelta } from "./dealer";
 import { DEFAULT_COEFFICIENTS } from "../score";
-import { effectValue, phase } from "./gear-values";
+import { amplification, effectValue, phase } from "./gear-values";
+import { statsByItem } from "../score/gear";
 import type { Roll } from "./infusion";
 import {
-  cardStats, evaluateBuild, healthEvidence, infusionBp, missingStatBonus, petEffect, petInactive, petStatAbsent,
-  profileVitality, recordedMoment, resolveRoster, splitBase, staleStats, type Build, type HiddenState, type ProfileEvidence
+  cardStats, evaluateBuild, healthEvidence, infusionBp, missingStatBonus, petEffect, petInactive, petStatAbsent, PET_STATS,
+  profileVitality, recordedMoment, resolveRoster, splitBase, staleStats, youngCards, type Build, type HiddenState, type ProfileEvidence
 } from "../score/experimental";
 import { BUILD_RULES } from "../score/buildRules";
-import { isRelic, type Profile, type Upgrade } from "./types";
+import { isRelic, isWeapon, type Profile, type Upgrade } from "./types";
 
 /** Basic attack that the orb adds. Only one kind of orb gives it. */
 function orbFlat(orb: CombatPowerInput["orbSpec"]) {
@@ -76,6 +77,23 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
   };
 }
 
+const refined=new Set(["무기","투구","상의","하의","장갑","견갑"]);
+/** What the build loses when one piece of gear goes back up to two refines or three advanced refines. */
+function earlierRefines(p:Profile, slots:NonNullable<CombatPowerInput["equipmentSlots"]>) {
+  return p.gear.flatMap((g,i)=>{
+    const {slotType}=slots[i];
+    if (!refined.has(slotType)) return [];
+    const amps=isWeapon(g.id) ? amplification.weapon : amplification.armor;
+    return [
+      ...[1,2].filter(n=>n<=g.refine).map(steps=>({main:0,weapon:0,amplification:amps[g.refine-steps]-g.amplification,steps})),
+      ...[1,2,3].filter(n=>n<=g.polish).flatMap(steps=>{
+        const was=statsByItem[[slotType,g.grade,g.level-5*steps].join(":")];
+        return was ? [{main:was[0]-g.main,weapon:was[1]-g.attack,amplification:0,steps}] : [];
+      })
+    ];
+  });
+}
+
 // Only pre-change evidence enters the solver. The official CP only settles the pet, the cards and the gems of the record, see petFromPower and record.
 function evidence(p: Profile): Sibling | null {
   const info=p.evidence, input=dealer(p).base;
@@ -97,7 +115,8 @@ function evidence(p: Profile): Sibling | null {
   const {healthRate,extraHealth}=healthEvidence(info.health,info.healthPct,base);
   const {potions}=info, missingStats=missingStatBonus(offsets,healthRate,potions);
   return {
-    build:normalized(p,input),power:p.power,orbFlat:orbFlat(input.orbSpec),basic,final,rosterLevel:info.rosterLevel,offsets,potions,missingStats,
+    build:normalized(p,input),power:p.power,orbFlat:orbFlat(input.orbSpec),
+    refines:earlierRefines(p,input.equipmentSlots!),basic,final,rosterLevel:info.rosterLevel,offsets,potions,missingStats,
     healthRate,extraHealth,petInactive:petInactive(offsets,healthRate,extraHealth),
     petStatAbsent:petStatAbsent(offsets),
     ...profileVitality(info.baseHealth,vit,missingStats,p.gear.some(g=>!!g.baseEffectPct))
@@ -115,21 +134,25 @@ const petMatch=.003;
 function petFromPower(p:Profile, input:ProfileEvidence, estimate:HiddenState): HiddenState | null {
   const missing=input.missingStats;
   if (!input.petInactive && !input.petStatAbsent && missing!==160 && missing!==335) return null;
-  const cards=missing>=175 ? 175 : 0;
+  const cards=missing>=175 ? youngCards(input) ?? 175 : 0;
   // Siblings may have named an exact card worth. That reading competes too.
   const [best]=[estimate.statBonus,cards,cards+160].map(statBonus=>{
     const state={...estimate,statBonus};
     return {state,error:Math.abs(evaluateBuild(input.build,state).power-p.power)/p.power};
   }).sort((a,b)=>a.error-b.error);
-  return best.error<=petMatch ? best.state : null;
+  if (best.error<=petMatch) return best.state;
+  // Some rosters have a lesser pet. So many values need an exact match.
+  return PET_STATS.map(pet=>({...estimate,statBonus:cards+pet}))
+    .find(state=>Math.abs(evaluateBuild(input.build,state).power-p.power)<.0101) ?? null;
 }
 
-/** What a character shows, with its official power and what its orb adds, which only name the moment of a record. */
-type Sibling = ProfileEvidence & {power:number; orbFlat:number};
+/** What a character shows, with its official power, orb and earlier refines, which only name the moment of a record. */
+type Sibling = ProfileEvidence & {power:number; orbFlat:number; refines:ReturnType<typeof earlierRefines>};
 
 /** The moment of the roster that gives the official power to the cent. */
 function record(p:Profile, inputs:Sibling[], results:ReturnType<typeof resolveRoster>) {
-  const [own,...mates]=inputs.map((e,i)=>({build:e.build,offsets:e.offsets,result:results[i],profile:e,power:e.power,orbFlat:e.orbFlat}));
+  const [own,...mates]=inputs.map((e,i)=>({build:e.build,offsets:e.offsets,result:results[i],profile:e,power:e.power,
+    orbFlat:e.orbFlat,refines:e.refines}));
   return recordedMoment(own,mates,p.power);
 }
 type Moment = NonNullable<ReturnType<typeof record>>;
@@ -137,7 +160,7 @@ type Moment = NonNullable<ReturnType<typeof record>>;
 /** Cards stay with the roster and are listed nowhere, so what the official power says about them holds today. */
 const aboutCards=({changed:[only,...rest]}:Moment)=>!rest.length && (only==="cards" || only==="stats");
 
-const worn:Partial<Record<Moment["changed"][number],string>>={gems:"보석",grid:"아크 그리드 젬",books:"각인",avatar:"아바타",orb:"보주"};
+const worn:Partial<Record<Moment["changed"][number],string>>={gems:"보석",grid:"아크 그리드 젬",books:"각인",avatar:"아바타",orb:"보주",gear:"재련"};
 /**
  * Equipment is listed live, but the official power keeps what it was recorded with. When another set
  * gives that figure to the cent, it says nothing about today, and today's set has to be calculated.
@@ -198,11 +221,27 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
   }
 }
 
+type Stats=NonNullable<CombatPowerInput["combatStats"]>;
+/**
+ * A page can show the combat stats of another passive setup than the points it lists. What the stats show beyond
+ * the points is the same for the whole roster, so a sibling completes them. Null when the page agrees with itself.
+ */
+function freshStats(p:Profile, offsets:readonly number[], potions?:readonly (number|null)[]): Profile | null {
+  const info=p.evidence, shown=p.combat?.combatStats;
+  if (!info || !shown || info.points.length!==4) return null;
+  const {crit,specialization,swiftness,prowess}=shown;
+  if (!staleStats([crit,specialization,swiftness,prowess].map((x,i)=>Number(x)-100*info.points[i]))) return null;
+  const [c,s,h,m]=info.points.map((n,i)=>100*n+offsets[i]);
+  const combatStats:Stats={...shown,crit:c,specialization:s,swiftness:h,prowess:m};
+  return {...p,evidence:{...info,potions:potions && [...potions]},combat:{...p.combat,combatStats}};
+}
+
 /** Whether this profile holds enough evidence for its siblings to sharpen the hidden bonuses. */
 export function usesRoster(p:Profile) {
   if (p.gemsIncomplete) return false;
   try {
-    return !!evidence(p);
+    // Which figures complete the stats does not matter for whether the rest can be read.
+    return !!evidence(freshStats(p,[0,0,0,0]) ?? p);
   } catch (error) {
     if (error instanceof RangeError) return false;
     throw error;
@@ -227,6 +266,14 @@ export function withRosterEvidence(p:Profile, siblings:Profile[], roster:RosterF
     }
   }
   if (!inputs.length && !roster.whole && !roster.collectibles) return p;
+  const mate=inputs.find(e=>e.missingStats===0) ?? inputs[0], fresh=mate && freshStats(p,mate.offsets!,mate.potions);
+  if (fresh) {
+    const read=readProfile(fresh,inputs,roster);
+    // The rest of such a page can be of another day as well. Only the official power tells.
+    if (!read || read.ambiguous || read.stale || Math.abs(read.auto.before.power-p.power)>p.power*petMatch) return p;
+    readings.set(fresh,read);
+    return fresh;
+  }
   const result=readProfile(p,inputs,roster);
   if (!result) return p;
   const own=reading(p);

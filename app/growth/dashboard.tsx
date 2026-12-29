@@ -350,8 +350,8 @@ export function Dashboard({ data, initialGoal, compare, showPolish, settings, up
         <div className={s.metric}><span>아이템 레벨</span><strong>{power(p.level)}</strong>
           {plan.level !== p.level && <small>변경 후 {power(plan.level)}</small>}</div>
         <div className={s.metric}><span><Swords size={14} />현재 전투력</span><strong>{power(p.power)}</strong>
-          <small>{p.recorded ? <>지금 장비로 계산 · 공식 기록 {power(p.recorded.power)}은 {p.recorded.changed.join("·")} 변경 전 값{p.recorded.fitted && "으로 추정"}</> : "공식 전투정보실"}</small></div>
-        <ArrowRight className={s.forward} size={20} />
+          <small>{p.recorded ? <>지금 장비로 계산 · {p.recorded.changed.join("·")==="재련" ? "재련" : p.recorded.changed.join("·")+" 변경"} 전 공식 기록 {power(p.recorded.power)}{p.recorded.fitted && " (추정)"}</> : "공식 전투정보실"}</small></div>
+        <ArrowRight className={s.forward} data-note={p.recorded && ""} size={20} />
         <div className={s.metric}><span><TrendingUp size={15} />변경 후 예상 전투력</span>
           <strong>{power(plan.power)}</strong><small>+{power(plan.gain)} ({plan.percent.toFixed(2)}%)</small></div>
       </section>
