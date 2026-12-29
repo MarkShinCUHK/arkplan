@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoaderCircle, Users } from "lucide-react";
-import { groupShared, sharedUpgrades } from "@/lib/growth/roster";
+import { groupShared, sharedBooks, sharedUpgrades } from "@/lib/growth/roster";
 import type { Profile, Market } from "@/lib/growth/types";
 import { num, power } from "./shared";
 import { money } from "./refine-controls";
@@ -18,6 +18,7 @@ export function RosterGems({profile,market,reuse,deepCraft}:{
   useEffect(()=>()=>request.current?.abort(),[]);
   const {profiles,rows}=useMemo(()=>sharedUpgrades(profile,members,market,reuse,deepCraft),
     [profile,members,market,reuse,deepCraft]);
+  const books=useMemo(()=>sharedBooks(profile,members,market),[profile,members,market]);
   async function lookup(){
     if (request.current) return;
     const controller=new AbortController();
@@ -49,9 +50,10 @@ export function RosterGems({profile,market,reuse,deepCraft}:{
     }
   }
   const lines=groupShared(rows.filter((r,i)=>all || rows.findIndex(a=>a.index===r.index)===i));
+  const reads=books.filter((r,i)=>all || books.findIndex(a=>a.name===r.name)===i);
   return <div className={f.roster}>
     <button type="button" onClick={lookup} disabled={!!progress}>
-      {progress ? <LoaderCircle size={16}/> : <Users size={16}/>}{progress || (count ? "원정대 다시 조회" : "원정대 보석 효율")}
+      {progress ? <LoaderCircle size={16}/> : <Users size={16}/>}{progress || (count ? "원정대 다시 조회" : "원정대 보석·각인서 효율")}
     </button>
     {message && <p role="alert">{message}</p>}
     {count!==undefined && <>
@@ -68,6 +70,18 @@ export function RosterGems({profile,market,reuse,deepCraft}:{
           <p>{r.users.map(u=>u.name+" +"+power(u.gain)).join(" · ")}</p>
         </details>)}
       </div>}
+      {reads.length>0 && <>
+        <p>유물 각인서는 원정대 전체가 함께 읽은 것으로 적용됩니다. 그 각인을 낀 캐릭터의 상승을 모두 더했습니다.</p>
+        <div className={f.rosterList}>
+          <div><b>원정대 각인서</b><b>합산 상승</b><b>필요 골드</b><b>1당 골드</b></div>
+          {reads.map(r=><details key={r.name+":"+r.to}>
+            <summary><span>{r.name} {r.from} → {r.to}단계<small>{r.users.length}명 사용</small></span><b>+{power(r.gain)}</b>
+              <span>{money(r.cost.gold)}</span><span>{Number.isFinite(r.efficiency)?num(r.efficiency):"-"}</span></summary>
+            <p>{r.cost.detail}</p>
+            <p>{r.users.map(u=>u.name+" +"+power(u.gain)).join(" · ")}</p>
+          </details>)}
+        </div>
+      </>}
     </>}
   </div>;
 }

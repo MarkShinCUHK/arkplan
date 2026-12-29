@@ -1,6 +1,7 @@
 import type { Market, Profile } from "./types";
 import { candidates, estimate } from "./power";
 import { gemCost } from "./gems";
+import { quote } from "./cost";
 
 export type SharedUpgrade = ReturnType<typeof sharedUpgrades>["rows"][number];
 
@@ -14,6 +15,37 @@ export function groupShared(rows: SharedUpgrade[]) {
     else lines.set(key, { ...row, slots: 1 });
   }
   return [...lines.values()];
+}
+
+/**
+ * Relic books are read for the whole roster: 24,165 of 24,312 engravings that siblings share showed one level.
+ * So every character that wears the engraving gains from the same five books.
+ */
+export function sharedBooks(main: Profile, others: Profile[], market: Market) {
+  const names = new Set<string>(), worn = new Map<string,{ from:number; users:{ p:Profile; index:number }[] }>();
+  for (const p of [main, ...others]) {
+    if (names.has(p.name) || p.server!==main.server) continue;
+    names.add(p.name);
+    for (const row of candidates(p)) {
+      if (row.kind!=="book") continue;
+      const book=worn.get(row.name) ?? {from:0,users:[]};
+      // An armory page that was saved earlier can still show fewer books.
+      book.from=Math.max(book.from,row.from);
+      book.users.push({p,index:row.index});
+      worn.set(row.name,book);
+    }
+  }
+  return Array.from(worn).flatMap(([name,{from,users}])=>Array.from({length:4-from},(_,i)=>{
+    const to=from+1+i, row=(index:number,level=from)=>({id:"book-"+index,kind:"book" as const,index,name,icon:"",from:level,min:level+1,max:4,to});
+    const gains=users.flatMap(({p,index})=>{
+      // What is already read counts for nobody.
+      const read=estimate(p,[{...row(index),to:from}]).gain;
+      const gain=Math.round((estimate(p,[row(index)]).gain-read)*100)/100;
+      return gain>0 ? [{name:p.name,gain}] : [];
+    });
+    const cost=quote(main,market,row(0),false), gain=Math.round(gains.reduce((sum,u)=>sum+u.gain,0)*100)/100;
+    return {name,from,to,users:gains,gain,cost,efficiency:cost.gold!==null && gain>0 ? cost.gold/gain : Infinity};
+  })).filter(r=>r.gain>0).sort((a,b)=>a.efficiency-b.efficiency || b.gain-a.gain);
 }
 
 // A shared slot can power different skills on different characters. Only
