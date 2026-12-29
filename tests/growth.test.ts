@@ -289,10 +289,10 @@ test("물약으로 오른 특성을 특성마다 따로 읽는다",()=>{
 
 test("티어 3 에스더 무기도 엘라 부여 단계와 함께 읽고, 다른 티어 3 장비는 받지 않는다", () => {
   const field = (type: string, value: unknown) => ({ type, value }) as never;
-  const item = (name: string, tier: number, stage?: string): Record<string, never> => ({
+  const item = (name: string, tier: number, stage = "") => ({
     Element_001: field("ItemTitle", { leftStr0: "<FONT COLOR='#3CF2E6'>" + name + "</FONT>", leftStr2: "아이템 레벨 1735 (티어 " + tier + ")", slotData: { iconPath: "" } }),
     Element_004: field("ItemPartBox", { Element_000: "기본 효과", Element_001: "무기 공격력 +90751" }),
-    ...(stage ? { Element_007: field("IndentStringGroup", { Element_000: { topStr: "에스더 효과", contentStr: { Element_000: { contentStr: "<FONT COLOR='#FFFFFF'>엘라 부여</FONT> " + stage + " 단계" } } } }) } : {})
+    Element_007: field("IndentStringGroup", { Element_000: { topStr: "에스더 효과", contentStr: { Element_000: { contentStr: "<FONT COLOR='#FFFFFF'>엘라 부여</FONT> " + stage + " 단계" } } } })
   });
   const [weapon, ...rest] = equipment({ Equip: { E_000: item("에스더 해머", 3, "3"), E_001: item("유물 투구", 3) } });
   assert.deepEqual([weapon.grade, weapon.ella, weapon.attack, weapon.level], ["에스더", 3, 90751, 1735]);
