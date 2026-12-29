@@ -126,6 +126,15 @@ function oldGems(p:Profile, inputs:ProfileEvidence[], results:ReturnType<typeof 
   return moment?.changed.includes("gems") || (moment && own.result?.gemsHeld) ? moment.state : null;
 }
 
+/**
+ * Siblings can have been recorded on another day, with other companions or pet books. When their shared
+ * state misses the official power and this character's own display gives it to the cent, that one stands.
+ */
+function ownDay(p:Profile, input:ProfileEvidence & {collectibles?:Record<string,number>}, exact:(state:HiddenState|null)=>boolean) {
+  const [{estimate}]=resolveRoster([input]);
+  return estimate && ([estimate,petFromPower(p,input,estimate)].find(exact) ?? null);
+}
+
 type RosterFacts = {
   /** The roster has no further sibling, so a pet that nobody shows is really absent. */
   whole?: boolean;
@@ -145,6 +154,11 @@ function readProfile(p: Profile, others:ProfileEvidence[]=[], {whole,collectible
     const project=(state:HiddenState)=>({build:input.build,state,before:evaluateBuild(input.build,state)});
     const settled=petFromPower(p,input,estimate);
     const near=(state:HiddenState)=>Math.abs(evaluateBuild(input.build,state).power-p.power)<=p.power*petMatch;
+    const exact=(state:HiddenState|null)=>!!state && Math.abs(evaluateBuild(input.build,state).power-p.power)<.0101;
+    if (others.length && !exact(settled ?? estimate)) {
+      const own=ownDay(p,{...input,collectibles},exact);
+      if (own) return {ambiguous:false,auto:project(own)};
+    }
     if (others.length && !near(settled ?? estimate)) {
       const then=oldGems(p,inputs,results);
       if (then) return {ambiguous:false,stale:true,auto:project({...estimate,statBonus:then.statBonus})};

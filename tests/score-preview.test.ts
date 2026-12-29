@@ -207,3 +207,19 @@ test("보석을 바꾸기 전 기록으로 확인되면 지금 보석으로 계�
   // Alone, one record is too little to say which gems were worn.
   assert.equal(withRosterEvidence({...p,power:official},[],{whole:true}).recorded,undefined);
 });
+
+test("형제와 다른 날 기록된 캐릭터는 공식 전투력까지 맞으면 자기 기록으로 읽는다",()=>{
+  const {build,state:now}=scoreModel(support())!, then={...now,main:now.main-90,baseBp:-66,mainPct:0};
+  const draw=(name:string,state:typeof now)=>{
+    const p={...support(),name}, shown=evaluateBuild(build,state);
+    p.combat!.profileBaseAttackPower=Math.floor(shown.basic);
+    p.combat!.profileAttackPower=Math.floor(shown.basic*1.0135);
+    p.power=shown.power;
+    return p;
+  };
+  const own=draw("나",then), read=withRosterEvidence(own,["둘","셋","넷"].map(name=>draw(name,now)),{whole:true});
+  const {state,before}=scoreModel(read)!;
+  assert.equal(before.power,own.power);
+  assert.deepEqual([state.baseBp,state.mainPct],[-66,0]);
+  assert.equal(read.recorded,undefined);
+});

@@ -1,4 +1,4 @@
-// Generated from lostark-score dbe66e2758aac94b7c30b573a2754c708a40f94c by scripts/sync-score.mjs
+// Generated from lostark-score ecc940aeb4a417473518c5a6da22586ef0e985d9 by scripts/sync-score.mjs
 // 2026-12-23 Part 2, experimental. Values in basis points unless noted.
 export const BUILD_RULES = {
   // Dec 27: empirical weights for ambiguous AP inversions, not damage bonuses.

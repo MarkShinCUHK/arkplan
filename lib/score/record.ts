@@ -1,4 +1,4 @@
-// Generated from lostark-score dbe66e2758aac94b7c30b573a2754c708a40f94c by scripts/sync-score.mjs
+// Generated from lostark-score ecc940aeb4a417473518c5a6da22586ef0e985d9 by scripts/sync-score.mjs
 import { evaluateBuild, type Build, type HiddenState } from './build';
 import { GEM_SETS, gemOf, PET_STATS, petEffect, staleStats, type ProfileEvidence, type RosterResult } from './roster';
 
@@ -11,7 +11,11 @@ export interface RecordedMoment {
   changed: RecordChange[];
 }
 /** A sibling, with what resolveRoster made of it. */
-export interface Mate { build:Build; offsets?:readonly number[]; result?:RosterResult }
+export interface Mate {
+  build:Build; offsets?:readonly number[]; result?:RosterResult;
+  /** What resolveRoster makes of this character without its siblings, whose records can be of another day. */
+  alone?:RosterResult;
+}
 
 /** Official CP has two decimals, and the last one can round either way. */
 const EXACT=.0101;
@@ -31,9 +35,12 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
   // AP was taken without the pet books, and the official CP with them.
   if (estimate && !shown && estimate.mainPct===0) for (const [mainPct,base] of [[1,100],[.7,70],[.4,40]])
     states.push({value:{...estimate,mainPct,baseBp:estimate.baseBp+base},cost:1,change:'pet'});
+  const other=(e:HiddenState)=>!states.some(s=>s.value.baseBp===e.baseBp && s.value.mainPct===e.mainPct && Math.abs(s.value.main-e.main)<=2);
+  const alone=own.alone?.estimate;
+  if (alone && other(alone)) states.push({value:alone,cost:estimate ? 1 : 0,change:estimate ? 'roster' : undefined});
   for (const mate of mates) {
     const e=mate.result?.estimate;
-    if (e && !states.some(s=>s.value.baseBp===e.baseBp && s.value.mainPct===e.mainPct && Math.abs(s.value.main-e.main)<=2))
+    if (e && other(e))
       states.push({value:e,cost:estimate ? 2 : 0,change:estimate ? 'roster' : undefined});
   }
   const stats:Option<number>[]=[{value:build.stats,cost:0}];

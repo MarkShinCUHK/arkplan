@@ -1,4 +1,4 @@
-// Generated from lostark-score dbe66e2758aac94b7c30b573a2754c708a40f94c by scripts/sync-score.mjs
+// Generated from lostark-score ecc940aeb4a417473518c5a6da22586ef0e985d9 by scripts/sync-score.mjs
 import { gridParts, ownMain, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 
@@ -556,6 +556,12 @@ export function resolveRoster(all: readonly ProfileEvidence[], whole=false): Ros
   if (awake.length>1 && pets.size===1 && lesser!==160) out=out.map(r=>
     r.estimate && r.petAssumed ? {...r,estimate:{...r.estimate,statBonus:r.estimate.statBonus-160+lesser!}} : r);
   out=heldGems(profiles,shareMain(profiles,out));
+  // An AP that no sibling state explains was taken on another day. Its own reading stands then.
+  if (profiles.length>1) out=out.map((r,i)=>{
+    if (r.estimate) return r;
+    const [alone]=solve([profiles[i]],plain);
+    return alone.estimate && (alone.fit ?? priors.outlier)>=priors.goodFit ? alone : r;
+  });
   return shareCards(profiles,out).map(({fit:_,asleep:__,...rest})=>rest);
 }
 
