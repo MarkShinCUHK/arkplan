@@ -1,4 +1,4 @@
-// Generated from lostark-score 879d6ba8dc91698b224a724f13e3fbadbf12ef89 by scripts/sync-score.mjs
+// Generated from lostark-score dea2afba0e32bd9c3f0f4daf4fe92f503d7675dc by scripts/sync-score.mjs
 export const statsByItem: Record<string, [number, number]> = {
   "견갑:고대:1800": [194297,0],
   "견갑:고대:1810": [205468,0],

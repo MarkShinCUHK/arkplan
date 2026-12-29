@@ -270,3 +270,14 @@ test("각인이나 아바타를 바꾸기 전 기록은 지금 장비로 다시 
   assert.deepEqual(dressed.recorded?.changed,["아바타"]);
   assert.equal(scoreModel(dressed)?.before.power,before.power);
 });
+
+test("새 보주로 막 바꾼 캐릭터의 높은 공식 값은 이전 보주의 기록으로 추정한다",()=>{
+  const low={season:4,name:"확산하는 안개의 보주",paradisePower:100000}, base=support();
+  const p={...base,name:"나",combat:{...base.combat!,orbSpec:low}} as typeof base, {build,state,before}=scoreModel(p)!;
+  const cp=(fixed:number)=>evaluateBuild({...build,fixed},state).power;
+  const read=withRosterEvidence({...p,power:cp(140)},[{...p,name:"형제",power:before.power}]);
+  assert.deepEqual(read.recorded,{power:cp(140),changed:["보주"],fitted:true});
+  assert.equal(read.power,before.power);
+  // More than any orb gives is something else, and stays the official figure.
+  assert.equal(withRosterEvidence({...p,power:cp(260)},[{...p,name:"형제",power:before.power}]).recorded,undefined);
+});

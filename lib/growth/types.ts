@@ -82,7 +82,7 @@ export type Profile = {
   portrait: string;
   power: number;
   /** The official power, when it was recorded with other gear, and what that was. power then holds the value for the gear worn now. */
-  recorded?: { power: number; changed: string[] };
+  recorded?: { power: number; changed: string[]; /** Likely, but no exact figure confirms it. */ fitted?: boolean };
   level: number;
   gear: Equipment[];
   engravings: Engraving[];

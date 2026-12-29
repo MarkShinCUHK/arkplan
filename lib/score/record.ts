@@ -1,4 +1,4 @@
-// Generated from lostark-score 879d6ba8dc91698b224a724f13e3fbadbf12ef89 by scripts/sync-score.mjs
+// Generated from lostark-score dea2afba0e32bd9c3f0f4daf4fe92f503d7675dc by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 import { explain, GEM_SETS, gemOf, knownBase, PET_STATS, petEffect, prepare, staleStats, type ProfileEvidence, type RosterResult } from './roster';
@@ -10,6 +10,11 @@ export interface RecordedMoment {
   state: HiddenState;
   power: number;
   changed: RecordChange[];
+  /**
+   * The figure is within the range of what can have changed, but no value of its own confirms it. Set for an
+   * earlier orb: its power is listed nowhere, so build.fixed holds what the official CP leaves for it.
+   */
+  fitted?: true;
 }
 /** A sibling, with what resolveRoster made of it. */
 export interface Mate {
@@ -35,6 +40,8 @@ const STEPS=[6,10,20,-6,-10,-20];
 const NEW_ORB=10.8, ORB_GAIN=2.2;
 /** The same for the basic attack of the other kind of orb. */
 const NEW_ORB_FLAT=4250, ORB_FLAT_GAIN=200;
+/** The most that an orb of an earlier season adds: the highest paradise power of season 4. */
+const ORB_MAX=190.4;
 /** Main stat percentages that avatars can add up to: half, one or two for each of four parts. */
 const AVATARS=Array.from({length:17},(_,i)=>i/2);
 /** The least likely AP reading that may back an earlier set of gems. */
@@ -332,7 +339,7 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
     }
   }
   // When the orbs of its siblings have grown since, so has this one, whatever else is different.
-  if (!best && build.fixed>NEW_ORB && build.fixed<NEW_ORB+ORB_GAIN && mates.some(m=>m.moment?.changed.includes('orb')))
+  if (!best && build.fixed>NEW_ORB && build.fixed<NEW_ORB+ORB_GAIN && mates.some(m=>m.moment && !m.moment.fitted && m.moment.changed.includes('orb')))
     for (const {books,steps} of earlier) for (const e of known) {
       let raw:number;
       try { ({raw}=evaluateBuild({...build,books},e)); } catch { continue; }
@@ -358,7 +365,18 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
     // Few cards can also mean no finished collection to be missing from the display.
     if (e.statBonus>=175) attempt(3,build,{...e,main:e.main-350,statBonus:e.statBonus-175,cards},['cards']);
   }
-  return best;
+  if (best || !estimate) return best;
+  // Whoever wears an orb of this season, or one with next to no paradise power, has just changed it. Those characters
+  // miss by what an earlier orb adds and never the other way, and fit as soon as their record is renewed.
+  if (own.orbFlat || (build.fixed>NEW_ORB && build.fixed<NEW_ORB+ORB_GAIN)) {
+    const bare={...build,flat:build.flat-(own.orbFlat ?? 0),fixed:0};
+    try {
+      const fixed=official-evaluateBuild(bare,estimate).raw;
+      if (fixed>Math.max(NEW_ORB,build.fixed) && fixed<=ORB_MAX)
+        return {build:{...bare,fixed},state:estimate,power:official,changed:['orb'],fitted:true};
+    } catch { /* No answer for this build. */ }
+  }
+  return null;
 }
 
 /**

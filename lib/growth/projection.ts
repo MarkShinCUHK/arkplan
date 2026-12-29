@@ -106,7 +106,7 @@ function evidence(p: Profile): Sibling | null {
 
 export type PetChoice = "on" | "off";
 type Projection = { build:Build; state:HiddenState; before:ReturnType<typeof evaluateBuild> };
-type Reading = { ambiguous:false; auto:Projection; stale?:string[] } | { ambiguous:true; on:Projection; off:Projection };
+type Reading = { ambiguous:false; auto:Projection; stale?:Omit<Stale,"power"> } | { ambiguous:true; on:Projection; off:Projection };
 
 // A pet is worth over 2% of power, so a reading this close to the official figure settles it.
 const petMatch=.003;
@@ -146,6 +146,7 @@ function otherGear({changed}:Moment, held:boolean) {
   const names=changed.flatMap(c=>worn[c] ?? []);
   return names.length ? names : held ? ["보석"] : null;
 }
+type Stale = NonNullable<Profile["recorded"]>;
 
 /**
  * Siblings can have been recorded on another day, with other companions or pet books. When their shared
@@ -181,8 +182,8 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
     if ((others.length || whole) && !exact(settled ?? estimate)) {
       const then=record(p,inputs,results);
       if (then && aboutCards(then)) return {ambiguous:false,auto:project(then.state)};
-      const stale=then && others.length && !near(settled ?? estimate) ? otherGear(then,!!result.gemsHeld) : null;
-      if (then && stale) return {ambiguous:false,stale,auto:project({...estimate,statBonus:then.state.statBonus})};
+      const changed=then && others.length && !near(settled ?? estimate) ? otherGear(then,!!result.gemsHeld) : null;
+      if (then && changed) return {ambiguous:false,stale:{changed,...then.fitted && {fitted:true}},auto:project({...estimate,statBonus:then.state.statBonus})};
     }
     if (settled) return {ambiguous:false,auto:project(settled)};
     if (!result.petAmbiguous) return {ambiguous:false,auto:project(estimate)};
@@ -231,7 +232,7 @@ export function withRosterEvidence(p:Profile, siblings:Profile[], roster:RosterF
   const own=reading(p);
   if (own && !own.ambiguous && !result.ambiguous && !result.stale && sameState(own.auto.state,result.auto.state)) return p;
   const updated={...p};
-  if (!result.ambiguous && result.stale) Object.assign(updated,{power:result.auto.before.power,recorded:{power:p.power,changed:result.stale}});
+  if (!result.ambiguous && result.stale) Object.assign(updated,{power:result.auto.before.power,recorded:{power:p.power,...result.stale}});
   readings.set(updated,result);
   return updated;
 }

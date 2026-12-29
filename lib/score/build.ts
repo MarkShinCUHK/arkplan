@@ -1,4 +1,4 @@
-// Generated from lostark-score 879d6ba8dc91698b224a724f13e3fbadbf12ef89 by scripts/sync-score.mjs
+// Generated from lostark-score dea2afba0e32bd9c3f0f4daf4fe92f503d7675dc by scripts/sync-score.mjs
 import { BUILD_RULES as rules } from './buildRules';
 import type { RoleCohort } from './types';
 
