@@ -1,4 +1,4 @@
-// Generated from lostark-score 9b62b2a642eb1f1e7d9b97e4532d0ccc90fd947f by scripts/sync-score.mjs
+// Generated from lostark-score 879d6ba8dc91698b224a724f13e3fbadbf12ef89 by scripts/sync-score.mjs
 import { DEFAULT_COEFFICIENTS } from './defaultCoeffs';
 import type {
   CalculationResult,

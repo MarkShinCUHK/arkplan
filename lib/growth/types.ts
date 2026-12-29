@@ -81,8 +81,8 @@ export type Profile = {
   role: Role;
   portrait: string;
   power: number;
-  /** The official power, when it was recorded with other gems or grid gems. power then holds the value for the ones worn now. */
-  recorded?: number;
+  /** The official power, when it was recorded with other gear, and what that was. power then holds the value for the gear worn now. */
+  recorded?: { power: number; changed: string[] };
   level: number;
   gear: Equipment[];
   engravings: Engraving[];

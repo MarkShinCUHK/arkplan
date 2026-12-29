@@ -10,6 +10,11 @@ import {
 import { BUILD_RULES } from "../score/buildRules";
 import { isRelic, type Profile, type Upgrade } from "./types";
 
+/** Basic attack that the orb adds. Only one kind of orb gives it. */
+function orbFlat(orb: CombatPowerInput["orbSpec"]) {
+  return orb?.name === "뇌운의 보주" ? 4250 + Math.floor(37 * (orb.paradisePower ?? 0) / 100000) : 0;
+}
+
 function normalized(p: Profile, input: CombatPowerInput): Build {
   const orb = input.orbSpec;
   const esther = p.gear.find(g=>g.grade==="에스더");
@@ -19,7 +24,7 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
   const fixed = orb?.season === 3 || orb?.season === 4
     ? 10.8 + power * (orb.season === 3 ? .0000036 : .00000432)
     : 0;
-  let flat = orb?.name === "뇌운의 보주" ? 4250 + Math.floor(37 * power / 100000) : 0;
+  let flat = orbFlat(orb);
   let main = input.mainStat, weapon = input.weaponPower;
   let weaponPct = 0, infusion = 0, phasePct = 0;
   const polish: [number,number] = [0,0];
@@ -72,7 +77,7 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
 }
 
 // Only pre-change evidence enters the solver. The official CP only settles the pet, the cards and the gems of the record, see petFromPower and record.
-function evidence(p: Profile): ProfileEvidence | null {
+function evidence(p: Profile): Sibling | null {
   const info=p.evidence, input=dealer(p).base;
   const basic=input.profileBaseAttackPower, final=input.profileAttackPower;
   if (!info || !basic || !final || !p.grid || !input.arkGrid?.cores || !input.combatStats ||
@@ -92,7 +97,7 @@ function evidence(p: Profile): ProfileEvidence | null {
   const {healthRate,extraHealth}=healthEvidence(info.health,info.healthPct,base);
   const {potions}=info, missingStats=missingStatBonus(offsets,healthRate,potions);
   return {
-    build:normalized(p,input),basic,final,rosterLevel:info.rosterLevel,offsets,potions,missingStats,
+    build:normalized(p,input),power:p.power,orbFlat:orbFlat(input.orbSpec),basic,final,rosterLevel:info.rosterLevel,offsets,potions,missingStats,
     healthRate,extraHealth,petInactive:petInactive(offsets,healthRate,extraHealth),
     petStatAbsent:petStatAbsent(offsets),
     ...profileVitality(info.baseHealth,vit,missingStats,p.gear.some(g=>!!g.baseEffectPct))
@@ -101,7 +106,7 @@ function evidence(p: Profile): ProfileEvidence | null {
 
 export type PetChoice = "on" | "off";
 type Projection = { build:Build; state:HiddenState; before:ReturnType<typeof evaluateBuild> };
-type Reading = { ambiguous:false; auto:Projection; stale?:boolean } | { ambiguous:true; on:Projection; off:Projection };
+type Reading = { ambiguous:false; auto:Projection; stale?:string[] } | { ambiguous:true; on:Projection; off:Projection };
 
 // A pet is worth over 2% of power, so a reading this close to the official figure settles it.
 const petMatch=.003;
@@ -119,12 +124,12 @@ function petFromPower(p:Profile, input:ProfileEvidence, estimate:HiddenState): H
   return best.error<=petMatch ? best.state : null;
 }
 
-/** A sibling's evidence, with its official power to compare a shared card effect. */
-type Sibling = ProfileEvidence & {power?:number};
+/** What a character shows, with its official power and what its orb adds, which only name the moment of a record. */
+type Sibling = ProfileEvidence & {power:number; orbFlat:number};
 
 /** The moment of the roster that gives the official power to the cent. */
 function record(p:Profile, inputs:Sibling[], results:ReturnType<typeof resolveRoster>) {
-  const [own,...mates]=inputs.map((e,i)=>({build:e.build,offsets:e.offsets,result:results[i],profile:e,power:e.power}));
+  const [own,...mates]=inputs.map((e,i)=>({build:e.build,offsets:e.offsets,result:results[i],profile:e,power:e.power,orbFlat:e.orbFlat}));
   return recordedMoment(own,mates,p.power);
 }
 type Moment = NonNullable<ReturnType<typeof record>>;
@@ -132,11 +137,15 @@ type Moment = NonNullable<ReturnType<typeof record>>;
 /** Cards stay with the roster and are listed nowhere, so what the official power says about them holds today. */
 const aboutCards=({changed:[only,...rest]}:Moment)=>!rest.length && (only==="cards" || only==="stats");
 
+const worn:Partial<Record<Moment["changed"][number],string>>={gems:"보석",grid:"아크 그리드 젬",books:"각인",avatar:"아바타",orb:"보주"};
 /**
- * Gems are listed live, but the official power keeps the ones it was recorded with. When other gems
- * give that figure to the cent, it says nothing about today, and today's gems have to be calculated.
+ * Equipment is listed live, but the official power keeps what it was recorded with. When another set
+ * gives that figure to the cent, it says nothing about today, and today's set has to be calculated.
  */
-const otherGems=({changed}:Moment, held:boolean)=>held || changed.includes("gems") || changed.includes("grid");
+function otherGear({changed}:Moment, held:boolean) {
+  const names=changed.flatMap(c=>worn[c] ?? []);
+  return names.length ? names : held ? ["보석"] : null;
+}
 
 /**
  * Siblings can have been recorded on another day, with other companions or pet books. When their shared
@@ -172,8 +181,8 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
     if ((others.length || whole) && !exact(settled ?? estimate)) {
       const then=record(p,inputs,results);
       if (then && aboutCards(then)) return {ambiguous:false,auto:project(then.state)};
-      if (then && others.length && !near(settled ?? estimate) && otherGems(then,!!result.gemsHeld))
-        return {ambiguous:false,stale:true,auto:project({...estimate,statBonus:then.state.statBonus})};
+      const stale=then && others.length && !near(settled ?? estimate) ? otherGear(then,!!result.gemsHeld) : null;
+      if (then && stale) return {ambiguous:false,stale,auto:project({...estimate,statBonus:then.state.statBonus})};
     }
     if (settled) return {ambiguous:false,auto:project(settled)};
     if (!result.petAmbiguous) return {ambiguous:false,auto:project(estimate)};
@@ -211,7 +220,7 @@ export function withRosterEvidence(p:Profile, siblings:Profile[], roster:RosterF
     names.add(other.name);
     try {
       const row=evidence(other);
-      if (row) inputs.push({...row,power:other.power});
+      if (row) inputs.push(row);
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
     }
@@ -222,7 +231,7 @@ export function withRosterEvidence(p:Profile, siblings:Profile[], roster:RosterF
   const own=reading(p);
   if (own && !own.ambiguous && !result.ambiguous && !result.stale && sameState(own.auto.state,result.auto.state)) return p;
   const updated={...p};
-  if (!result.ambiguous && result.stale) Object.assign(updated,{power:result.auto.before.power,recorded:p.power});
+  if (!result.ambiguous && result.stale) Object.assign(updated,{power:result.auto.before.power,recorded:{power:p.power,changed:result.stale}});
   readings.set(updated,result);
   return updated;
 }

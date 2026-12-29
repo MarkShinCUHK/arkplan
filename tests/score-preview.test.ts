@@ -199,7 +199,7 @@ test("보석을 바꾸기 전 기록으로 확인되면 지금 보석으로 계�
   const model=scoreModel(p)!, then=model.build.gems.map((g,i)=>i<2 ? {level:g.level+1,basePct:g.basePct+.2} : g);
   const official=evaluateBuild({...model.build,gems:then},model.state).power;
   const read=withRosterEvidence({...p,power:official},[mate]);
-  assert.equal(read.recorded,official);
+  assert.deepEqual(read.recorded,{power:official,changed:["보석"]});
   assert.equal(read.power,model.before.power);
   assert.equal(scoreModel(read)?.before.power,read.power);
   // An unexplained gap is never replaced.
@@ -258,4 +258,15 @@ test("에스더 무기는 엘라 부여 단계별 배율로 계산하고 모르�
   for (const [ella,value] of [[2,1.04],[3,1.06],[4,1.08]]) assert.ok(Math.abs(factor(wear(ella))!/plain-value)<1e-9);
   assert.equal(scoreModel(wear(1)),null);
   assert.equal(scoreModel(wear()),null);
+});
+
+test("각인이나 아바타를 바꾸기 전 기록은 지금 장비로 다시 계산하고 무엇이 달랐는지 남긴다",()=>{
+  const p={...support(),name:"나"}, mate={...support(),name:"형제"}, {build,state,before}=scoreModel(p)!;
+  const read=(then:Partial<typeof build>)=>withRosterEvidence({...p,power:evaluateBuild({...build,...then},state).power},[mate]);
+  const bare=read({books:[]});
+  assert.deepEqual(bare.recorded?.changed,["각인"]);
+  assert.equal(bare.power,before.power);
+  const dressed=read({avatarPct:build.avatarPct ? 0 : 8});
+  assert.deepEqual(dressed.recorded?.changed,["아바타"]);
+  assert.equal(scoreModel(dressed)?.before.power,before.power);
 });

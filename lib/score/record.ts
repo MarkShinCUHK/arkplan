@@ -1,10 +1,10 @@
-// Generated from lostark-score 9b62b2a642eb1f1e7d9b97e4532d0ccc90fd947f by scripts/sync-score.mjs
+// Generated from lostark-score 879d6ba8dc91698b224a724f13e3fbadbf12ef89 by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 import { explain, GEM_SETS, gemOf, knownBase, PET_STATS, petEffect, prepare, staleStats, type ProfileEvidence, type RosterResult } from './roster';
 
 /** What was different when the official CP was recorded. */
-export type RecordChange = 'pet' | 'gems' | 'roster' | 'stats' | 'cards' | 'grid' | 'orb';
+export type RecordChange = 'pet' | 'gems' | 'roster' | 'stats' | 'cards' | 'grid' | 'orb' | 'avatar' | 'books';
 export interface RecordedMoment {
   build: Build;
   state: HiddenState;
@@ -22,6 +22,8 @@ export interface Mate {
   moment?:RecordedMoment;
   /** Official CP of a sibling. One that already fits settles the card effect of the roster. */
   power?:number;
+  /** Basic attack in build.flat that comes from the orb, which only one kind of orb gives. */
+  orbFlat?:number;
 }
 
 /** Official CP has two decimals, and the last one can round either way. */
@@ -29,8 +31,12 @@ const EXACT=.0101;
 const COMPANIONS=[...BUILD_RULES.roster.companion.keys()];
 /** One or two companions a step further or back. */
 const STEPS=[6,10,20,-6,-10,-20];
-/** What an orb without paradise power adds to CP. */
-const NEW_ORB=10.8;
+/** What an orb without paradise power adds to CP, and the most that paradise power has added to one of the last weeks. */
+const NEW_ORB=10.8, ORB_GAIN=2.2;
+/** The same for the basic attack of the other kind of orb. */
+const NEW_ORB_FLAT=4250, ORB_FLAT_GAIN=200;
+/** Main stat percentages that avatars can add up to: half, one or two for each of four parts. */
+const AVATARS=Array.from({length:17},(_,i)=>i/2);
 /** The least likely AP reading that may back an earlier set of gems. */
 const READABLE=-4;
 
@@ -141,13 +147,48 @@ function nearby(gems:Gems): {gems:Gems;steps:number}[] {
   return [...found.values()];
 }
 
+type Books=Build['books'];
+/** What an engraving counts for, so that names with the same effect are tried once. */
+function bookKind(name:string, role:Build['role']): string | null {
+  const known=role==='dealer' ? BUILD_RULES.engravings.dealer : BUILD_RULES.engravings.supporter;
+  if (known.none.has(name)) return 'none';
+  if (known.full.has(name)) return 'full';
+  if (role==='dealer' && BUILD_RULES.halfForDealer.has(name)) return 'half';
+  return BUILD_RULES.sixth[role].has(name) ? 'sixth' : null;
+}
+
+/**
+ * Engravings worn before one or two were swapped, or before there were any. Books are read for the
+ * whole roster (24,165 of 24,312 names have one level in it), and a slot keeps its enhancement.
+ */
+function otherBooks(build:Build, mates:readonly Mate[]): {books:Books;steps:number}[] {
+  const read=new Map<string,number>(), out:{books:Books;steps:number}[]=[{books:[],steps:0}];
+  for (const {books} of [build,...mates.map(m=>m.build)]) for (const b of books) read.set(b.name,Math.max(b.level,read.get(b.name) ?? 0));
+  const names=new Map<string,{name:string;level:number;known:boolean}>();
+  for (const [name,level] of read) {
+    const kind=bookKind(name,build.role);
+    if (kind && !build.books.some(b=>b.name===name)) names.set(kind+(kind==='none' ? '' : level),{name,level,known:true});
+  }
+  const known=build.role==='dealer' ? BUILD_RULES.engravings.dealer : BUILD_RULES.engravings.supporter;
+  const unread=[...known.full].find(name=>!read.has(name));
+  if (unread) for (const level of [0,1,2,3,4]) if (!names.has('full'+level)) names.set('full'+level,{name:unread,level,known:false});
+  const swap=(books:Books,at:number,to:{name:string;level:number})=>books.map((b,i)=>i===at ? {...to,enhance:b.enhance} : b);
+  for (const [i] of build.books.entries()) for (const one of names.values()) {
+    const once=swap(build.books,i,{name:one.name,level:one.level});
+    out.push({books:once,steps:one.known ? .5 : .7});
+    if (one.known) for (const [j] of build.books.entries()) if (j>i) for (const two of names.values())
+      if (two.name!==one.name && (two.known || two.level===0)) out.push({books:swap(once,j,{name:two.name,level:two.level}),steps:1});
+  }
+  return out;
+}
+
 /**
  * The character page mixes data of different moments: equipment and gems are live, while the
  * official CP stays as it was at the last sync. This looks for a moment of the same roster that
  * gives the official figure to the cent: another pet or card reading, gems the roster owns or is
  * likely to have owned, the bonuses a sibling still shows, combat stats a loadout change left
- * unfinished, an earlier step of companions and pet book, another gem in the grid, or a smaller card
- * effect. Only whole states are tried. Nothing is fitted, so no match is returned as null.
+ * unfinished, an earlier step of companions and pet book, another gem in the grid, other avatars or
+ * engravings, no orb yet, or a smaller card effect. Only whole states are tried. Nothing is fitted, so no match is returned as null.
  */
 export function recordedMoment(own:Mate, mates:readonly Mate[], official:number): RecordedMoment | null {
   const estimate=own.result?.estimate ?? own.result?.guess, {build}=own;
@@ -227,6 +268,16 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
       for (const mainPct of e.mainPct ? [0] : [1,.7,.4]) attempt(2.5,then,{...e,mainPct},['roster']);
     }
   }
+  // Avatars change without touching anything else. Most people wear all four parts of one grade, or none.
+  for (const e of known) for (const avatarPct of AVATARS) if (avatarPct!==build.avatarPct)
+    attempt(avatarPct%4 ? 3 : 2.5,{...build,avatarPct},e,['avatar']);
+  // Engravings come one by one while a character is being set up.
+  const earlier=build.books.length ? otherBooks(build,mates) : [];
+  for (const {books,steps} of earlier) for (const e of known) for (const statBonus of new Set([e.statBonus,0]))
+    attempt(2.5+steps+Number(statBonus!==e.statBonus),{...build,books},{...e,statBonus},['books',statBonus===e.statBonus ? undefined : 'pet']);
+  // The orb with a basic attack was put on after the record.
+  if (own.orbFlat) for (const e of known) for (const statBonus of new Set([e.statBonus,...bonuses]))
+    attempt(2.5+Number(statBonus!==e.statBonus),{...build,flat:build.flat-own.orbFlat},{...e,statBonus},['orb',statBonus===e.statBonus ? undefined : 'pet']);
   // Gems that are not listed were named by their total alone, and other lists add up to the same total.
   if (estimate && own.result?.gemsHeld) for (const list of sameTotal(own.result.gemsHeld))
     for (const main of [0,-1,1,-2,2,-3,3]) attempt(2+Math.abs(main)/20,{...build,gems:list},{...estimate,main:estimate.main+main},['gems']);
@@ -269,7 +320,7 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
       }
   }
   // A new orb gains paradise power by the week, so its share was between the least one and today's.
-  if (!best && build.fixed>NEW_ORB && build.fixed<NEW_ORB+1.5) for (const e of known) for (const statBonus of bonuses) {
+  if (!best && build.fixed>NEW_ORB && build.fixed<NEW_ORB+ORB_GAIN) for (const e of known) for (const statBonus of bonuses) {
     const level=build.gems[0]?.level, even=level!=null && build.gems.every(g=>g.level===level);
     // Fewer than eleven gems of one level are what is left of a full set.
     for (const list of even && build.gems.length<11 ? [build.gems,Array<Gems[number]>(11).fill(gemOf(level))] : [build.gems]) {
@@ -279,6 +330,23 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
       if (fixed>=NEW_ORB && fixed<=build.fixed)
         attempt(4+Number(statBonus!==e.statBonus),{...build,gems:list,fixed},{...e,statBonus},['orb',list===build.gems ? undefined : 'gems',statBonus===e.statBonus ? undefined : 'pet']);
     }
+  }
+  // When the orbs of its siblings have grown since, so has this one, whatever else is different.
+  if (!best && build.fixed>NEW_ORB && build.fixed<NEW_ORB+ORB_GAIN && mates.some(m=>m.moment?.changed.includes('orb')))
+    for (const {books,steps} of earlier) for (const e of known) {
+      let raw:number;
+      try { ({raw}=evaluateBuild({...build,books},e)); } catch { continue; }
+      const fixed=build.fixed-(raw-official-.005);
+      if (fixed>=NEW_ORB && fixed<=build.fixed) attempt(5+steps,{...build,books,fixed},e,['books','orb']);
+    }
+  const gained=(own.orbFlat ?? 0)-NEW_ORB_FLAT;
+  if (!best && gained>0 && gained<=ORB_FLAT_GAIN) for (const e of known) for (const statBonus of bonuses) {
+    const then=(less:number)=>({...build,flat:build.flat-less}), at=(less:number)=>evaluateBuild(then(less),{...e,statBonus}).raw;
+    let now:number, least:number;
+    try { now=at(0); least=at(gained); } catch { continue; }
+    if (official+.005>now || official+.005<least) continue;
+    const less=Math.round(gained*(now-official-.005)/(now-least));
+    attempt(4+Number(statBonus!==e.statBonus),then(less),{...e,statBonus},['orb',statBonus===e.statBonus ? undefined : 'pet']);
   }
   // A sibling that fits with the full card effect rules out another one.
   const full=mates.some(m=>m.power!=null && [m.result?.estimate,m.alone?.estimate].some(e=>{
