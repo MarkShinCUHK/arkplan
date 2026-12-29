@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers2, Layers3, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
 import { Modal, ModelLink, power } from "./shared";
 import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, RaidPresets, raidSource } from "./goal";
@@ -14,6 +14,7 @@ import { Infusion } from "./infusion";
 import { Polish } from "./polish";
 import type { Snapshot } from "@/lib/growth/types";
 import { Dashboard } from "./dashboard";
+import { Opening } from "./opening";
 import s from "./planner.module.css";
 
 const noticeKey = "arkplan-notice-dealer-score-v1";
@@ -128,6 +129,9 @@ export default function GrowthPlanner() {
   const [loaded, setLoaded] = useState<Loaded>();
   const [goal, setGoal] = useState(initialGoal);
   const [busy, setBusy] = useState(false);
+  // The character named in the link, until its first load finishes.
+  const [opening, setOpening] = useState("");
+  const firstLoad = useRef<AbortController>(null);
   const [composing, setComposing] = useState(false);
   const [view, setView] = useState<ViewId>("home");
   const [polish, setPolish] = useState<{ slot?: number; line?: number }>();
@@ -137,9 +141,10 @@ export default function GrowthPlanner() {
   const { check, verify } = useCharacterCheck(name.trim(), composing);
   const profile = check?.status === "ready" ? check.data.profile : undefined;
   const invalid = !loaded && belowCurrent(goal, profile?.power);
+  const named = loaded?.data.profile.name ?? (opening || undefined);
 
   function syncUrl(next: ViewId, replace = false) {
-    syncUrlWith(next, loaded?.data.profile.name, replace);
+    syncUrlWith(next, named, replace);
   }
 
   function openStandaloneTool(id: ToolId) {
@@ -148,10 +153,11 @@ export default function GrowthPlanner() {
     else if (id === "infuse") compare();
     else if (id === "polish") showPolish();
     else setView("craft");
-    syncUrlWith(id === "refine" ? "main" : id, loaded?.data.profile.name);
+    syncUrlWith(id === "refine" ? "main" : id, named);
   }
 
   function goHome() {
+    firstLoad.current?.abort();
     setLoaded(undefined);
     setView("home");
     syncUrlWith("home", undefined);
@@ -160,6 +166,7 @@ export default function GrowthPlanner() {
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
+    firstLoad.current = controller;
     const params = new URLSearchParams(window.location.search);
     const initialName = params.get("name")?.trim() ?? "";
     const initial = viewFromUrl(!!initialName);
@@ -177,6 +184,7 @@ export default function GrowthPlanner() {
       }
       if (initialName) {
         setName(initialName);
+        setOpening(initialName);
         setBusy(true);
         fetch("/api/growth?name=" + encodeURIComponent(initialName), { signal: controller.signal })
           .then(async res => {
@@ -188,10 +196,10 @@ export default function GrowthPlanner() {
               return;
             }
             setLoaded({ data: payload, goal: initialGoal, version: 1 });
-            setView(initial === "home" ? "main" : initial);
+            setView(prev => prev === "home" ? "main" : prev);
           })
           .catch(() => { if (!cancelled) setView("home"); })
-          .finally(() => { if (!cancelled) setBusy(false); });
+          .finally(() => { if (!cancelled) { setBusy(false); setOpening(""); } });
       }
     });
     const onPop = () => {
@@ -238,14 +246,14 @@ export default function GrowthPlanner() {
   function compare(slot?: number, phase?: number) {
     setTool(prev => !prev || slot ? { slot, phase, version: (prev?.version ?? 0) + 1 } : prev);
     setView("infuse");
-    syncUrlWith("infuse", loaded?.data.profile.name);
+    syncUrlWith("infuse", named);
     if (slot) requestAnimationFrame(() => document.getElementById("tools")?.scrollIntoView({block: "start"}));
   }
 
   function showPolish(slot?: number, line?: number) {
     if (!polish || slot !== undefined) setPolish({ slot, line });
     setView("polish");
-    syncUrlWith("polish", loaded?.data.profile.name);
+    syncUrlWith("polish", named);
     if (slot !== undefined) requestAnimationFrame(() => document.getElementById("tools")?.scrollIntoView({block: "start"}));
   }
 
@@ -338,15 +346,15 @@ export default function GrowthPlanner() {
           </section>
         </>}
         {loaded && feedback}
-        {(loaded || view !== "home") && <div className={s.toolbox} id="tools" data-dashboard={!!loaded}>
-          {!loaded && <button type="button" className={s.backHome} onClick={goHome}>
+        {(loaded || view !== "home") && <div className={s.toolbox} id="tools" data-dashboard={!!named}>
+          {!named && <button type="button" className={s.backHome} onClick={goHome}>
             <ArrowLeft size={16} />검색으로
           </button>}
           <button aria-pressed={view === "main"} onClick={() => { setView("main"); syncUrl("main"); }}>
-            {loaded ? <><TrendingUp size={17} />스펙업 비교</> : <><Hammer size={17} />슬롯 재련</>}
+            {named ? <><TrendingUp size={17} />스펙업 비교</> : <><Hammer size={17} />슬롯 재련</>}
           </button>
           <button aria-pressed={view === "gems"} onClick={() => { setView("gems"); syncUrl("gems"); }}>
-            <Gem size={17} />{loaded ? "보석" : "보석 합성"}
+            <Gem size={17} />{named ? "보석" : "보석 합성"}
           </button>
           <button aria-pressed={view === "grid"} onClick={() => { setView("grid"); syncUrl("grid"); }}>
             <Layers3 size={17} />아크 그리드
@@ -367,6 +375,7 @@ export default function GrowthPlanner() {
           {loaded ? <Dashboard key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} initialGoal={loaded.goal} compare={compare} checking={pet.checking}
             settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" || view === "grid" ? view : "main"}
             showGrid={() => { setView("grid"); syncUrl("grid"); }} />
+            : opening ? <Opening name={opening} />
             : view === "grid" ? <section className={s.lookup}>
               <h1>아크 그리드</h1>
               <p>보유 젬으로 전투력이 가장 높은 배치를 찾고, 젬 가공과 코어 활성화의 골드 효율을 비교합니다.</p>

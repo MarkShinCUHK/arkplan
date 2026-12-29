@@ -171,8 +171,9 @@ test("1당 골드가 더 싼 단독 후보가 있어도 예산 내 상승량이 
   const b = evaluate(profile, market, book, true, 49);
   const c = evaluate(profile, market, gem, true, 51);
   assert.ok(a.efficiency! < b.efficiency! && a.efficiency! < c.efficiency!);
+  assert.ok(c.efficiency! < b.efficiency!);
   const result = suggest(profile, [a,b,c], [], 100);
-  assert.deepEqual(result, [b,c]);
+  assert.deepEqual(result, [c,b], "담은 항목은 1당 골드가 싼 순서");
   assert.ok(total(profile,result).gain > a.gain);
 });
 
@@ -208,6 +209,34 @@ test("재련·위상·각인·보석의 동시 최적화가 모든 조합을 나
     assert.ok(Math.abs(result.percent - best) < 1e-10, "budget=" + budget);
     assert.ok(result.gold <= budget);
     assert.equal(chosen.length, new Set(chosen.map(row => row.id)).size);
+  }
+});
+
+test("후보가 많아도 가까운 목표에 필요 없는 골드를 쓰지 않는다", () => {
+  const wide: Profile = {
+    ...profile,
+    gear: [profile.gear[0], ...[1,2,3,4,5].map(id => ({...item, id, main: 90000}))],
+    gems: Array.from({length: 11}, (_, id) => ({...profile.gems[0], id, level: 7}))
+  };
+  const rows = candidates(wide).filter(r => r.kind === "refine" || r.kind === "gem").flatMap((base, i) =>
+    Array.from({length: base.max-base.min+1}, (_, j) =>
+      evaluate(wide, market, {...base, to: base.min+j}, true, Math.round((900 + i*137) * 1.6**(j+1)))));
+  const planner = powerPlanner(wide, rows, [])!;
+  const pairs = rows.flatMap((a, i) => [[a], ...rows.slice(i+1).filter(b => b.id !== a.id).map(b => [a,b])])
+    .map(set => total(wide, set));
+  for (const add of [20, 60, 120, 200]) {
+    const target = Math.round((wide.power + add) * 100) / 100;
+    const chosen = planner.cheapest(target)!;
+    const result = total(wide, chosen);
+    assert.ok(result.power >= target);
+    const bound = Math.min(...pairs.filter(t => t.power >= target).map(t => t.gold));
+    assert.ok(result.gold <= bound, `+${add}: ${result.gold} <= ${bound}`);
+    for (const row of chosen) {
+      const without = chosen.filter(r => r !== row);
+      for (const lower of [undefined, ...rows.filter(r => r.id === row.id && r.gold! < row.gold!)]) {
+        assert.ok(total(wide, lower ? [...without, lower] : without).power < target, `+${add}: ${row.id}`);
+      }
+    }
   }
 });
 
