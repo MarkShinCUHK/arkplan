@@ -1,29 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, LoaderCircle, PawPrint } from "lucide-react";
-import { needsPetChoice, usesRoster, withPetChoice, withRosterEvidence, type PetChoice } from "@/lib/growth/projection";
-import type { Collected, Profile } from "@/lib/growth/types";
+import { needsPetChoice, usesRoster, withPetChoice, type PetChoice } from "@/lib/growth/projection";
+import { checkRoster, type RosterCheck } from "@/lib/growth/siblings";
+import type { Profile } from "@/lib/growth/types";
 import s from "./planner.module.css";
 
-type CheckResult = { source:Profile; resolved:Profile; choice?:PetChoice; collection?:Collected[] };
-
-// One display rounds away the split between main stat and attack %, so siblings are always read.
-// Three were as good as the whole roster in every validation sample.
-const siblingLimit=3;
-
-async function checkRoster(p:Profile, signal:AbortSignal): Promise<Omit<CheckResult,"source">> {
-  const res=await fetch("/api/growth/roster?name="+encodeURIComponent(p.name),{signal});
-  if (!res.ok) return {resolved:p};
-  const {names,collection}=await res.json() as {names:string[]; collection?:Collected[]};
-  const collectibles=collection && Object.fromEntries(collection.map(c=>[c.name,c.count]));
-  const results=await Promise.allSettled(names.slice(0,siblingLimit).map(async name=>{
-    const response=await fetch("/api/growth?name="+encodeURIComponent(name)+"&profileOnly=1",{signal});
-    if (!response.ok) return null;
-    return ((await response.json()) as {profile:Profile}).profile;
-  }));
-  // After a timeout, whichever siblings did arrive still count.
-  const siblings=results.flatMap(r=>r.status==="fulfilled" && r.value ? [r.value] : []);
-  return {resolved:withRosterEvidence(p,siblings,{whole:siblings.length===names.length,collectibles}),collection};
-}
+type CheckResult = RosterCheck & { source:Profile; choice?:PetChoice };
 
 export function usePetCheck(source?:Profile) {
   const [result,setResult]=useState<CheckResult>();

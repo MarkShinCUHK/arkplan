@@ -1,4 +1,4 @@
-// Generated from lostark-score 30d4bf756dbf33a06a6372c42f954485c2c0802a by scripts/sync-score.mjs
+// Generated from lostark-score 2cc488ae49f6bf4432b02934c4e4b60a1572fe09 by scripts/sync-score.mjs
 import type { CoefficientTable } from './types';
 export const DEFAULT_COEFFICIENTS: CoefficientTable = {
   "patchDate": "2026-12-23",

@@ -256,7 +256,8 @@ export function withRosterEvidence(p:Profile, siblings:Profile[], roster:RosterF
   const names=new Set([p.name]);
   const inputs:Sibling[]=[];
   for (const other of siblings) {
-    if (names.has(other.name) || other.server!==p.server || other.evidence?.rosterLevel!==p.evidence?.rosterLevel) continue;
+    // Each page keeps the roster level of its own last login, so siblings can show different ones.
+    if (names.has(other.name) || other.server!==p.server) continue;
     names.add(other.name);
     try {
       const row=evidence(other);
@@ -290,6 +291,12 @@ function reading(p: Profile) {
   if (p.gemsIncomplete || p.gems.some(g=>g.level<1 || g.level>12)) return null;
   if (!readings.has(p)) readings.set(p,readProfile(p));
   return readings.get(p);
+}
+
+/** Whether today's build gives the official power, so more siblings have nothing to add. */
+export function matchesOfficial(p: Profile) {
+  const model=scoreModel(p);
+  return !!model && !p.recorded && !needsPetChoice(p) && Math.abs(model.before.power-p.power)<.0101;
 }
 
 /** Permanent roster bonuses that the solver read from attack power, or null without a solution. cards is the representative effect in %. */

@@ -1,4 +1,4 @@
-// Generated from lostark-score 30d4bf756dbf33a06a6372c42f954485c2c0802a by scripts/sync-score.mjs
+// Generated from lostark-score 2cc488ae49f6bf4432b02934c4e4b60a1572fe09 by scripts/sync-score.mjs
 import { gridParts, ownMain, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 
@@ -731,6 +731,8 @@ function shareCards(profiles:readonly ProfileEvidence[], out:Solved[]): Solved[]
   });
 }
 
+/** Steps of the pet book for basic attack, in basis points. */
+const ATTACK_BOOKS=[0,40,70,100];
 /**
  * A member solved apart from the others can settle on its own reading of an unusual AP.
  * When three siblings, and more than half of them, share a state that its AP allows as
@@ -746,6 +748,20 @@ function followSiblings(out:Solved[]): Solved[] {
     if (!e || r.pet!=='unsynced' || !e.mainPct || r.asleep==null) return r;
     const state={...e,baseBp:e.baseBp-r.asleep,mainPct:0,statBonus:e.statBonus-e.statBonus%175};
     return {...r,estimate:state,states:[state],pet:'off',petAssumed:false,petAmbiguous:false};
+  });
+  // The books are bought one by one and in steps. Asleep, AP shows neither, so the awake siblings tell
+  // how much of the attack book the roster has, which can be nothing, and which main book it is.
+  const shown=new Map<string,{state:HiddenState;n:number}>();
+  for (const r of awake) if (r.pet==='on' && !r.asleep) {
+    const id=key(r.estimate!), seen=shown.get(id);
+    if (seen) seen.n++; else shown.set(id,{state:r.estimate!,n:1});
+  }
+  const full=[...shown.values()].reduce((n,x)=>n+x.n,0), most=[...shown.values()].find(x=>2*x.n>full)?.state;
+  if (most?.mainPct) out=out.map(r=>{
+    const e=r.estimate;
+    if (!e || !r.asleep || key(e)===key(most) || !ATTACK_BOOKS.includes(most.baseBp-e.baseBp+r.asleep)) return r;
+    const state={...e,baseBp:most.baseBp,mainPct:most.mainPct};
+    return {...r,estimate:state,states:[state],margin:0};
   });
   return out.map((r,i)=>{
     if (!r.estimate) return r;

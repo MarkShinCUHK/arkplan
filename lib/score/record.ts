@@ -1,4 +1,4 @@
-// Generated from lostark-score 30d4bf756dbf33a06a6372c42f954485c2c0802a by scripts/sync-score.mjs
+// Generated from lostark-score 2cc488ae49f6bf4432b02934c4e4b60a1572fe09 by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
@@ -372,6 +372,9 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
     const held=(own.profile && youngCards(own.profile)) ?? 175;
     if (e.statBonus>=held) attempt(3,build,{...e,main:e.main-MAIN_PER_CARD_STAT*held,statBonus:e.statBonus-held,cards},['cards']);
   }
+  // The grid was emptied since, for a sibling to use. Early records had one that the game hands out.
+  if (!best && estimate && build.role==='dealer' && build.cores.every(c=>!c.points)) for (const [cores,attackPct] of BUILD_RULES.starterGrids)
+    attempt(3,{...build,attackPct,additionalPct:0,bossPct:0,cores:cores.map(([type,points])=>({type,points,ancient:false,active:true}))},estimate,['grid']);
   // One piece was refined since. Two pieces already give too many figures to tell them apart.
   if (!best) for (const {main,weapon,amplification,steps} of own.refines ?? []) for (const e of known) for (const statBonus of new Set([e.statBonus,e.statBonus%175 ? e.statBonus-160 : e.statBonus+160].filter(n=>n>=0)))
     attempt(3+steps/4+Number(statBonus!==e.statBonus),{...build,main:build.main+main,weapon:build.weapon+weapon,amplification:build.amplification+amplification},

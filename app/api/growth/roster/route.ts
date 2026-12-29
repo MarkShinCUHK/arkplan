@@ -29,8 +29,11 @@ export async function GET(request: Request) {
     const main = rows.find(r=>r.CharacterName.toLowerCase()===name.toLowerCase());
     if (!main) return new Response(null,{status:404});
     const level = (r:Sibling) => Number(r.ItemAvgLevel.replaceAll(",",""));
-    const names = rows.filter(r=>r!==main && r.ServerName===main.ServerName && level(r)>=1700)
-      .sort((a,b)=>level(b)-level(a)).map(r=>r.CharacterName);
-    return Response.json({names:[...new Set(names)],collection},{headers:{"Cache-Control":"no-store"}});
+    const mates = rows.filter(r=>r!==main && r.ServerName===main.ServerName && level(r)>=1640)
+      .sort((a,b)=>level(b)-level(a));
+    const names = (list:Sibling[]) => [...new Set(list.map(r=>r.CharacterName))];
+    // Lower members wear the same tier of gear. They help when the others do not settle the roster.
+    return Response.json({names:names(mates.filter(r=>level(r)>=1700)),lower:names(mates.filter(r=>level(r)<1700)),collection},
+      {headers:{"Cache-Control":"no-store"}});
   } catch { return new Response(null,{status:502}); }
 }

@@ -11,6 +11,7 @@ import type { Profile } from "../lib/growth/types";
 import { checklist } from "../lib/growth/checklist";
 import { evaluateBuild } from "../lib/score/experimental";
 import { amplification } from "../lib/growth/gear-values";
+import { checkRoster } from "../lib/growth/siblings";
 
 // Anonymous pre-change totals. Only the shoulder needs individual base stats.
 function support(): Profile {
@@ -164,6 +165,9 @@ test("원정대원의 공격력이 한 명으로 정하지 못한 주스탯을 �
   assert.equal(scoreModel(joint)?.before.power,p.power);
   // Nothing new to learn keeps the same object, so the page does not recompute.
   assert.equal(withRosterEvidence(joint,[other]),joint);
+  // A sibling that logged in after the roster went up a level still belongs to it.
+  const later={...other,evidence:{...other.evidence!,rosterLevel:other.evidence!.rosterLevel+1}};
+  assert.deepEqual(scoreModel(withRosterEvidence(p,[later]))?.state,scoreModel(joint)?.state);
   assert.equal(withRosterEvidence(p,[]),p);
   // The page itself settles this pet, so knowing that nobody else exists changes nothing.
   assert.equal(withRosterEvidence(p,[],{whole:true}),p);
@@ -329,4 +333,35 @@ test("화면에 펫 특성이 없으면 160보다 작은 펫도 공식 전투력
     assert.equal(scoreModel(read)?.before.power,cp(pet));
     assert.equal(scoreModel(read)?.state.statBonus,pet);
   }
+});
+
+test("공식 전투력과 맞으면 형제를 3명만 읽고, 맞지 않을 때만 1700 미만까지 2명 더 읽는다",async t=>{
+  const read:string[]=[], names=["가","나","다","라"], lower=["마","바"];
+  t.mock.method(globalThis,"fetch",async (url:string)=>{
+    const name=new URL(url,"http://localhost").searchParams.get("name")!;
+    if (url.includes("/roster")) return Response.json({names,lower});
+    read.push(name);
+    return Response.json({profile:{...support(),name}});
+  });
+  const look=async (p:Profile)=>{ read.length=0; return checkRoster(p,new AbortController().signal); };
+  const exact={...support(),name:"나야",power:scoreModel(support())!.before.power};
+  await look(exact);
+  assert.deepEqual(read,["가","나","다"]);
+  const {resolved}=await look({...exact,power:exact.power*1.037});
+  assert.deepEqual(read,["가","나","다","라","마"]);
+  assert.ok(scoreModel(resolved));
+});
+
+test("더 읽은 형제가 실패해도 먼저 읽은 형제로 계산한다",async t=>{
+  const failed:string[]=[];
+  t.mock.method(globalThis,"fetch",async (url:string)=>{
+    const name=new URL(url,"http://localhost").searchParams.get("name")!;
+    if (url.includes("/roster")) return Response.json({names:["가","나","다","라"]});
+    if (name==="라") { failed.push(name); throw new Error("offline"); }
+    return Response.json({profile:{...support(),name}});
+  });
+  const p={...support(),name:"나야"}, power=scoreModel(p)!.before.power*1.037;
+  const {resolved}=await checkRoster({...p,power},new AbortController().signal);
+  assert.deepEqual(failed,["라"]);
+  assert.ok(scoreModel(resolved));
 });

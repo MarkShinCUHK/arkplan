@@ -1,4 +1,4 @@
-// Generated from lostark-score 30d4bf756dbf33a06a6372c42f954485c2c0802a by scripts/sync-score.mjs
+// Generated from lostark-score 2cc488ae49f6bf4432b02934c4e4b60a1572fe09 by scripts/sync-score.mjs
 // 2026-12-23 Part 2, experimental. Values in basis points unless noted.
 export const BUILD_RULES = {
   // Dec 27: empirical weights for ambiguous AP inversions, not damage bonuses.
@@ -118,6 +118,18 @@ export const BUILD_RULES = {
   // is always on, but neither AP nor the API shows it. scale70 holds the full 15% that nearly every roster has.
   fullCards: 15,
   // Every elemental damage figure in the official table of 12/23. 3, 6, 7, 8, 10, 11 and 0 were seen in official CP.
+  // Grids that the game hands out step by step: [core, points] and the attack % of their gems. Dozens of characters
+  // of the samples wear each of the later ones to the last level, 1,220 dealers the final one.
+  starterGrids: [
+    [[['해',10]],.16],
+    [[['해',14]],.21],
+    [[['해',14],['달',10]],.43],
+    [[['해',14],['달',14]],.43],
+    [[['해',14],['달',14],['별',10]],.65],
+    [[['해',14],['달',14],['별',14]],.65],
+    [[['해',14],['달',14],['별',14],['현란한 공격',17],['불타는 일격',17],['공격',17]],1.24],
+    [[['해',17],['달',17],['별',17],['현란한 공격',17],['불타는 일격',17],['공격',17]],1.3],
+  ] as [cores:[type:string,points:number][],attackPct:number][],
   cardEffects: [15,14,11,10,9,8,7,6,5,4,3.5,3,2,1.5,1,0],
   amplificationDivisor: 14000,
   // Basic attack percentage that each gem adds, by level. A shared collection of 11 repeats it.
