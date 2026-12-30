@@ -5,7 +5,7 @@ import { allTargets, evaluate, expectedTries, quote, refineCost } from "../lib/g
 import { gemName, normalizeMarket } from "../lib/growth/market";
 import { powerPlanner, suggest, total } from "../lib/growth/plan";
 import { comparisonRows, stageChanges, withStages } from "../lib/growth/stages";
-import { equipment, parseProfile, potionStats, ProfileError } from "../lib/growth/profile";
+import { equipment, parseProfile, playedPassive, potionStats, ProfileError } from "../lib/growth/profile";
 import { roundHalfUp2 } from "../lib/score";
 import type { Profile } from "../lib/growth/types";
 
@@ -26,6 +26,19 @@ const find = (id: string) => options.find(r => r.id === id)!;
 const market = normalizeMarket();
 const slot = find("slot-0"), book = find("book-0"), gem = find("gem-0");
 const upgrade = find("refine-0");
+
+test("서포터 직업의 역할은 남아 있는 아크 패시브 이름보다 마력 주입 문구를 따른다", () => {
+  const worn = (...lines: string[]) => Object.fromEntries(lines.map((line, i) => ["E_00" + i, {
+    Element_007: { type: "ItemPartBox", value: { Element_000: "마력 주입 효과", Element_001: line } }
+  }]));
+  const support = "스킬 위력 지원 <font color='#91FE02'>+0.15%</font>", dealer = "스킬 피해 <font color='#91FE02'>+0.37%</font>";
+  assert.equal(playedPassive("발키리", "해방자", worn(dealer, dealer)), "빛의 기사");
+  assert.equal(playedPassive("도화가", "회귀", worn(support)), "만개");
+  assert.equal(playedPassive("바드", "절실한 구원", worn(support)), "절실한 구원");
+  assert.equal(playedPassive("홀리나이트", "축복의 오라", worn(support, dealer)), "축복의 오라");
+  assert.equal(playedPassive("홀리나이트", "심판자", {}), "심판자");
+  assert.equal(playedPassive("버서커", "광기", worn(dealer)), "광기");
+});
 
 test("자동 추천 중에도 기준을 바꾸면 비교 단계만 바뀌고 적용 후 추천으로 복원된다", () => {
   const groups = [upgrade, slot, gem].map(r => allTargets(profile, market, r, true));

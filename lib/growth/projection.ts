@@ -191,6 +191,12 @@ function otherGear({changed}:Moment, held:boolean) {
   const names=changed.flatMap(c=>worn[c] ?? []);
   return names.length ? names : held ? ["보석"] : null;
 }
+/** Companions and pets only grow, so a record with less of them than the roster shows is an earlier one. */
+function fewerCompanions({changed,state}:Moment, today:HiddenState) {
+  if (!changed.every(c=>c==="roster" || c==="pet")) return null;
+  if (state.baseBp>today.baseBp || state.mainPct>today.mainPct || state.statBonus>today.statBonus) return null;
+  return [changed.includes("roster") ? "동료 · 펫" : "펫"];
+}
 type Stale = NonNullable<Profile["recorded"]>;
 
 /**
@@ -234,8 +240,12 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
     if ((others.length || whole) && !exact(settled ?? estimate)) {
       const then=record(p,inputs,results);
       if (then && aboutCards(then)) return {ambiguous:false,auto:project(then.state)};
-      const changed=then && others.length && !near(settled ?? estimate) ? otherGear(then,!!result.gemsHeld) : null;
-      if (then && changed) return {ambiguous:false,stale:{changed,...then.fitted && {fitted:true}},auto:project({...estimate,statBonus:then.state.statBonus})};
+      const changed=then && others.length && (then.shared || !near(settled ?? estimate)) ?
+        otherGear(then,!!result.gemsHeld) ?? fewerCompanions(then,estimate) : null;
+      // When the whole roster shows AP of before, only the record names the bonuses it has today.
+      const {baseBp,mainPct}=then?.shared ? then.state : estimate;
+      const statBonus=then && otherGear(then,!!result.gemsHeld) ? then.state.statBonus : estimate.statBonus;
+      if (then && changed) return {ambiguous:false,stale:{changed,...then.fitted && {fitted:true}},auto:project({...estimate,baseBp,mainPct,statBonus})};
     }
     if (settled) return {ambiguous:false,auto:project(settled)};
     if (!result.petAmbiguous) return {ambiguous:false,auto:project(estimate)};

@@ -185,6 +185,24 @@ export function potionStats(text: string) {
   });
 }
 
+/** Support and dealer ark passive of each support class. */
+const passives: Record<string, [support: string, dealer: string]> = {
+  바드: ["절실한 구원", "진실된 용맹"], 홀리나이트: ["축복의 오라", "심판자"], 도화가: ["만개", "회귀"], 발키리: ["해방자", "빛의 기사"]
+};
+
+/**
+ * The listed ark passive can be left over from the other role. The game rewords infusion lines with the role,
+ * "스킬 위력 지원" for a supporter and "스킬 위력" for a dealer, and equipment is live, so the wording holds.
+ */
+export function playedPassive(job: string, listed: string, equip: Armory["Equip"]) {
+  const pair = passives[job];
+  if (!pair || !listed) return listed;
+  const text = Object.values(equip ?? {}).map(item => plain(JSON.stringify(item))).join(" ");
+  const support = /스킬\s*(?:위력|피해)\s*지원\s*\+[\d.]+%/.test(text), dealer = /스킬\s*(?:위력|피해)\s*\+[\d.]+%/.test(text);
+  if (support === dealer || support === (listed === pair[0])) return listed;
+  return support ? pair[0] : pair[1];
+}
+
 export function parseProfile(html: string): Profile {
   const $ = load(html);
   const name = $(".profile-character-info__name").first().text().trim();
@@ -203,7 +221,8 @@ export function parseProfile(html: string): Profile {
     throw new ProfileError("2부 전투정보가 필요합니다. 게임에 접속하고 티어 4 장비 16부위를 착용한 뒤 다시 시도해 주세요.");
   }
 
-  const style = (data.ArkPassivePointInfo?.Name ?? data.ArkPassivePointInfo?.name ?? "").trim();
+  const job = $(".profile-character-info__img img").first().attr("alt") ?? "";
+  const style = playedPassive(job, (data.ArkPassivePointInfo?.Name ?? data.ArkPassivePointInfo?.name ?? "").trim(), data.Equip);
   const portrait = $(".profile-equipment__character img").first().attr("src") ?? "";
   const engravings = $(".profile-ability-engrave li > span").toArray().flatMap(el => {
     const fonts = $(el).find("font");
@@ -215,10 +234,9 @@ export function parseProfile(html: string): Profile {
   const equipped = skillGems(data.GrowthGem,
     $("[data-skill]").toArray().map(el => $(el).attr("data-skill") ?? ""),
     shownGems($));
-  const job = $(".profile-character-info__img img").first().attr("alt") ?? "";
   const supportBooks = ["각성","전문의","구슬동자","마나의 흐름","중갑 착용","급소 타격"];
-  const support = ["바드","홀리나이트","도화가","발키리"].includes(job) && (style
-    ? ["절실한 구원","만개","축복의 오라","해방자"].includes(style)
+  const support = !!passives[job] && (style
+    ? style === passives[job][0]
     : engravings.filter(e=>supportBooks.includes(e.name)).length*2>=engravings.length);
   return {
     name, power, level, gear, ...equipped, engravings, style, job, role:support ? "support" : "dealer",

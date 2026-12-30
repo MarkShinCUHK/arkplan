@@ -1,4 +1,4 @@
-// Generated from lostark-score 3124c7870c6bf80d2ae4b486caec0e4a364dd4bc by scripts/sync-score.mjs
+// Generated from lostark-score 058a0cd6b0709c10571c88eacab6362e46b56528 by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
@@ -15,6 +15,11 @@ export interface RecordedMoment {
    * earlier orb: its power is listed nowhere, so build.fixed holds what the official CP leaves for it.
    */
   fitted?: true;
+  /**
+   * The whole roster shows AP of before the same change of gems, which reads as other companions than it has.
+   * state then holds the bonuses of today too, and what resolveRoster made of the roster does not.
+   */
+  shared?: true | undefined;
 }
 /** A sibling, with what resolveRoster made of it. */
 export interface Mate {
@@ -191,6 +196,39 @@ function otherBooks(build:Build, mates:readonly Mate[]): {books:Books;steps:numb
   return out;
 }
 
+const sumBp=(gems:Gems)=>Math.round(100*gems.reduce((n,g)=>n+g.basePct,0));
+
+/**
+ * Gems are listed live. When the whole roster changed them since, by as much basic attack each, AP of before
+ * looks like other companions to everyone, and all of them miss official CP by the same factor. Every list has
+ * one such total to go with it, so a sibling has to give its own official CP to the cent with that total.
+ */
+function sharedGems(own:Mate, mates:readonly Mate[], estimate:HiddenState, official:number): RecordedMoment | null {
+  type Then={gems:Gems;moved:number;steps:number};
+  const same=mates.filter(m=>m.power!=null && m.build.gems.length && m.result?.estimate?.baseBp===estimate.baseBp &&
+    m.result.estimate.mainPct===estimate.mainPct && !m.result.gemsHeld);
+  if (!same.length || !own.build.gems.length || own.result?.gemsHeld) return null;
+  const lists=(build:Build): Then[]=>{
+    const now=sumBp(build.gems);
+    return nearby(build.gems).map(({gems,steps})=>({gems,steps,moved:sumBp(gems)-now})).filter(x=>x.moved);
+  };
+  const gives=(build:Build,state:HiddenState,{gems,moved}:Then,power:number)=>{
+    const then={...state,baseBp:state.baseBp-moved};
+    try {
+      const at=evaluateBuild({...build,gems},then);
+      return Math.abs(at.power-power)<=EXACT ? {build:{...build,gems},state:then,power:at.power} : null;
+    } catch { return null; }
+  };
+  const theirs=same.map(m=>({m,lists:lists(m.build)}));
+  for (const then of lists(own.build).sort((a,b)=>a.steps-b.steps)) {
+    if (!knownBase(estimate.baseBp-then.moved+100,estimate.mainPct)) continue;
+    const found=gives(own.build,estimate,then,official);
+    if (found && theirs.some(({m,lists})=>lists.some(x=>x.moved===then.moved && gives(m.build,m.result!.estimate!,x,m.power!))))
+      return {...found,changed:['gems','roster'],shared:true};
+  }
+  return null;
+}
+
 /**
  * The character page mixes data of different moments: equipment and gems are live, while the
  * official CP stays as it was at the last sync. This looks for a moment of the same roster that
@@ -201,6 +239,14 @@ function otherBooks(build:Build, mates:readonly Mate[]): {books:Books;steps:numb
  */
 export function recordedMoment(own:Mate, mates:readonly Mate[], official:number): RecordedMoment | null {
   const estimate=own.result?.estimate ?? own.result?.guess, {build}=own;
+  const together=mates.find(m=>m.moment?.shared)?.moment;
+  if (together && own.result && estimate) {
+    // The bonuses that everyone seemed to have are not those of the roster. The rest starts from the right ones.
+    const {baseBp,mainPct}=together.state, today={...estimate,baseBp,mainPct};
+    const then=sharedGems(own,mates,estimate,official) ?? recordedMoment({...own,result:{...own.result,estimate:today},alone:undefined},
+      mates.map(m=>m.moment ? {...m,moment:{...m.moment,shared:undefined}} : m),official);
+    return then && {...then,shared:true};
+  }
   type Option<T>={value:T; cost:number; change?:RecordChange};
   const states:Option<HiddenState>[]=estimate ? [{value:estimate,cost:0}] : [];
   const shown=own.offsets ? petEffect(own.offsets)?.value ?? 0 : 0;
@@ -215,6 +261,10 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
     if (e && other(e))
       states.push({value:e,cost:estimate ? 2 : 0,change:estimate ? 'roster' : undefined});
   }
+  // Bonuses that the record of a sibling names. Its record can be as old as this one.
+  const past:HiddenState[]=[];
+  for (const {moment} of mates) if (moment && !moment.fitted && moment.changed.includes('roster') && other(moment.state) && past.push(moment.state))
+    states.push({value:moment.state,cost:estimate ? 2 : 0,change:estimate ? 'roster' : undefined});
   const stats:Option<number>[]=[{value:build.stats,cost:0}];
   if (own.offsets && staleStats(own.offsets)) for (const mate of mates) {
     if (mate.offsets && !staleStats(mate.offsets) && !stats.some(s=>s.value===mate.build.stats))
@@ -313,7 +363,7 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
     for (const {gems:list,steps} of sets) for (const e of bases) {
       const reading=ap && explain(ap,{main:e.main,total:e.baseBp+100,mainPct:e.mainPct},sum(list)-now);
       if (!reading || reading.score<READABLE) continue;
-      const same=known.some(k=>k.baseBp===e.baseBp && k.mainPct===e.mainPct);
+      const same=known.some(k=>!past.includes(k) && k.baseBp===e.baseBp && k.mainPct===e.mainPct);
       attempt(1+steps+Number(!same)/2-reading.score/8,{...build,gems:list},{...e,statBonus:reading.loss},['gems',same ? undefined : 'roster']);
     }
   }
@@ -379,7 +429,10 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
   if (!best) for (const {main,weapon,amplification,steps} of own.refines ?? []) for (const e of known) for (const statBonus of new Set([e.statBonus,e.statBonus%175 ? e.statBonus-160 : e.statBonus+160].filter(n=>n>=0)))
     attempt(3+steps/4+Number(statBonus!==e.statBonus),{...build,main:build.main+main,weapon:build.weapon+weapon,amplification:build.amplification+amplification},
       {...e,statBonus},['gear',statBonus===e.statBonus ? undefined : 'pet']);
-  if (best || !estimate) return best;
+  const found=best as RecordedMoment | null;
+  const all=estimate && (!found || (found.changed.includes('gems') && found.changed.includes('roster'))) ?
+    sharedGems(own,mates,estimate,official) : null;
+  if (all || found || !estimate) return all ?? found;
   // Whoever wears an orb of this season, or one with next to no paradise power, has just changed it. Those characters
   // miss by what an earlier orb adds and never the other way, and fit as soon as their record is renewed.
   if (own.orbFlat || (build.fixed>NEW_ORB && build.fixed<NEW_ORB+ORB_GAIN)) {

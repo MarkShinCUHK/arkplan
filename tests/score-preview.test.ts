@@ -214,6 +214,38 @@ test("보석을 바꾸기 전 기록으로 확인되면 지금 보석으로 계�
   assert.equal(withRosterEvidence({...p,power:official},[],{whole:true}).recorded,undefined);
 });
 
+test("원정대가 같은 보석을 함께 올린 뒤에는 형제 기록으로 오늘의 동료 보너스를 바로잡는다",()=>{
+  // Everyone was recorded with one gem a level lower, and shows AP of that time beside the gems of today.
+  const {build,state}=scoreModel(support())!, today={...state,baseBp:state.baseBp+20};
+  const before=(b:typeof build)=>({...b,gems:b.gems.map((g,i)=>i===0 ? {level:8,basePct:.8} : g)});
+  const drawn=(name:string,weapon=0)=>{
+    const p={...support(),name};
+    p.gear=p.gear.map(g=>g.id===0 ? {...g,attack:g.attack+weapon} : g);
+    const shown=evaluateBuild(before({...build,weapon:build.weapon+weapon}),today);
+    p.combat!.profileBaseAttackPower=Math.floor(shown.basic);
+    p.combat!.profileAttackPower=Math.floor(shown.basic*1.0135);
+    p.power=shown.power;
+    return p;
+  };
+  const p=drawn("나"), read=withRosterEvidence(p,[drawn("둘",9000),drawn("셋",18000)],{whole:true});
+  assert.deepEqual(read.recorded,{power:p.power,changed:["보석"]});
+  assert.equal(scoreModel(read)?.state.baseBp,today.baseBp);
+  assert.equal(read.power,evaluateBuild(build,today).power);
+});
+
+test("동료가 없던 때의 기록은 지금 상태로 계산하고, 더 많던 때의 기록은 공식값을 그대로 둔다",()=>{
+  const {build,state,before}=scoreModel(support())!, mates=["둘","셋"].map(name=>({...support(),name}));
+  const cp=(baseBp:number)=>evaluateBuild(build,{...state,baseBp}).power;
+  const read=(power:number)=>withRosterEvidence({...support(),name:"나",power},mates,{whole:true});
+  // Basic attack of the companions is 0.44% today. The pet book gives the other 1%.
+  assert.equal(state.baseBp,44);
+  const older=read(cp(0));
+  assert.deepEqual([older.power,older.recorded],[before.power,{power:cp(0),changed:["동료 · 펫"]}]);
+  // Companions never leave, so a record with more of them is not an earlier one.
+  const more=read(cp(96));
+  assert.deepEqual([more.power,more.recorded],[cp(96),undefined]);
+});
+
 test("형제와 다른 날 기록된 캐릭터는 공식 전투력까지 맞으면 자기 기록으로 읽는다",()=>{
   const {build,state:now}=scoreModel(support())!, then={...now,main:now.main-90,baseBp:-66,mainPct:0};
   const draw=(name:string,state:typeof now)=>{
