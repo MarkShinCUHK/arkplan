@@ -1,5 +1,11 @@
+import { cookies } from "next/headers";
 import GrowthPlanner from "./growth/planner";
 
-export default function Home() {
-  return <GrowthPlanner />;
+type Query = Record<string, string | string[] | undefined>;
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
+
+export default async function Home({ searchParams }: { searchParams: Promise<Query> }) {
+  const { name, tool } = await searchParams;
+  const night = (await cookies()).get("arkplan-theme")?.value === "dark";
+  return <GrowthPlanner link={{ name: first(name), tool: first(tool) }} night={night} />;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers2, Layers3, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
 import { Modal, ModelLink, power } from "./shared";
 import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, PowerSteps } from "./goal";
@@ -17,6 +17,11 @@ import type { Snapshot } from "@/lib/growth/types";
 import { Dashboard } from "./dashboard";
 import { Opening } from "./opening";
 import s from "./planner.module.css";
+
+// A cookie, so the server can draw the first screen in the right theme.
+function saveTheme(dark: boolean) {
+  document.cookie = `arkplan-theme=${dark ? "dark" : "light"}; path=/; max-age=31536000; samesite=lax`;
+}
 
 const noticeKey = "arkplan-notice-dealer-score-v1";
 
@@ -46,9 +51,7 @@ function syncUrlWith(next: ViewId, charName?: string, replace = false) {
   else window.history.pushState(null, "", target);
 }
 
-function viewFromUrl(hasName: boolean): ViewId {
-  if (typeof window === "undefined") return "home";
-  const key = new URLSearchParams(window.location.search).get("tool");
+function viewFrom(key: string | null, hasName: boolean): ViewId {
   if (key === "gems" || key === "grid" || key === "infuse" || key === "polish" || key === "craft") return key;
   if (key === "refine") return "main";
   return hasName ? "main" : "home";
@@ -122,23 +125,24 @@ function Basis({ onClose }: { onClose: () => void }) {
 
 type Loaded = { data: Snapshot; goal: Goal; version: number };
 
-export default function GrowthPlanner() {
-  const [dark, setDark] = useState(false);
+/** `link` is what the address names, so the server already draws that screen instead of the home screen. */
+export default function GrowthPlanner({ link, night }: { link: { name: string; tool: string }; night: boolean }) {
+  const linked = viewFrom(link.tool, !!link.name);
+  const [dark, setDark] = useState(night);
   const [info, setInfo] = useState(false);
   const [notice, setNotice] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(link.name);
   const [loaded, setLoaded] = useState<Loaded>();
   const [goal, setGoal] = useState(initialGoal);
-  const [busy, setBusy] = useState(false);
-  // The character named in the link, until its first load finishes.
-  const [opening, setOpening] = useState("");
-  const firstLoad = useRef<AbortController>(null);
+  const [busy, setBusy] = useState(!!link.name);
+  // The character the address names, until it has loaded.
+  const [opening, setOpening] = useState(link.name);
   const [composing, setComposing] = useState(false);
-  const [view, setView] = useState<ViewId>("home");
-  const [polish, setPolish] = useState<{ slot?: number; line?: number }>();
+  const [view, setView] = useState<ViewId>(linked);
+  const [polish, setPolish] = useState<{ slot?: number; line?: number } | undefined>(linked === "polish" ? {} : undefined);
   const [refining, setRefining] = useState(initialRefining);
-  const [tool, setTool] = useState<{ slot?: number; phase?: number; version: number }>();
+  const [tool, setTool] = useState<{ slot?: number; phase?: number; version: number } | undefined>(linked === "infuse" ? { version: 1 } : undefined);
   const { check, verify } = useCharacterCheck(name.trim(), composing);
   const profile = check?.status === "ready" ? check.data.profile : undefined;
   const invalid = !loaded && belowCurrent(goal, profile?.power);
@@ -157,65 +161,82 @@ export default function GrowthPlanner() {
     syncUrlWith(id === "refine" ? "main" : id, named);
   }
 
+  function stopOpening() {
+    if (!opening) return;
+    setOpening("");
+    setBusy(false);
+  }
+
   function goHome() {
-    firstLoad.current?.abort();
+    stopOpening();
     setLoaded(undefined);
     setView("home");
     syncUrlWith("home", undefined);
   }
 
+  // Shares its request with the name check, so an address reads the character once.
+  const openNamed = useEffectEvent(async (signal: AbortSignal) => {
+    const result = await verify(true);
+    if (signal.aborted) return;
+    setBusy(false);
+    setOpening("");
+    if (result?.status !== "ready") {
+      setView("home");
+      syncUrlWith("home", undefined, true);
+      return;
+    }
+    setLoaded({ data: result.data, goal: initialGoal, version: 1 });
+    setView(prev => prev === "home" ? "main" : prev);
+  });
+
   useEffect(() => {
-    let cancelled = false;
+    if (!opening) return;
     const controller = new AbortController();
-    firstLoad.current = controller;
+    const timer = setTimeout(() => void openNamed(controller.signal));
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [opening]);
+
+  // Back and forward: the address decides which character and which menu are shown.
+  const followAddress = useEffectEvent(() => {
     const params = new URLSearchParams(window.location.search);
-    const initialName = params.get("name")?.trim() ?? "";
-    const initial = viewFromUrl(!!initialName);
+    const target = params.get("name")?.trim() ?? "";
+    const next = viewFrom(params.get("tool"), !!target);
+    if (next === "infuse") setTool(prev => prev ?? { version: 1 });
+    if (next === "polish") setPolish(prev => prev ?? {});
+    if (!target) {
+      stopOpening();
+      setLoaded(undefined);
+    } else if (target !== named) {
+      setLoaded(undefined);
+      setRefining(initialRefining);
+      setName(target);
+      setOpening(target);
+      setBusy(true);
+    }
+    setView(next);
+  });
+
+  useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try {
-        setDark(localStorage.getItem("arkplan-theme") === "dark");
+        // The theme used to be kept in this browser only.
+        const kept = localStorage.getItem("arkplan-theme");
+        if (kept) {
+          setDark(kept === "dark");
+          saveTheme(kept === "dark");
+          localStorage.removeItem("arkplan-theme");
+        }
         setHidden(localStorage.getItem(noticeKey) === "hide");
       } catch {
         setHidden(false);
       }
-      if (initial !== "home") {
-        if (initial === "infuse") setTool({ version: 1 });
-        if (initial === "polish") setPolish({});
-        setView(initial);
-      }
-      if (initialName) {
-        setName(initialName);
-        setOpening(initialName);
-        setBusy(true);
-        fetch("/api/growth?name=" + encodeURIComponent(initialName), { signal: controller.signal })
-          .then(async res => {
-            const payload = await res.json() as Snapshot | { error?: string };
-            if (cancelled) return;
-            if (!res.ok || !("profile" in payload) || !payload.profile?.power) {
-              setView("home");
-              syncUrlWith("home", undefined, true);
-              return;
-            }
-            setLoaded({ data: payload, goal: initialGoal, version: 1 });
-            setView(prev => prev === "home" ? "main" : prev);
-          })
-          .catch(() => { if (!cancelled) setView("home"); })
-          .finally(() => { if (!cancelled) { setBusy(false); setOpening(""); } });
-      }
     });
-    const onPop = () => {
-      const popParams = new URLSearchParams(window.location.search);
-      const popName = popParams.get("name")?.trim() ?? "";
-      const next = viewFromUrl(!!popName);
-      if (next === "infuse") setTool(prev => prev ?? { version: 1 });
-      if (next === "polish") setPolish(prev => prev ?? {});
-      if (!popName) setLoaded(undefined);
-      setView(next);
-    };
+    const onPop = () => followAddress();
     window.addEventListener("popstate", onPop);
     return () => {
-      cancelled = true;
-      controller.abort();
       cancelAnimationFrame(frame);
       window.removeEventListener("popstate", onPop);
     };
@@ -307,7 +328,7 @@ export default function GrowthPlanner() {
             <button className={s.icon} title={dark ? "라이트 모드" : "다크 모드"}
               aria-label={dark ? "라이트 모드" : "다크 모드"} onClick={() => {
                 setDark(!dark);
-                try { localStorage.setItem("arkplan-theme", dark ? "light" : "dark"); } catch { /* session only */ }
+                saveTheme(!dark);
               }}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button>
           </nav>
         </div>
