@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
-import { ArrowRight, Check, ChevronRight, LayoutGrid, Plus, TableProperties } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Flag, Gift, LayoutGrid, Plus, TableProperties } from "lucide-react";
 import { groupGems, type Line } from "@/lib/growth/gem-groups";
 import { total } from "@/lib/growth/plan";
 import { materialReach } from "@/lib/growth/route";
+import { nextGoals } from "@/lib/growth/thresholds";
 import { slots, type Equipment, type Kind } from "@/lib/growth/types";
 import { AddButton, Details, KindIcon, Missed, NameLink, PendingStages, PlanBar, PowerNote, StageModes, Words } from "./look-shared";
 import { Comparisons, GemsView, GridView } from "./dashboard-parts";
@@ -141,9 +142,13 @@ export function BoardResult({ d }: { d: DashboardView }) {
             <PowerNote d={d} />
             {plan.gain > 0 && <div className={c.after}><ArrowRight size={16} />계획대로 하면 <b>{power(plan.power)}</b></div>}
             {next && <button type="button" className={c.aim} aria-pressed={target === next.cut} onClick={() => aim(next.cut)}>
-              <span>{next.label}까지 <b>{num(Math.ceil(next.cut - p.power))}</b></span>
+              <span>{next.label} <b>{num(next.cut)}</b><em>{num(Math.ceil(next.cut - p.power))} 남음</em></span>
               <small>{target === next.cut ? d.unreachable ? "골드만으로는 닿지 않습니다" : "가장 싼 조합을 표시했습니다" : "눌러서 가장 싼 조합 찾기"}</small>
             </button>}
+            <ul className={c.cuts}>{nextGoals(p.power).filter(g => g.cut !== next?.cut).map(g => <li key={g.kind + g.cut}>
+              <button type="button" aria-pressed={target === g.cut} title={g.label + "까지 가장 싼 조합 찾기"} onClick={() => aim(g.cut)}>
+                {g.kind === "entry" ? <Flag size={13} /> : <Gift size={13} />}<span>{g.label} <b>{num(g.cut)}</b></span><small>{num(Math.ceil(g.cut - p.power))} 남음</small>
+              </button></li>)}</ul>
             <PowerSteps current={p.power} goal={d.goal} change={g => { d.changeGoal(g); d.setAuto(true); }} brief />
             {reach && <p className={c.reach}>각인 슬롯과 연마만 모두 끝내면 {power(reach.power)}</p>}
           </div>
