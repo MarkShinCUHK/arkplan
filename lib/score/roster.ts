@@ -1,4 +1,4 @@
-// Generated from lostark-score 50888d65ce06e0250105495952dd8d3539133e86 by scripts/sync-score.mjs
+// Generated from lostark-score 4696260115c7a7ff0b89cc004cb325aa74386202 by scripts/sync-score.mjs
 import { gridParts, ownMain, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 
@@ -376,13 +376,18 @@ function span(x:Prepared, r:Prepared['list'][number], total:number, mainPct:numb
   return from<=to ? [from,to] : null;
 }
 
-/** The likeliest reading of a display at one roster state. gemPct is added to what the gems of the build give. */
-export function explain(x:Prepared, c:Cell, gemPct=0): Prepared['list'][number]|null {
+/**
+ * The likeliest reading of a display at one roster state. gemPct is added to what the gems of the build give.
+ * spare is how many points the main stat of the state may be off.
+ */
+export function explain(x:Prepared, c:Cell, gemPct=0, spare=0): Prepared['list'][number]|null {
   let hit:Prepared['list'][number]|null=null;
   for (const r of x.list) {
     const fit=span(x,r,c.total,c.mainPct,gemPct);
-    if (!fit || c.main<fit[0]-EDGE || c.main>fit[1]+EDGE) continue;
-    const base=r.score+dropped(r,c.total), score=c.main<fit[0] || c.main>fit[1] ? base+priors.edge : base;
+    if (!fit) continue;
+    const from=fit[0]-spare, to=fit[1]+spare;
+    if (c.main<from-EDGE || c.main>to+EDGE) continue;
+    const base=r.score+dropped(r,c.total), score=c.main<from || c.main>to ? base+priors.edge : base;
     if (!hit || score>hit.score) hit={...r,score};
   }
   return hit;

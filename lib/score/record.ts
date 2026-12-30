@@ -1,4 +1,4 @@
-// Generated from lostark-score 50888d65ce06e0250105495952dd8d3539133e86 by scripts/sync-score.mjs
+// Generated from lostark-score 4696260115c7a7ff0b89cc004cb325aa74386202 by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
@@ -378,14 +378,11 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
       if (bases.some(e=>(explain(ap,{main:e.main,total:e.baseBp+100,mainPct:e.mainPct},bp/100)?.score ?? -Infinity)>=READABLE))
         for (const list of adjacent(bp)) sets.push({gems:list,steps:1.5});
     for (const {gems:list,steps} of sets) for (const e of bases) {
-      if (!ap) break;
       // The siblings name the main stat to a point or two, and AP of another day can sit just past that.
-      const read=(main:number)=>explain(ap,{main,total:e.baseBp+100,mainPct:e.mainPct},sum(list)-now);
-      const main=[e.main,e.main-1,e.main+1,e.main-2,e.main+2].find(m=>(read(m)?.score ?? -Infinity)>=READABLE);
-      if (main==null) continue;
-      const reading=read(main)!;
+      const reading=ap && explain(ap,{main:e.main,total:e.baseBp+100,mainPct:e.mainPct},sum(list)-now,2);
+      if (!reading || reading.score<READABLE) continue;
       const same=known.some(k=>!past.includes(k) && k.baseBp===e.baseBp && k.mainPct===e.mainPct);
-      attempt(1+steps+Number(!same)/2-reading.score/8,{...build,gems:list},{...e,main,statBonus:reading.loss},['gems',same ? undefined : 'roster']);
+      attempt(1+steps+Number(!same)/2-reading.score/8,{...build,gems:list},{...e,statBonus:reading.loss},['gems',same ? undefined : 'roster']);
     }
   }
   // A gem of the grid was swapped since. AP names its attack level, official CP the rest.
