@@ -156,13 +156,17 @@ test("원정대원의 공격력이 한 명으로 정하지 못한 주스탯을 �
     p.combat!.profileBaseAttackPower=basic; p.combat!.profileAttackPower=attack;
     return p;
   };
+  const withPower=(p:ReturnType<typeof support>,power:number)=>({...p,power});
   const p=member("하나",16208,539553,546837,5027.15), other=member("둘",90000,551344,558787,5134.02);
   assert.equal(usesRoster(p),true);
-  assert.equal(scoreModel(p)?.state.main,2493);
-  assert.equal(scoreModel(p)?.before.power,5027.14);
-  const joint=withRosterEvidence(p,[other]);
+  // One display leaves 2493 and 2494 open. The official power picks the one that gives its last digit.
+  assert.equal(scoreModel(p)?.state.main,2494);
+  assert.equal(scoreModel(p)?.before.power,p.power);
+  // Without that figure the sibling is needed.
+  const elsewhere=withPower(p,5031), joint=withRosterEvidence(elsewhere,[other]);
+  assert.equal(scoreModel(elsewhere)?.state.main,2493);
   assert.equal(scoreModel(joint)?.state.main,2494);
-  assert.equal(scoreModel(joint)?.before.power,p.power);
+  assert.equal(scoreModel(joint)?.before.power,5027.15);
   // Nothing new to learn keeps the same object, so the page does not recompute.
   assert.equal(withRosterEvidence(joint,[other]),joint);
   // A sibling that logged in after the roster went up a level still belongs to it.

@@ -1,4 +1,4 @@
-// Generated from lostark-score 9dff14921b0faa26a22cf99b3e093b5263df210a by scripts/sync-score.mjs
+// Generated from lostark-score 50888d65ce06e0250105495952dd8d3539133e86 by scripts/sync-score.mjs
 import { BUILD_RULES as rules } from './buildRules';
 import type { RoleCohort } from './types';
 
@@ -118,7 +118,8 @@ export function evaluateBuild(build:Build, state:HiddenState) {
   if (build.gems.length>11 || build.books.length>5 || build.cores.length>6)
     throw new RangeError('Invalid equipment count');
   const g=gridParts(build);
-  const main=(ownMain(build)+state.main)*(1+(build.avatarPct+state.mainPct)/100);
+  // The game drops the fraction of the finished main stat, as it does for weapon power.
+  const main=Math.floor((ownMain(build)+state.main)*(100+build.avatarPct+state.mainPct)/100+1e-7);
   const weapon=Math.floor((build.weapon+g.weapon)*(1+(build.weaponPct+g.weaponPct)/100)+1e-7);
   let gemBp=0, gemPct=0;
   for (const gem of build.gems) {

@@ -5,7 +5,7 @@ import { amplification, effectValue, phase } from "./gear-values";
 import { statsByItem } from "../score/gear";
 import type { Roll } from "./infusion";
 import {
-  borrowedState, cardStats, evaluateBuild, healthEvidence, infusionBp, missingStatBonus, petEffect, petInactive, petStatAbsent, PET_STATS,
+  borrowedState, cardStats, evaluateBuild, exactState, healthEvidence, infusionBp, missingStatBonus, petEffect, petInactive, petStatAbsent, PET_STATS,
   profileVitality, recordedMoment, resolveRoster, splitBase, staleStats, youngCards, type Build, type HiddenState, type Mate, type ProfileEvidence
 } from "../score/experimental";
 import { BUILD_RULES } from "../score/buildRules";
@@ -135,6 +135,8 @@ type Reading = { ambiguous:false; auto:Projection; stale?:Omit<Stale,"power"> } 
 
 // A pet is worth over 2% of power, so a reading this close to the official figure settles it.
 const petMatch=.003;
+/** Whether two figures of two decimals are the same one. */
+const same=(a:number,b:number)=>Math.abs(a-b)<.005;
 
 /** The pet reading that reproduces the official power, for a profile that displays no pet stat. */
 function petFromPower(p:Profile, input:ProfileEvidence, estimate:HiddenState): HiddenState | null {
@@ -149,7 +151,7 @@ function petFromPower(p:Profile, input:ProfileEvidence, estimate:HiddenState): H
   if (best.error<=petMatch) return best.state;
   // Some rosters have a lesser pet. So many values need an exact match.
   return PET_STATS.map(pet=>({...estimate,statBonus:cards+pet}))
-    .find(state=>Math.abs(evaluateBuild(input.build,state).power-p.power)<.0101) ?? null;
+    .find(state=>exactState(input.build,state,p.power)) ?? null;
 }
 
 /** What a character shows, with its official power, orb and earlier refines, which only name the moment of a record. */
@@ -167,7 +169,7 @@ function record(p:Profile, inputs:Sibling[], results:ReturnType<typeof resolveRo
   for (const mate of mates) {
     const state=mate.result!.estimate ?? mate.result!.guess;
     try {
-      if (state && Math.abs(evaluateBuild(mate.build,state).power-mate.power!)<.0101) continue;
+      if (state && exactState(mate.build,state,mate.power!)) continue;
     } catch (err) {
       // A sibling with something unknown on still shares its bonuses, but its own record says nothing.
       if (err instanceof RangeError) continue;
@@ -223,18 +225,22 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
     if (!input) return null;
     const inputs=[input,...others].map(e=>({...e,collectibles})), results=resolveRoster(inputs,whole);
     const [result]=results, {estimate}=result;
-    const project=(state:HiddenState)=>({build:input.build,state,before:evaluateBuild(input.build,state)});
+    // AP leaves the main stat of the roster open by a few points. The official power settles which one it is.
+    const project=(read:HiddenState)=>{
+      const state=exactState(input.build,read,p.power) ?? read;
+      return {build:input.build,state,before:evaluateBuild(input.build,state)};
+    };
     if (!estimate) {
       // The displays leave more than one answer. A moment of the siblings that gives the official power picks one.
       const then=others.length ? record(p,inputs,results) : null;
       if (!then || then.fitted) return null;
       const auto=project(then.state), changed=otherGear(then,!!result.gemsHeld);
-      if (Math.abs(auto.before.power-p.power)<.0101) return {ambiguous:false,auto};
+      if (same(auto.before.power,p.power)) return {ambiguous:false,auto};
       return changed && {ambiguous:false,stale:{changed},auto};
     }
     const settled=petFromPower(p,input,estimate);
     const near=(state:HiddenState)=>Math.abs(evaluateBuild(input.build,state).power-p.power)<=p.power*petMatch;
-    const exact=(state:HiddenState|null)=>!!state && Math.abs(evaluateBuild(input.build,state).power-p.power)<.0101;
+    const exact=(state:HiddenState|null)=>!!state && !!exactState(input.build,state,p.power);
     const own=others.length && !exact(settled ?? estimate) ? ownDay(p,{...input,collectibles},exact) : null;
     if (own) return {ambiguous:false,auto:project(own)};
     if ((others.length || whole) && !exact(settled ?? estimate)) {
@@ -272,8 +278,8 @@ function borrowed(p:Profile, others:Sibling[], {collectibles}:RosterFacts): Read
     const found=borrowedState({build:normalized(p,input),offsets:statOffsets(p,input.combatStats!)},
       others.map((e,i)=>({build:e.build,offsets:e.offsets,result:results[i]})));
     if (!found) return null;
-    const before=evaluateBuild(found.build,found.state);
-    return Math.abs(before.power-p.power)<=p.power*petMatch ? {ambiguous:false,auto:{...found,before}} : null;
+    const state=exactState(found.build,found.state,p.power) ?? found.state, before=evaluateBuild(found.build,state);
+    return Math.abs(before.power-p.power)<=p.power*petMatch ? {ambiguous:false,auto:{...found,state,before}} : null;
   } catch (err) {
     if (err instanceof RangeError) return null;
     throw err;
@@ -355,7 +361,7 @@ function reading(p: Profile) {
 /** Whether today's build gives the official power, so more siblings have nothing to add. */
 export function matchesOfficial(p: Profile) {
   const model=scoreModel(p);
-  return !!model && !p.recorded && !needsPetChoice(p) && Math.abs(model.before.power-p.power)<.0101;
+  return !!model && !p.recorded && !needsPetChoice(p) && same(model.before.power,p.power);
 }
 
 /** Permanent roster bonuses that the solver read from attack power, or null without a solution. cards is the representative effect in %. */
@@ -364,7 +370,7 @@ export function hiddenBonuses(p: Profile) {
   if (!model) return null;
   const {main,baseBp,mainPct,cards=BUILD_RULES.fullCards}=model.state;
   // Only official power shows the card effect, and only when everything else fits to the cent.
-  const settled=Math.abs(model.before.power-p.power)<.0101;
+  const settled=same(model.before.power,p.power);
   return {main,base:baseBp+100,mainPct,split:splitBase(model.state),cards:settled ? cards : null};
 }
 

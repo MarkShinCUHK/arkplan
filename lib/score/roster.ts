@@ -1,4 +1,4 @@
-// Generated from lostark-score 9dff14921b0faa26a22cf99b3e093b5263df210a by scripts/sync-score.mjs
+// Generated from lostark-score 50888d65ce06e0250105495952dd8d3539133e86 by scripts/sync-score.mjs
 import { gridParts, ownMain, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 
@@ -363,11 +363,15 @@ const dropped=(r:Reading,total:number)=>
 function span(x:Prepared, r:Prepared['list'][number], total:number, mainPct:number, gemPct=0): [number,number]|null {
   if (r.asleep>total || (r.noGene && mainPct)) return null;
   const pct=r.asleep ? total-r.asleep : total, main=(r.asleep ? 0 : mainPct)+x.b.avatarPct+r.u;
-  const mult=x.amp*(1+(x.pct+gemPct+pct/100)/100), scale=6/((1+main/100)*r.weapon);
-  const inv=(ap:number)=>scale*(ap/mult-x.b.flat)**2-ownMain(x.b)-r.dm+(r.loss>=175?350:0);
-  let from=Math.ceil(inv(x.lo)), to=Math.floor(inv(x.hi));
+  const mult=x.amp*(1+(x.pct+gemPct+pct/100)/100);
+  // The finished main stat is whole, so the display allows whole values of it only, and each covers what rounds down to it.
+  const inv=(ap:number)=>6/r.weapon*(ap/mult-x.b.flat)**2;
+  const own=(whole:number)=>whole*100/(100+main)-ownMain(x.b)-r.dm+(r.loss>=175?350:0);
+  let low=Math.ceil(inv(x.lo)), high=Math.floor(inv(x.hi));
   // Both displays together can pin AP between two whole main stats. That is still a match.
-  if (from>to) from=to=Math.round((inv(x.lo)+inv(x.hi))/2);
+  if (low>high) low=high=Math.round((inv(x.lo)+inv(x.hi))/2);
+  let from=Math.ceil(own(low)-1e-6), to=Math.ceil(own(high+1)-1e-6)-1;
+  if (from>to) from=to=Math.round((own(low)+own(high+1))/2);
   from=Math.max(H0,from); to=Math.min(H1,to);
   return from<=to ? [from,to] : null;
 }

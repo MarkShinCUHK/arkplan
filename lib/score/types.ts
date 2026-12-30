@@ -1,4 +1,4 @@
-// Generated from lostark-score 9dff14921b0faa26a22cf99b3e093b5263df210a by scripts/sync-score.mjs
+// Generated from lostark-score 50888d65ce06e0250105495952dd8d3539133e86 by scripts/sync-score.mjs
 export type RoleCohort = 'dealer' | 'supporter';
 export type CouplingMode = 'base_atk_pct' | 'multiplicative' | 'additive_cp';
 export type BaseAttackRounding = 'none' | 'floor_int';

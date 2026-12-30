@@ -1,11 +1,11 @@
-// Generated from lostark-score 9dff14921b0faa26a22cf99b3e093b5263df210a by scripts/sync-score.mjs
+// Generated from lostark-score 50888d65ce06e0250105495952dd8d3539133e86 by scripts/sync-score.mjs
 // 2026-12-23 Part 2, experimental. Values in basis points unless noted.
 export const BUILD_RULES = {
   // Dec 27: empirical weights for ambiguous AP inversions, not damage bonuses.
   roster: {
     feastVitality: 6000,
     feastWeapon: 1800,
-    displaySlack: .03,
+    displaySlack: .01,
     mainSd: 45,
     outlier: -9,
     keep: 8,
@@ -67,10 +67,12 @@ export const BUILD_RULES = {
     reading: {main4:-1,main5:-3,weapon1800:-1.6,weapon2400:-3.2,main3000:-4.5, main12000:-5,both:-5,unlikely:-5,
       petOff:-1,partialGene:-3,contradiction:-6},
   },
-  scale70: .0006469059 * 1.18,
+  // From 11,359 level 70 characters whose attack and official power must both come out to the last digit for one
+  // whole main stat: 11,323 do with this value, and it is good to about 1 in 10^8.
+  scale70: .00076334907,
   // Relative to level 70. The factor moves every five levels, the main stat every level.
   // Below 60 the steps are narrower: 56 equals 57 and 58 equals 59. Each was seen on one or two characters.
-  levelBand: {50:.38913, 54:.510729, 56:.612091, 57:.612091, 58:.76511, 59:.76511, 60:.91587, 65:.957637, 70:1} as Record<number,number>,
+  levelBand: {50:.38913, 54:.510729, 56:.612091, 57:.612091, 58:.76511, 59:.76511, 60:.915874, 65:.95764, 70:1} as Record<number,number>,
   mainPerLevel: 5,
   // Settled by exact builds per role: full is 15% + 0.75% a step, none adds nothing.
   // A name absent from a role has no exact observation there and is unsupported.

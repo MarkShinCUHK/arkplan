@@ -1,4 +1,4 @@
-// Generated from lostark-score 9dff14921b0faa26a22cf99b3e093b5263df210a by scripts/sync-score.mjs
+// Generated from lostark-score 50888d65ce06e0250105495952dd8d3539133e86 by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
@@ -38,8 +38,25 @@ export interface Mate {
   refines?:readonly {main:number; weapon:number; amplification:number; steps:number}[];
 }
 
-/** Official CP has two decimals, and the last one can round either way. */
-const EXACT=.0101;
+/** Official CP has two decimals. Anything less than half of the last one is the same figure. */
+const SAME=.005;
+/** Three points of main stat move CP by less than this, even for the strongest characters. */
+const REACH=.15;
+/** AP is shown without its fraction, which leaves the main stat of a roster open by a few points. */
+const MAIN_STEPS=[0,-1,1,-2,2,-3,3];
+
+/**
+ * The state that gives the official CP to the last digit, or null. Only the main stat may move, by up to three
+ * points. A state that already fits is returned as it is.
+ */
+export function exactState(build:Build, state:HiddenState, official:number): HiddenState | null {
+  for (const by of MAIN_STEPS) {
+    const then=by ? {...state,main:state.main+by} : state, off=Math.abs(evaluateBuild(build,then).power-official);
+    if (off<SAME) return then;
+    if (off>REACH) return null;
+  }
+  return null;
+}
 const COMPANIONS=[...BUILD_RULES.roster.companion.keys()];
 /** One or two companions a step further or back. */
 const STEPS=[6,10,20,-6,-10,-20];
@@ -213,10 +230,10 @@ function sharedGems(own:Mate, mates:readonly Mate[], estimate:HiddenState, offic
     return nearby(build.gems).map(({gems,steps})=>({gems,steps,moved:sumBp(gems)-now})).filter(x=>x.moved);
   };
   const gives=(build:Build,state:HiddenState,{gems,moved}:Then,power:number)=>{
-    const then={...state,baseBp:state.baseBp-moved};
+    const then={...build,gems};
     try {
-      const at=evaluateBuild({...build,gems},then);
-      return Math.abs(at.power-power)<=EXACT ? {build:{...build,gems},state:then,power:at.power} : null;
+      const at=exactState(then,{...state,baseBp:state.baseBp-moved},power);
+      return at && {build:then,state:at,power};
     } catch { return null; }
   };
   const theirs=same.map(m=>({m,lists:lists(m.build)}));
@@ -298,11 +315,11 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
   let best:RecordedMoment|null=null, least=Infinity;
   const attempt=(cost:number, then:Build, state:HiddenState, changes:(RecordChange|undefined)[])=>{
     if (cost>=least) return;
-    let power:number;
-    try { ({power}=evaluateBuild(then,state)); } catch { return; }
-    if (Math.abs(power-official)>EXACT) return;
+    let at:HiddenState|null;
+    try { at=exactState(then,state,official); } catch { return; }
+    if (!at) return;
     least=cost;
-    best={build:then,state,power,changed:[...new Set(changes.filter(c=>c!=null))]};
+    best={build:then,state:at,power:official,changed:[...new Set(changes.filter(c=>c!=null))]};
   };
   for (const s of states) for (const [i,statBonus] of bonuses.entries()) for (const t of stats) for (const g of gems)
     attempt(s.cost+Number(i>0)+t.cost+g.cost,{...build,stats:t.value,gems:g.value},{...s.value,statBonus},
@@ -339,7 +356,7 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
     attempt(2.5+Number(statBonus!==e.statBonus),{...build,flat:build.flat-own.orbFlat},{...e,statBonus},['orb',statBonus===e.statBonus ? undefined : 'pet']);
   // Gems that are not listed were named by their total alone, and other lists add up to the same total.
   if (estimate && own.result?.gemsHeld) for (const list of sameTotal(own.result.gemsHeld))
-    for (const main of [0,-1,1,-2,2,-3,3]) attempt(2+Math.abs(main)/20,{...build,gems:list},{...estimate,main:estimate.main+main},['gems']);
+    attempt(2,{...build,gems:list},estimate,['gems']);
   // A display without cards does not say how many there are. 175 is the finished collection.
   if (estimate && own.profile && own.profile.missingStats>=175) {
     const assumed=youngCards(own.profile);
@@ -361,10 +378,14 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
       if (bases.some(e=>(explain(ap,{main:e.main,total:e.baseBp+100,mainPct:e.mainPct},bp/100)?.score ?? -Infinity)>=READABLE))
         for (const list of adjacent(bp)) sets.push({gems:list,steps:1.5});
     for (const {gems:list,steps} of sets) for (const e of bases) {
-      const reading=ap && explain(ap,{main:e.main,total:e.baseBp+100,mainPct:e.mainPct},sum(list)-now);
-      if (!reading || reading.score<READABLE) continue;
+      if (!ap) break;
+      // The siblings name the main stat to a point or two, and AP of another day can sit just past that.
+      const read=(main:number)=>explain(ap,{main,total:e.baseBp+100,mainPct:e.mainPct},sum(list)-now);
+      const main=[e.main,e.main-1,e.main+1,e.main-2,e.main+2].find(m=>(read(m)?.score ?? -Infinity)>=READABLE);
+      if (main==null) continue;
+      const reading=read(main)!;
       const same=known.some(k=>!past.includes(k) && k.baseBp===e.baseBp && k.mainPct===e.mainPct);
-      attempt(1+steps+Number(!same)/2-reading.score/8,{...build,gems:list},{...e,statBonus:reading.loss},['gems',same ? undefined : 'roster']);
+      attempt(1+steps+Number(!same)/2-reading.score/8,{...build,gems:list},{...e,main,statBonus:reading.loss},['gems',same ? undefined : 'roster']);
     }
   }
   // A gem of the grid was swapped since. AP names its attack level, official CP the rest.
@@ -412,7 +433,7 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
   }
   // A sibling that fits with the full card effect rules out another one.
   const full=mates.some(m=>m.power!=null && [m.result?.estimate,m.alone?.estimate].some(e=>{
-    try { return !!e && Math.abs(evaluateBuild(m.build,e).power-m.power!)<=EXACT; } catch { return false; }
+    try { return !!e && !!exactState(m.build,e,m.power!); } catch { return false; }
   }));
   if (!full) for (const e of [...known,...read]) for (const cards of BUILD_RULES.cardEffects) {
     if (cards===BUILD_RULES.fullCards) continue;
