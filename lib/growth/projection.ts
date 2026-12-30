@@ -5,8 +5,8 @@ import { amplification, effectValue, phase } from "./gear-values";
 import { statsByItem } from "../score/gear";
 import type { Roll } from "./infusion";
 import {
-  cardStats, evaluateBuild, healthEvidence, infusionBp, missingStatBonus, petEffect, petInactive, petStatAbsent, PET_STATS,
-  profileVitality, recordedMoment, resolveRoster, splitBase, staleStats, youngCards, type Build, type HiddenState, type ProfileEvidence
+  borrowedState, cardStats, evaluateBuild, healthEvidence, infusionBp, missingStatBonus, petEffect, petInactive, petStatAbsent, PET_STATS,
+  profileVitality, recordedMoment, resolveRoster, splitBase, staleStats, youngCards, type Build, type HiddenState, type Mate, type ProfileEvidence
 } from "../score/experimental";
 import { BUILD_RULES } from "../score/buildRules";
 import { isRelic, isWeapon, type Profile, type Upgrade } from "./types";
@@ -94,18 +94,24 @@ function earlierRefines(p:Profile, slots:NonNullable<CombatPowerInput["equipment
   });
 }
 
+/** Whether the page lists everything the build is made of. */
+function complete(p:Profile, input:CombatPowerInput) {
+  const points=p.evidence?.points;
+  return !!p.grid && !!input.arkGrid?.cores && !!input.combatStats && !!input.characterLevel && !p.gemsIncomplete &&
+    points?.length===4 && points.every(n=>n>=0) && p.gear.length===16 &&
+    !p.gear.some(g=>(g.phase>0 && !g.bare && g.effects?.length!==3) || (g.grade==="고대" && g.polish && !g.polished)) &&
+    (!input.orbSpec || [3,4,5].includes(input.orbSpec.season??0));
+}
+
+const statOffsets=(p:Profile, {crit,specialization,swiftness,prowess}:NonNullable<CombatPowerInput["combatStats"]>)=>
+  [crit,specialization,swiftness,prowess].map((x,i)=>Number(x)-100*p.evidence!.points[i]);
+
 // Only pre-change evidence enters the solver. The official CP only settles the pet, the cards and the gems of the record, see petFromPower and record.
 function evidence(p: Profile): Sibling | null {
   const info=p.evidence, input=dealer(p).base;
   const basic=input.profileBaseAttackPower, final=input.profileAttackPower;
-  if (!info || !basic || !final || !p.grid || !input.arkGrid?.cores || !input.combatStats ||
-      !input.characterLevel || p.gemsIncomplete || !info.rosterLevel || !info.baseHealth || !info.health ||
-      info.points.length!==4 || info.points.some(n=>n<0) || p.gear.length!==16 ||
-      p.gear.some(g=>(g.phase>0 && !g.bare && g.effects?.length!==3) ||
-        (g.grade==="고대" && g.polish && !g.polished)) ||
-      (input.orbSpec && ![3,4,5].includes(input.orbSpec.season??0))) return null;
-  const {crit,specialization,swiftness,prowess}=input.combatStats;
-  const offsets=[crit,specialization,swiftness,prowess].map((x,i)=>Number(x)-100*info.points[i]);
+  if (!info || !basic || !final || !info.rosterLevel || !info.baseHealth || !info.health || !complete(p,input)) return null;
+  const offsets=statOffsets(p,input.combatStats!);
   if (staleStats(offsets)) return null;
   let base=info.baseHealth, vit=0;
   for (const g of p.gear) {
@@ -149,10 +155,26 @@ function petFromPower(p:Profile, input:ProfileEvidence, estimate:HiddenState): H
 /** What a character shows, with its official power, orb and earlier refines, which only name the moment of a record. */
 type Sibling = ProfileEvidence & {power:number; orbFlat:number; refines:ReturnType<typeof earlierRefines>};
 
-/** The moment of the roster that gives the official power to the cent. */
+/**
+ * The moment of the roster that gives the official power to the cent. The siblings come first: gems, orbs and
+ * bonuses that their own records name are what this character can have been recorded with.
+ */
 function record(p:Profile, inputs:Sibling[], results:ReturnType<typeof resolveRoster>) {
-  const [own,...mates]=inputs.map((e,i)=>({build:e.build,offsets:e.offsets,result:results[i],profile:e,power:e.power,
+  const all=inputs.map((e,i):Mate=>({build:e.build,offsets:e.offsets,result:results[i],profile:e,power:e.power,
     orbFlat:e.orbFlat,refines:e.refines}));
+  const [own,...mates]=all;
+  for (const mate of mates) mate.alone=resolveRoster([mate.profile!])[0];
+  for (const mate of mates) {
+    const state=mate.result!.estimate ?? mate.result!.guess;
+    try {
+      if (state && Math.abs(evaluateBuild(mate.build,state).power-mate.power!)<.0101) continue;
+    } catch (err) {
+      // A sibling with something unknown on still shares its bonuses, but its own record says nothing.
+      if (err instanceof RangeError) continue;
+      throw err;
+    }
+    mate.moment=recordedMoment(mate,all.filter(m=>m!==mate),mate.power!) ?? undefined;
+  }
   return recordedMoment(own,mates,p.power);
 }
 type Moment = NonNullable<ReturnType<typeof record>>;
@@ -193,10 +215,17 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
   try {
     const input=evidence(p);
     if (!input) return null;
-    const inputs=[input,...others], results=resolveRoster(inputs.map(e=>({...e,collectibles})),whole);
+    const inputs=[input,...others].map(e=>({...e,collectibles})), results=resolveRoster(inputs,whole);
     const [result]=results, {estimate}=result;
-    if (!estimate) return null;
     const project=(state:HiddenState)=>({build:input.build,state,before:evaluateBuild(input.build,state)});
+    if (!estimate) {
+      // The displays leave more than one answer. A moment of the siblings that gives the official power picks one.
+      const then=others.length ? record(p,inputs,results) : null;
+      if (!then || then.fitted) return null;
+      const auto=project(then.state), changed=otherGear(then,!!result.gemsHeld);
+      if (Math.abs(auto.before.power-p.power)<.0101) return {ambiguous:false,auto};
+      return changed && {ambiguous:false,stale:{changed},auto};
+    }
     const settled=petFromPower(p,input,estimate);
     const near=(state:HiddenState)=>Math.abs(evaluateBuild(input.build,state).power-p.power)<=p.power*petMatch;
     const exact=(state:HiddenState|null)=>!!state && Math.abs(evaluateBuild(input.build,state).power-p.power)<.0101;
@@ -221,6 +250,26 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
   }
 }
 
+/**
+ * A page without attack power says nothing about the bonuses that the roster shares. What most siblings agree on
+ * stands in for it, as long as the official power bears it out.
+ */
+function borrowed(p:Profile, others:Sibling[], {collectibles}:RosterFacts): Reading | null {
+  try {
+    const input=dealer(p).base;
+    if (!others.length || input.profileBaseAttackPower || !complete(p,input)) return null;
+    const results=resolveRoster(others.map(e=>({...e,collectibles})));
+    const found=borrowedState({build:normalized(p,input),offsets:statOffsets(p,input.combatStats!)},
+      others.map((e,i)=>({build:e.build,offsets:e.offsets,result:results[i]})));
+    if (!found) return null;
+    const before=evaluateBuild(found.build,found.state);
+    return Math.abs(before.power-p.power)<=p.power*petMatch ? {ambiguous:false,auto:{...found,before}} : null;
+  } catch (err) {
+    if (err instanceof RangeError) return null;
+    throw err;
+  }
+}
+
 type Stats=NonNullable<CombatPowerInput["combatStats"]>;
 /**
  * A page can show the combat stats of another passive setup than the points it lists. What the stats show beyond
@@ -229,8 +278,7 @@ type Stats=NonNullable<CombatPowerInput["combatStats"]>;
 function freshStats(p:Profile, offsets:readonly number[], potions?:readonly (number|null)[]): Profile | null {
   const info=p.evidence, shown=p.combat?.combatStats;
   if (!info || !shown || info.points.length!==4) return null;
-  const {crit,specialization,swiftness,prowess}=shown;
-  if (!staleStats([crit,specialization,swiftness,prowess].map((x,i)=>Number(x)-100*info.points[i]))) return null;
+  if (!staleStats(statOffsets(p,shown))) return null;
   const [c,s,h,m]=info.points.map((n,i)=>100*n+offsets[i]);
   const combatStats:Stats={...shown,crit:c,specialization:s,swiftness:h,prowess:m};
   return {...p,evidence:{...info,potions:potions && [...potions]},combat:{...p.combat,combatStats}};
@@ -241,7 +289,8 @@ export function usesRoster(p:Profile) {
   if (p.gemsIncomplete) return false;
   try {
     // Which figures complete the stats does not matter for whether the rest can be read.
-    return !!evidence(freshStats(p,[0,0,0,0]) ?? p);
+    const input=dealer(p).base;
+    return !!evidence(freshStats(p,[0,0,0,0]) ?? p) || (!input.profileBaseAttackPower && complete(p,input));
   } catch (error) {
     if (error instanceof RangeError) return false;
     throw error;
@@ -269,13 +318,13 @@ export function withRosterEvidence(p:Profile, siblings:Profile[], roster:RosterF
   if (!inputs.length && !roster.whole && !roster.collectibles) return p;
   const mate=inputs.find(e=>e.missingStats===0) ?? inputs[0], fresh=mate && freshStats(p,mate.offsets!,mate.potions);
   if (fresh) {
-    const read=readProfile(fresh,inputs,roster);
+    const read=readProfile(fresh,inputs,roster) ?? borrowed(fresh,inputs,roster);
     // The rest of such a page can be of another day as well. Only the official power tells.
     if (!read || read.ambiguous || read.stale || Math.abs(read.auto.before.power-p.power)>p.power*petMatch) return p;
     readings.set(fresh,read);
     return fresh;
   }
-  const result=readProfile(p,inputs,roster);
+  const result=readProfile(p,inputs,roster) ?? borrowed(p,inputs,roster);
   if (!result) return p;
   const own=reading(p);
   if (own && !own.ambiguous && !result.ambiguous && !result.stale && sameState(own.auto.state,result.auto.state)) return p;

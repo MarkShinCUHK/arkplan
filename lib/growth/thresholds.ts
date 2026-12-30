@@ -1,4 +1,7 @@
-/** Minimum combat power to enter, from the official notice of 2026-12-23. */
+/**
+ * Minimum combat power to enter, from the official notice of 2026-12-23.
+ * The notice of 2026-12-30 (/News/Notice/Views/13645) removed the item level condition.
+ */
 export const entrySource = "https://cdn-lostark.game.onstove.com/uploadfiles/97f8fbe1de1f40a4ad8fd25d347c96f4.html";
 export const difficulties = ["노말", "하드", "마스터", "나이트메어"];
 export const raids = [
@@ -7,9 +10,11 @@ export const raids = [
   { name: "벨가르딘", cuts: [2000, 3400, 5700, 8800] }
 ];
 
+/** The official rule: 보상 전투력 counts owned engravings and the best 아크 그리드 so far, the rest as equipped. */
+export const rewardRule = "https://lostark.game.onstove.com/News/Notice/Views/13623#anchor-1797899501328";
 /**
  * Combat power brackets that 모험가 의뢰 and the chests of 지옥 share. Two community tables
- * agree on every cut (2026-12-30). The game shows the same nine steps on the profile.
+ * agree on every cut (2026-12-30). The official notices confirm nine steps.
  * gold: one 의뢰. bars: gold bars of a step 10 지옥 chest.
  */
 export const rewardSources = [
@@ -34,7 +39,7 @@ export const entries: Threshold[] = raids.flatMap(({ name, cuts }) => cuts.map((
 export const rewardSteps: Threshold[] = rewards.slice(1).map(({ cut }, i) =>
   ({ kind: "reward" as const, label: "보상 " + (i + 2) + "단계", cut }));
 
-/** Reward step of a combat power, from 1. */
+/** Reward step of a combat power, from 1. The profile does not give 보상 전투력, so with the current power this is an estimate. */
 export function rewardStep(power: number) {
   return rewards.filter(r => r.cut <= power).length;
 }

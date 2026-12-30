@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ExternalLink, Flag, Gift, Swords, Target, TrendingUp, Wallet, X } from "lucide-react";
-import { difficulties, entries, entrySource, nextGoals, raids, rewards, rewardSources, rewardStep, rewardSteps } from "@/lib/growth/thresholds";
+import { difficulties, entries, entrySource, nextGoals, raids, rewardRule, rewards, rewardSources, rewardStep, rewardSteps } from "@/lib/growth/thresholds";
 import { digits, Modal, num, power } from "./shared";
 import s from "./planner.module.css";
 
@@ -73,7 +73,7 @@ export function PowerSteps({ goal, change, current, disabled }: Controls & { cur
   return <div className={s.raids} role="group" aria-label="입장 전투력과 보상 구간">
     <span><Flag size={15} />전투력 구간</span>
     {current !== undefined && <p className={s.standing}>
-      <b>{passed ? passed.label : "입장 컷 미만"}</b> · <b>보상 {step}단계</b>
+      <b>{passed ? passed.label : "입장 컷 미만"}</b> · <b>보상 {step}단계 예상</b>
     </p>}
     <div className={s.shortcuts}>
       {quick.map(({kind, label, cut}) =>
@@ -88,19 +88,22 @@ export function PowerSteps({ goal, change, current, disabled }: Controls & { cur
     </button>
     {open && <Modal title="입장 전투력과 보상 구간" onClose={() => setOpen(false)}>
       <div className={s.raidList}>
-        {current !== undefined && <p>현재 전투력 <b>{power(current)}</b> · 보상 {step}단계</p>}
+        {current !== undefined && <p>현재 전투력 <b>{power(current)}</b> · 보상 {step}단계 예상</p>}
         <section>
           <h3><Gift size={15} />보상이 달라지는 구간</h3>
+          <p>보상 단계는 현재 전투력이 아니라 게임의 <b>보상 전투력</b>으로 정해집니다. 각인은 장착하지 않아도 보유한 것으로,
+            아크 그리드는 가장 높았던 기록으로 계산하고 나머지는 지금 장착한 상태로 계산합니다. 이 값은 조회되지 않아
+            여기서는 현재 전투력으로 예상합니다. 정확한 값은 게임 캐릭터 정보에서 전투력에 마우스를 올리면 나옵니다.</p>
           <div className={s.rewardList}>
-            <div><span>단계</span><span>전투력</span><span>모험가 의뢰</span><span>지옥 10단계 금괴</span></div>
+            <div><span>단계</span><span>보상 전투력</span><span>모험가 의뢰</span><span>지옥 10단계 금괴</span></div>
             {rewards.map(({cut, gold, bars}, i) => <button key={cut} type="button" disabled={!cut || locked(cut)}
               data-now={step === i + 1} aria-pressed={!!cut && cut === active} onClick={() => pick(cut)}>
-              <span>{i + 1}단계{step === i + 1 && <em>현재</em>}</span><b>{num(cut)}</b><span>{num(gold)} G</span><span>{num(bars)} G</span>
+              <span>{i + 1}단계{step === i + 1 && <em>예상</em>}</span><b>{num(cut)}</b><span>{num(gold)} G</span><span>{num(bars)} G</span>
             </button>)}
           </div>
-          <p>파괴석·수호석·마력핵·젬 수량도 같은 구간에서 함께 늘어납니다. 받을 때 장착한 장비의 전투력이 기준입니다.
-            커뮤니티 집계값(2026-12-30)이라 업데이트로 바뀔 수 있습니다.</p>
-          <p>{rewardSources.map(x => <a key={x.url} href={x.url} target="_blank" rel="noreferrer">{x.name} <ExternalLink size={13} /></a>)}</p>
+          <p>파괴석·수호석·마력핵·젬 수량도 같은 구간에서 함께 늘어납니다. 모험 섬과 동료 원정대 탐사는
+            원정대에서 보상 단계가 가장 높은 캐릭터를 따릅니다. 구간별 전투력과 수량은 커뮤니티 집계값(2026-12-30)이라 업데이트로 바뀔 수 있습니다.</p>
+          <p><a href={rewardRule} target="_blank" rel="noreferrer">공식 보상 전투력 안내 <ExternalLink size={13} /></a> {rewardSources.map(x => <a key={x.url} href={x.url} target="_blank" rel="noreferrer">{x.name} <ExternalLink size={13} /></a>)}</p>
         </section>
         {raids.map(({name, cuts}) => <section key={name}>
           <h3><Swords size={15} />{name}</h3>
@@ -110,7 +113,7 @@ export function PowerSteps({ goal, change, current, disabled }: Controls & { cur
             {difficulties[i]}<b>{num(cut)}</b>
           </button>)}</div>
         </section>)}
-        <p>입장 전투력은 게임에서 정한 최소값입니다. 아이템 레벨 등 다른 입장 조건과 파티별 모집 기준은 별도입니다.</p>
+        <p>입장 전투력은 게임에서 정한 최소값입니다. 아이템 레벨 조건은 2026-12-30 업데이트로 없어졌습니다. 파티별 모집 기준은 별도입니다.</p>
         <a href={entrySource} target="_blank" rel="noreferrer">공식 입장 조건표 <ExternalLink size={14} /></a>
       </div>
     </Modal>}

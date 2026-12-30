@@ -365,3 +365,39 @@ test("더 읽은 형제가 실패해도 먼저 읽은 형제로 계산한다",as
   assert.deepEqual(failed,["라"]);
   assert.ok(scoreModel(resolved));
 });
+
+test("형제의 보주가 기록 뒤에 자란 것이 확인되면 내 기록도 작은 보주로 찾는다",()=>{
+  // The fixture's power is of a bigger orb. Its state still holds with a new one.
+  const power=400_000, {build,state}=scoreModel(support())!, now={...build,fixed:10.8+power*.00000432};
+  const cp=(then:Partial<typeof now>={})=>evaluateBuild({...now,...then},state).power;
+  const worn=(name:string, recorded:number)=>{
+    const p={...support(),name,power:recorded};
+    p.combat!.orbSpec={...p.combat!.orbSpec!,paradisePower:power};
+    return p;
+  };
+  const today=worn("나",cp({books:[],fixed:now.fixed-1.4}));
+  const read=withRosterEvidence(today,[worn("형제",cp({fixed:now.fixed-.8}))]);
+  assert.deepEqual(read.recorded,{power:today.power,changed:["각인","보주"]});
+  assert.equal(read.power,cp());
+  // A sibling whose record is of today's orb gives no such hint.
+  assert.equal(withRosterEvidence(today,[worn("형제",cp())]).recorded,undefined);
+});
+
+test("공격력이 표시되지 않은 화면은 형제의 상태로 계산하고, 공식 전투력이 맞을 때만 쓴다",()=>{
+  const mate={...support(),name:"형제"}, truth=scoreModel(support())!;
+  const blank=(power:number)=>{
+    const p={...support(),name:"나",power};
+    Object.assign(p.combat!,{profileAttackPower:null,profileBaseAttackPower:null,combatStats:{crit:0,specialization:0,swiftness:0,prowess:0}});
+    p.evidence={...p.evidence!,healthPct:0};
+    return p;
+  };
+  const p=blank(truth.before.power);
+  assert.equal(scoreModel(p),null);
+  assert.ok(usesRoster(p));
+  const read=withRosterEvidence(p,[mate]);
+  assert.equal(scoreModel(read)?.before.power,p.power);
+  assert.equal(estimate(read,candidates(read).filter(r=>r.id==="polish-5")).gain,estimate(support(),candidates(support()).filter(r=>r.id==="polish-5")).gain);
+  const off=blank(truth.before.power*1.02);
+  assert.equal(withRosterEvidence(off,[mate]),off);
+  assert.equal(withRosterEvidence(p,[]),p);
+});
