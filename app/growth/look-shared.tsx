@@ -46,10 +46,15 @@ export function goalOf({ p, target, next, auto }: DashboardView) {
     : next && { searched: false, cut: next.cut, label: next.label };
 }
 
+/** Why a target is out of reach: items the reader took out of the plan lower the limit, not only gold. */
+export function limitOf({ excluded }: DashboardView) {
+  return excluded.length ? "뺀 항목 없이는" : "골드만으로는";
+}
+
 /** What the button beside the stop says once the plan for it was looked for. */
 export function FoundPlan({ d }: { d: DashboardView }) {
   const { plan, unreachable, chosenLines } = d;
-  if (unreachable) return <>골드만으로는 {power(unreachable.maximum)}까지</>;
+  if (unreachable) return <>{limitOf(d)} {power(unreachable.maximum)}까지</>;
   if (!chosenLines.length) return <>올릴 수 있는 항목이 없습니다</>;
   return <><Check size={17} />{chosenLines.length}가지 · {plan.missing ? "가격 확인 필요" : num(plan.gold) + " G"}</>;
 }

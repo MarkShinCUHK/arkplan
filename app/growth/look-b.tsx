@@ -4,7 +4,7 @@ import { climb, materialReach, openRaids } from "@/lib/growth/route";
 import { entries, rewardStep, rewardSteps, type Threshold } from "@/lib/growth/thresholds";
 import { isProgress } from "@/lib/growth/types";
 import type { Line } from "@/lib/growth/gem-groups";
-import { Details, GridItem, KindChips, Missed, NameLink, PendingStages, PlanBar, Portrait, PowerNote, StageModes, UpgradeItem, Words } from "./look-shared";
+import { Details, GridItem, KindChips, limitOf, Missed, NameLink, PendingStages, PlanBar, Portrait, PowerNote, StageModes, UpgradeItem, Words } from "./look-shared";
 import { GemsView, GridView, PlanPanel } from "./dashboard-parts";
 import { num, power } from "./shared";
 import type { DashboardView } from "./use-dashboard";
@@ -92,7 +92,7 @@ export function GuideResult({ d }: { d: DashboardView }) {
             <dd>{open.length ? open.map(r => r.name + " " + r.difficulty).join(", ") : "아직 입장할 수 있는 2부 레이드가 없습니다"}
               <small>게임이 정한 최소 입장 조건입니다. 파티 모집 기준은 더 높을 수 있습니다. 보상은 {rewardStep(p.power)}단계로 예상합니다.</small></dd></div>
           {target !== null && short > 0 && <div><dt><Coins size={18} />골드로 가면</dt>
-            <dd>{unreachable ? <>골드만으로는 <b>{power(unreachable.maximum)}</b>까지입니다. {power(unreachable.short)}이 모자랍니다.</>
+            <dd>{unreachable ? <>{limitOf(d)} <b>{power(unreachable.maximum)}</b>까지입니다. {power(unreachable.short)}이 모자랍니다.</>
               : invalid || !chosenLines.length ? "아직 계획이 없습니다." : <><b>{num(plan.gold)} 골드</b>로 {chosenLines.length}가지를 올리면 됩니다.</>}
               <small>{plan.missing ? "가격이 없는 항목이 있어 실제로는 더 듭니다." : "재련과 마력 주입은 평균 비용입니다."}</small></dd></div>}
           {reach && <div><dt><Hammer size={18} />재료로 가면</dt>
