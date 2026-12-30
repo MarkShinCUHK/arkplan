@@ -1,7 +1,7 @@
-// Generated from lostark-score fbc9569fe79ed9b87da95990e8924c64b546d31e by scripts/sync-score.mjs
+// Generated from lostark-score 6bf048287b6cdfba0ea4ab1b77ce7cf47e2100f9 by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
-import { displayStates, explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, rewardStats, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
+import { displayStates, explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, resolveRoster, rewardStats, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
 
 /** What was different when the official CP was recorded. */
 export type RecordChange = 'pet' | 'gems' | 'roster' | 'stats' | 'cards' | 'grid' | 'orb' | 'avatar' | 'books' | 'gear';
@@ -238,6 +238,7 @@ function otherBooks(build:Build, mates:readonly Mate[]): {books:Books;steps:numb
   return out;
 }
 
+const cpOf=(gems:Gems)=>gems.reduce((n,g)=>n+BUILD_RULES.gem[g.level]!,0);
 const sumBp=(gems:Gems)=>Math.round(100*gems.reduce((n,g)=>n+g.basePct,0));
 
 /**
@@ -269,6 +270,92 @@ function sharedGems(own:Mate, mates:readonly Mate[], estimate:HiddenState, offic
       return {...found,changed:['gems','roster'],shared:true};
   }
   return null;
+}
+
+/** A list these gems can have been raised from that adds exactly this much to AP and to CP, highest gems first. */
+function raisedFrom(gems:Gems, attack:number, cp:number): Gems | null {
+  const levels=Object.keys(BUILD_RULES.gem).map(Number).sort((a,b)=>b-a), most=gems.map(g=>g.level).sort((a,b)=>b-a);
+  const dead=new Set<string>();
+  const go=(at:number,top:number,attackLeft:number,cpLeft:number): Gems | null => {
+    if (!cpLeft) return attackLeft ? null : [];
+    const high=Math.min(top,most[at] ?? 0), key=[at,top,attackLeft,cpLeft].join();
+    // Every gem that is still to come adds at most what the highest one does.
+    if (!high || cpLeft>(most.length-at)*BUILD_RULES.gem[high]! || dead.has(key)) return null;
+    for (const level of levels) if (level<=high) {
+      const gem=gemOf(level), rest=attackLeft-Math.round(100*gem.basePct), left=cpLeft-BUILD_RULES.gem[level]!;
+      const list=rest<0 || left<0 ? null : go(at+1,level,rest,left);
+      if (list) return [gem,...list];
+    }
+    dead.add(key);
+    return null;
+  };
+  return go(0,Infinity,attack,cp);
+}
+
+/**
+ * A record of before many gems of the roster were raised at once, too far from the live list to try one by one. AP
+ * names what they added and official CP has to agree, both in a state that the official CP of a sibling confirms.
+ * Other lists give the same two figures, so the one returned stands for all of them.
+ */
+function beforeRaise(own:Mate, mates:readonly Mate[], official:number): RecordedMoment | null {
+  const {build,profile}=own;
+  if (!profile || !build.gems.length) return null;
+  const states:HiddenState[]=[];
+  for (const {build:theirs,result,power} of mates) {
+    const e=result?.estimate;
+    if (!e || power==null || states.some(s=>s.baseBp===e.baseBp && s.mainPct===e.mainPct)) continue;
+    try { if (exactState(theirs,e,power)) states.push(e); } catch { /* This sibling confirms nothing. */ }
+  }
+  const [ap]=prepare([profile],false), now=sumBp(build.gems);
+  let best:RecordedMoment|null=null, top=READABLE;
+  for (const e of states) for (let attack=0;attack<now;attack+=5) {
+    const reading=explain(ap!,{main:e.main,total:e.baseBp+100,mainPct:e.mainPct},(attack-now)/100,2);
+    if (!reading || reading.score<=top) continue;
+    const one={...build,gems:[{level:1,basePct:attack/100}]}, scale=1+BUILD_RULES.gem[1]!/1e4;
+    for (const by of MAIN_STEPS) {
+      const {raw}=evaluateBuild(one,{...e,main:e.main+by,statBonus:reading.loss});
+      const cp=Math.round(((official+SAME-build.fixed)/(raw-build.fixed)*scale-1)*1e4);
+      const gems=cp>=0 ? raisedFrom(build.gems,attack,cp) : null;
+      const state=gems && exactState({...build,gems},{...e,statBonus:reading.loss},official);
+      if (!state) continue;
+      top=reading.score;
+      best={build:{...build,gems:gems!},state,power:official,changed:['gems']};
+      break;
+    }
+  }
+  return best;
+}
+
+/**
+ * What the gems gave to CP when both figures were taken, in basis points. Official CP over basic attack leaves nothing
+ * of the roster but the pet on display, so this needs no roster state. Null when it is not a whole number.
+ */
+function gemShare({build,profile,power}:Mate): number | null {
+  if (!profile || !power) return null;
+  const {flat,attackBp}=gridParts(build), dealer=build.role==='dealer';
+  let factor:number;
+  try { ({factor}=evaluateBuild({...build,gems:[]},{main:0,baseBp:0,mainPct:0,statBonus:0})); } catch { return null; }
+  const attack=(basic:number)=>dealer ? (basic+flat)*(1+(attackBp+Math.round(build.attackPct*100))/1e4) : basic;
+  const share=(cp:number,basic:number)=>((cp-build.fixed)/(attack(basic)*factor)-1)*1e4;
+  const from=share(power,profile.basic+1), to=share(power+2*SAME,profile.basic), whole=Math.ceil(from-1e-6);
+  return to-from<.3 && whole>=0 && whole<=to+1e-6 ? whole : null;
+}
+
+/**
+ * Every member lists fewer gems than its figures were taken with, so AP cannot tell gems from companions. Members that
+ * need the same whole share wore the same set. With that set listed the roster has to give the official CP.
+ */
+function setBefore(own:Mate, mates:readonly Mate[], official:number): RecordedMoment | null {
+  const share=gemShare({...own,power:official});
+  if (share==null || !own.profile || share===cpOf(own.build.gems)) return null;
+  const same=mates.filter(m=>cpOf(m.build.gems)!==share && gemShare(m)===share);
+  const set=same.length ? GEM_SETS.find(({gems})=>cpOf(gems)===share) : undefined;
+  if (!set) return null;
+  const members=[own,...mates].filter(m=>m.profile).map(m=>
+    m===own || same.includes(m) ? {...m.profile!,build:{...m.build,gems:set.gems}} : m.profile!);
+  const estimate=resolveRoster(members,true)[0]?.estimate, build={...own.build,gems:set.gems};
+  const state=estimate && exactState(build,estimate,official);
+  return state ? {build,state,power:official,changed:['gems']} : null;
 }
 
 /**
@@ -495,7 +582,9 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
   const found=best as RecordedMoment | null;
   const all=estimate && (!found || (found.changed.includes('gems') && found.changed.includes('roster'))) ?
     sharedGems(own,mates,estimate,official) : null;
-  if (all || found || !estimate) return all ?? found;
+  if (all || found) return all ?? found;
+  const before=beforeRaise(own,mates,official) ?? setBefore(own,mates,official);
+  if (before || !estimate) return before;
   // Whoever wears an orb of this season, or one with next to no paradise power, has just changed it. Those characters
   // miss by what an earlier orb adds and never the other way, and fit as soon as their record is renewed.
   if (own.orbFlat || (build.fixed>NEW_ORB && build.fixed<NEW_ORB+ORB_GAIN)) {
