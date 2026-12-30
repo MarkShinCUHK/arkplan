@@ -10,7 +10,8 @@
 @media (max-width: 560px) {
   .bar { justify-content: flex-start; padding: 6px 8px; }
   .bar span { display: none; }
-  .bar.bar button { padding: 0 10px; flex: 1; }
+  .bar { gap: 0; }
+  .bar.bar button { padding: 0 6px; font-size: 12px; flex: 1; }
 }
 
 /* ---------- Colours. Category colours mark icons and areas, never text on its own. ---------- */
@@ -55,14 +56,16 @@
 .a :is(input, select, [role=dialog]), .a button, .c button { border-radius: var(--radius); }
 
 /* Headers carry the theme colour, so the three versions are told apart at once. */
+/* D wears the colours of A. */
+.d { composes: a; }
 .a.a > header { background: #141210; border-color: #3a342e; }
 .a [id="tools"][data-dashboard=true] {
-  margin-top: 0; border-color: #3a342e; background: #141210; box-shadow: 0 0 0 100vmax #141210; clip-path: inset(0 -100vmax);
+  margin-top: 0; border-color: #3a342e; background: #141210; border-image: conic-gradient(#141210 0 0) fill 0 / 0 / 0 100vmax;
 }
 .a [id="tools"][data-dashboard=true] button { color: #b8aea3; }
 .a [id="tools"][data-dashboard=true] button:hover { background: #2a2521; color: #f6f1ea; }
 .a [id="tools"][data-dashboard=true] button[aria-pressed=true] { color: #ff8a3d; }
-.c [id="tools"][data-dashboard=true] { margin-top: 0; border-color: #ffffff33; background: var(--band); box-shadow: 0 0 0 100vmax var(--band); clip-path: inset(0 -100vmax); }
+.c [id="tools"][data-dashboard=true] { margin-top: 0; border-color: #ffffff33; background: var(--band); border-image: conic-gradient(var(--band) 0 0) fill 0 / 0 / 0 100vmax; }
 .c [id="tools"][data-dashboard=true] button { color: var(--on-band); opacity: .8; }
 .c [id="tools"][data-dashboard=true] button:hover { background: #ffffff26; opacity: 1; }
 .c [id="tools"][data-dashboard=true] button[aria-pressed=true] { opacity: 1; }
@@ -84,6 +87,11 @@
 .c.c > header button[type=submit] { background: var(--on-band); color: #0b4a30; }
 .c.c > header button:hover:not(:disabled) { background: #ffffff26; color: var(--on-band); }
 .c.c > header button[type=submit]:hover:not(:disabled) { background: #daf0e2; color: #0b4a30; }
+
+/* Bands run edge to edge as one painted image, which leaves no hairline at the page column. It hides borders, so the line is drawn here. */
+:is(.a, .c) [id="tools"][data-dashboard=true] { position: relative; }
+:is(.a, .c) [id="tools"][data-dashboard=true]::before { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: #ffffff33; }
+:is(.a, .c) [id="tools"][data-dashboard=true] button { position: relative; }
 
 /* ---------- Pieces the versions share ---------- */
 .kind { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 4px; color: var(--on-kind); background: var(--k-polish); }

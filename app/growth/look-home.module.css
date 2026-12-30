@@ -19,7 +19,7 @@
 .accuracy.accuracy button { display: inline; height: auto; padding: 0; font-size: 14px; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; background: none; }
 
 /* A */
-.stage { padding: 64px 0 34px; text-align: center; background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax); }
+.stage { padding: 64px 0 34px; text-align: center; background: var(--bg); border-image: conic-gradient(var(--bg) 0 0) fill 0 / 0 / 0 100vmax; }
 .scouter .stage h1 { font-size: 44px; line-height: 1.2; font-weight: 800; letter-spacing: -.035em; margin-bottom: 26px; }
 .stage .big { max-width: 860px; margin: 0 auto 34px; }
 .stage .big input { border-color: var(--solid); background: var(--paper); }
@@ -42,7 +42,7 @@
 .guide .tools li button { padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
 
 /* C */
-.field { display: grid; grid-template-columns: 1fr 1.25fr; align-items: end; gap: 40px; padding: 60px 0 44px; color: var(--on-band); background: var(--band); box-shadow: 0 0 0 100vmax var(--band); clip-path: inset(0 -100vmax); }
+.field { display: grid; grid-template-columns: 1fr 1.25fr; align-items: end; gap: 40px; padding: 60px 0 44px; color: var(--on-band); background: var(--band); border-image: conic-gradient(var(--band) 0 0) fill 0 / 0 / 0 100vmax; }
 .board .field h1 { font-size: 40px; line-height: 1.25; font-weight: 800; letter-spacing: -.035em; }
 .field p { margin-top: 12px !important; font-size: 16px; opacity: .88; max-width: 34em; }
 .board .big input { border-color: transparent; background: var(--paper); }

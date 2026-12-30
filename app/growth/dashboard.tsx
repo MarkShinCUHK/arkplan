@@ -10,6 +10,7 @@ import { formatStage, useDashboard, type DashboardProps, type DashboardView } fr
 import { ScouterResult } from "./look-a";
 import { GuideResult } from "./look-b";
 import { BoardResult } from "./look-c";
+import { FullResult } from "./look-d";
 import { CostDialog } from "./cost-dialog";
 import { Comparisons, GemsView, GridView, PlanPanel } from "./dashboard-parts";
 import s from "./planner.module.css";
@@ -27,6 +28,7 @@ export function Dashboard(props: DashboardProps) {
   if (props.look === "a") return <ScouterResult d={d} />;
   if (props.look === "b") return <GuideResult d={d} />;
   if (props.look === "c") return <BoardResult d={d} />;
+  if (props.look === "d") return <FullResult d={d} />;
   return <Classic d={d} />;
 }
 

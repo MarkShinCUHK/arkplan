@@ -4,7 +4,7 @@ import { allTargets, type Comparison } from "../lib/growth/cost";
 import { normalizeMarket } from "../lib/growth/market";
 import { total } from "../lib/growth/plan";
 import { candidates } from "../lib/growth/power";
-import { climb, cutsAround, materialReach, nextStop, openRaids, valueRanks } from "../lib/growth/route";
+import { climb, cutsAround, materialReach, nextStop, openRaids, roomFor, valueRanks } from "../lib/growth/route";
 import type { Profile } from "../lib/growth/types";
 
 const item = {
@@ -57,4 +57,17 @@ test("순서대로 올린 전투력의 마지막 값은 계획 합계와 같다"
   assert.equal(steps.length, rows.length);
   assert.equal(steps.at(-1), total(profile, rows).power);
   assert.ok(steps.every((n, i) => i === 0 || n >= steps[i - 1]));
+});
+
+test("눈금자 이름은 같은 줄에서 겹치지 않고 다음 목표는 늘 이름이 나온다", () => {
+  for (const gap of [10.5, 15, 28]) for (let now = 500; now <= 17000; now += 50) {
+    const cuts = cutsAround(now), low = Math.min(cuts[0].cut, now), span = cuts[cuts.length - 1].cut - low;
+    const place = (n: number) => (n - low) / span * 100;
+    const shown = [...roomFor(cuts, place, gap, now)];
+    for (const a of shown) for (const b of shown) {
+      if (a !== b && a.kind === b.kind) assert.ok(Math.abs(place(a.cut) - place(b.cut)) >= gap);
+    }
+    const next = cuts.find(t => t.cut > now);
+    if (next) assert.ok(shown.includes(next));
+  }
 });

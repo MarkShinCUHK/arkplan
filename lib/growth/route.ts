@@ -23,6 +23,18 @@ export function cutsAround(power: number, before = 2, after = 4): Threshold[] {
   return [...all.filter(t => t.cut <= power).slice(-before - after + next.length), ...next];
 }
 
+/** Which cuts have room for a name on a scale. Raids and rewards sit in rows of their own, and the next stop goes first.
+ *  `place` gives a position in percent, `gap` the least distance between two names in the same row. */
+export function roomFor(cuts: Threshold[], place: (cut: number) => number, gap: number, now?: number) {
+  const shown = new Set<Threshold>();
+  const ahead = now === undefined ? cuts : cuts.filter(t => t.cut > now);
+  const order = now === undefined ? cuts : [...ahead.slice(0, 2), ...cuts.filter(t => t.cut <= now).reverse(), ...ahead.slice(2)];
+  for (const t of order) {
+    if ([...shown].every(x => x.kind !== t.kind || Math.abs(place(x.cut) - place(t.cut)) >= gap)) shown.add(t);
+  }
+  return shown;
+}
+
 /** Places upgrades by gold per point, cheapest first. Upgrades that need materials instead are left out. */
 export function valueRanks(rows: Comparison[]) {
   const ranks = new Map<string, number>();

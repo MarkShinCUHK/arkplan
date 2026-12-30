@@ -65,7 +65,7 @@
 .name b { font-size: 16px; font-weight: 750; line-height: 1.35; }
 .name:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .name em { display: inline-block; white-space: nowrap; margin-left: 6px; padding: 0 5px; font-style: normal; font-weight: 700; color: var(--on-fill); background: var(--fill); }
-.stage { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--dim); }
+.stage { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--dim); white-space: nowrap; }
 .row .stage select { width: 56px; height: 36px; padding: 0 18px 0 8px; font-weight: 700; color: var(--ink); }
 .row .stage select[data-wide] { width: 82px; font-size: 13px; }
 .stage[data-pending=true] select { box-shadow: 0 0 0 2px var(--fill); }
