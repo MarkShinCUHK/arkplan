@@ -52,7 +52,7 @@
 
 .tile { display: grid; grid-template-columns: 146px minmax(0, 1fr); align-items: center; gap: 0 8px; min-height: 76px; padding: 5px 6px 5px 10px; background: var(--paper); transition: opacity 150ms; }
 .more .tile { grid-template-columns: minmax(0, 1fr); align-content: start; padding: 10px; gap: 8px; }
-.more .tile[data-wide=true] { grid-column: span 2; }
+.more .tile[data-wide] { grid-column: span 2; }
 .tile header { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .tile header img { border-radius: 2px; background: #25272e; flex: none; }
 .view .tile h3 { font-size: 15px; line-height: 1.3; font-weight: 750; }
@@ -101,7 +101,11 @@
 .view[data-mark=refine] .step:not([data-kind=refine]), .view[data-mark=phase] .step:not([data-kind=phase]),
 .view[data-mark=book] .step:not([data-kind=book]), .view[data-mark=gem] .step:not([data-kind=gem]) { opacity: .32; }
 
-@media (max-width: 1240px) {
+/* Name and steps share one line here, so the place goes under the name. */
+@media (min-width: 1341px) {
+  .tile .step b strong { display: block; width: fit-content; margin: 0; line-height: 15px; }
+}
+@media (max-width: 1340px) {
   .tile { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; padding: 8px; }
 }
 @media (max-width: 1060px) {
@@ -140,9 +144,11 @@
   .view .reach { display: none; }
   .tile header img { width: 30px; height: 30px; }
   .view .step .open { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 0 5px; padding: 4px 5px 7px; }
-  .step .stage { grid-area: 1 / 3; }
+  .step .stage { grid-area: 1 / 3; gap: 1px; font-size: 12px; }
+  .step b { letter-spacing: -.03em; }
   .step em { grid-area: 2 / 1 / auto / 3; text-align: left; font-size: 14px; }
   .step .cost { grid-area: 2 / 3; font-size: 12px; color: var(--dim); }
   .view .step .add { width: 26px; }
-  .step b strong { margin-left: 5px; padding: 0 4px; font-size: 12px; color: var(--on-solid); background: var(--solid); }
+  /* A long name leaves no room beside it, so the place goes over the + button. */
+  .step:not(:has([role=group])) b strong { position: absolute; top: 0; right: -26px; width: 26px; margin: 0; padding: 0; line-height: 16px; text-align: center; pointer-events: none; }
 }
