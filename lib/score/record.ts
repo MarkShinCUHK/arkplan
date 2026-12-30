@@ -1,7 +1,7 @@
-// Generated from lostark-score d705ecec7363c21f1e53a037de86489291a669ba by scripts/sync-score.mjs
+// Generated from lostark-score 5da75d6afdac682a7ee188b8b11e43883af7040d by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
-import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
+import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, rewardStats, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
 
 /** What was different when the official CP was recorded. */
 export type RecordChange = 'pet' | 'gems' | 'roster' | 'stats' | 'cards' | 'grid' | 'orb' | 'avatar' | 'books' | 'gear';
@@ -56,6 +56,15 @@ export function exactState(build:Build, state:HiddenState, official:number): Hid
     if (off>REACH) return null;
   }
   return null;
+}
+/** What the collections of a roster give at a time, nothing first. */
+const REWARDS=[0,10,25];
+/** Main stat that the levels since the last visit of this character have given its roster. */
+function levelLag(own:Mate, mates:readonly Mate[]): number {
+  const level=own.profile?.rosterLevel;
+  if (level==null) return 0;
+  const top=Math.max(level,...mates.flatMap(m=>m.profile?.rosterLevel ?? []));
+  return rewardStats(top,{}).main-rewardStats(level,{}).main;
 }
 const COMPANIONS=[...BUILD_RULES.roster.companion.keys()];
 /** One or two companions a step further or back. */
@@ -268,7 +277,8 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
       mates.map(m=>m.moment ? {...m,moment:{...m.moment,shared:undefined}} : m),official);
     return then && {...then,shared:true};
   }
-  type Option<T>={value:T; cost:number; change?:RecordChange};
+  /** `plain` options go with other gems and stats, but with no other bonus: together those fit too many figures. */
+  type Option<T>={value:T; cost:number; change?:RecordChange; plain?:true};
   const states:Option<HiddenState>[]=estimate ? [{value:estimate,cost:0}] : [];
   const shown=own.offsets ? petEffect(own.offsets)?.value ?? 0 : 0;
   // AP was taken without the pet books, and the official CP with them.
@@ -286,6 +296,13 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
   const past:HiddenState[]=[];
   for (const {moment} of mates) if (moment && !moment.fitted && moment.changed.includes('roster') && other(moment.state) && past.push(moment.state))
     states.push({value:moment.state,cost:estimate ? 2 : 0,change:estimate ? 'roster' : undefined});
+  // Roster level gives main stat, and a character that has not been played since shows the level of then.
+  // Its roster can have finished a collection or two in the meantime as well.
+  const lag=levelLag(own,mates);
+  if (estimate && lag) for (const [i,more] of REWARDS.entries()) {
+    const before={...estimate,main:estimate.main-lag-more};
+    if (other(before)) states.push({value:before,cost:1+i/4,change:'roster',plain:true});
+  }
   const stats:Option<number>[]=[{value:build.stats,cost:0}];
   if (own.offsets && staleStats(own.offsets)) for (const mate of mates) {
     if (mate.offsets && !staleStats(mate.offsets) && !stats.some(s=>s.value===mate.build.stats))
@@ -325,13 +342,13 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
     least=cost;
     best={build:then,state:at,power:official,changed:[...new Set(changes.filter(c=>c!=null))]};
   };
-  for (const s of states) for (const [i,statBonus] of bonuses.entries()) for (const t of stats) for (const g of gems)
+  for (const s of states) for (const [i,statBonus] of bonuses.entries()) if (!i || !s.plain) for (const t of stats) for (const g of gems)
     attempt(s.cost+Number(i>0)+t.cost+g.cost,{...build,stats:t.value,gems:g.value},{...s.value,statBonus},
       [i>0 ? 'pet' : undefined,s.change,t.change,g.change]);
 
   // The rest is about the roster alone. Each of these has many values, so nothing else may change with it.
   const worn=own.result?.gemsHeld ? [own.result.gemsHeld,build.gems] : [build.gems];
-  const known=states.map(s=>s.value);
+  const known=states.filter(s=>!s.plain).map(s=>s.value);
   // Other readings that AP allows. A single profile often has several.
   const read=(own.result?.states ?? []).filter(e=>!known.some(k=>k.baseBp===e.baseBp && k.mainPct===e.mainPct && k.main===e.main));
   for (const state of read) attempt(2,build,state,['roster']);
