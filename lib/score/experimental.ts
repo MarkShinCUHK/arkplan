@@ -1,4 +1,4 @@
-// Generated from lostark-score 4696260115c7a7ff0b89cc004cb325aa74386202 by scripts/sync-score.mjs
+// Generated from lostark-score 83c1386a22b795f7ebc93c059ee5fd8d82a034c0 by scripts/sync-score.mjs
 // Explicit opt-in until the isolated equipment-change checks pass.
 export { evaluateBuild, projectBuild, infusionBp, type Build, type HiddenState } from './build';
 export { resolveRoster, profileVitality, healthEvidence, PET_STATS, petEffect, petInactive, petStatAbsent, missingStatBonus, cardStats, staleStats, rewardStats, splitBase, youngCards, FULL_REST_MAIN, type ProfileEvidence } from './roster';

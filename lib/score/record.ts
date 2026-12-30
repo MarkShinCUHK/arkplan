@@ -1,4 +1,4 @@
-// Generated from lostark-score 4696260115c7a7ff0b89cc004cb325aa74386202 by scripts/sync-score.mjs
+// Generated from lostark-score 83c1386a22b795f7ebc93c059ee5fd8d82a034c0 by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
@@ -359,7 +359,8 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
     attempt(2,{...build,gems:list},estimate,['gems']);
   // A display without cards does not say how many there are. 175 is the finished collection.
   if (estimate && own.profile && own.profile.missingStats>=175) {
-    const assumed=youngCards(own.profile);
+    // The usual number of cards is part of the estimate only when it lacks them. Then their main stat moves along.
+    const usual=youngCards(own.profile), assumed=usual!=null && estimate.statBonus>=usual ? usual : null;
     for (let cards=1;cards<175;cards++) attempt(2.5,build,{...estimate,statBonus:own.profile.missingStats-175+cards,
       main:estimate.main+(assumed==null ? 0 : MAIN_PER_CARD_STAT*(cards-assumed))},['stats']);
   }
