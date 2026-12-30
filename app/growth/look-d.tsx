@@ -1,9 +1,7 @@
 import Image from "next/image";
-import { Check } from "lucide-react";
 import type { Line } from "@/lib/growth/gem-groups";
 import { openRaids } from "@/lib/growth/route";
-import { entries, rewardSteps } from "@/lib/growth/thresholds";
-import { AddButton, Details, KindIcon, Missed, NameLink, PendingStages, PlanBar, PowerNote, StageModes, Words } from "./look-shared";
+import { AddButton, Details, FoundPlan, goalOf, KindIcon, Missed, NameLink, PendingStages, PlanBar, PowerNote, StageModes, Words } from "./look-shared";
 import { Comparisons, GemsView, GridView } from "./dashboard-parts";
 import { PowerSteps } from "./goal";
 import { Ruler } from "./look-a";
@@ -17,18 +15,15 @@ import t from "./look.module.css";
 
 /** Where the character can go now and what the next stop takes, said in sentences over the ruler. */
 function Goal({ d, reach, aim }: { d: DashboardView; reach?: number; aim: (cut: number) => void }) {
-  const { p, plan, target, next, unreachable, chosenLines } = d;
-  const open = openRaids(p.power), ahead = target !== null && target > p.power;
-  const goal = ahead ? { label: [...entries, ...rewardSteps].find(x => x.cut === target)?.label ?? "전투력 " + num(target), cut: target } : next;
+  const { p } = d, open = openRaids(p.power), goal = goalOf(d);
   return <div className={c.goal}>
     <div>
       <h2>{goal ? <>{goal.label}까지 <mark>{num(Math.ceil(goal.cut - p.power))}</mark> 남았어요</> : "모든 구간을 넘었어요"}</h2>
       <p>{open.length ? "최소 입장 조건으로는 " + open.map(r => r.name + " " + r.difficulty).join(", ") + "까지 들어갈 수 있어요." : "아직 입장할 수 있는 2부 레이드가 없어요."}
         {reach !== undefined && <> 각인 슬롯과 연마만 모두 끝내면 <b>{power(reach)}</b>이에요.</>}</p>
     </div>
-    {goal && <button type="button" className={c.find} aria-pressed={ahead} onClick={() => aim(goal.cut)}>
-      {!ahead ? "가장 싼 조합 찾기" : unreachable ? "골드만으로는 " + power(unreachable.maximum) + "까지"
-        : !chosenLines.length ? "아직 조합이 없습니다" : <><Check size={17} />{chosenLines.length}가지 · {plan.missing ? "가격 확인 필요" : num(plan.gold) + " G"}</>}
+    {goal && <button type="button" className={c.find} aria-pressed={goal.searched} onClick={() => aim(goal.cut)}>
+      {goal.searched ? <FoundPlan d={d} /> : "가장 싼 조합 찾기"}
     </button>}
   </div>;
 }

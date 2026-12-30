@@ -147,7 +147,7 @@ export function BoardResult({ d }: { d: DashboardView }) {
             </button>}
             <ul className={c.cuts}>{nextGoals(p.power).filter(g => g.cut !== next?.cut).map(g => <li key={g.kind + g.cut}>
               <button type="button" aria-pressed={target === g.cut} title={g.label + "까지 가장 싼 조합 찾기"} onClick={() => aim(g.cut)}>
-                {g.kind === "entry" ? <Flag size={13} /> : <Gift size={13} />}<span>{g.label} <b>{num(g.cut)}</b></span><small>{num(Math.ceil(g.cut - p.power))} 남음</small>
+                {g.kind === "entry" ? <Flag size={13} /> : <Gift size={13} />}<span>{g.label} <b>{num(g.cut)}</b></span><small>{target === g.cut && d.unreachable ? "골드만으로 부족" : num(Math.ceil(g.cut - p.power)) + " 남음"}</small>
               </button></li>)}</ul>
             <PowerSteps current={p.power} goal={d.goal} change={g => { d.changeGoal(g); d.setAuto(true); }} brief />
             {reach && <p className={c.reach}>각인 슬롯과 연마만 모두 끝내면 {power(reach.power)}</p>}

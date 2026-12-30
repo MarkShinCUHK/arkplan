@@ -6,6 +6,7 @@ import { isProgress, type Kind, type Profile } from "@/lib/growth/types";
 import type { Line } from "@/lib/growth/gem-groups";
 import type { Comparison } from "@/lib/growth/cost";
 import { total } from "@/lib/growth/plan";
+import { entries, rewardSteps } from "@/lib/growth/thresholds";
 import { stageChanges } from "@/lib/growth/stages";
 import { CostDialog } from "./cost-dialog";
 import { PlanPanel } from "./dashboard-parts";
@@ -36,6 +37,21 @@ export function Portrait({ p, size = 72 }: { p: Profile; size?: number }) {
 export function NameLink({ p }: { p: Profile }) {
   return <a target="_blank" rel="noreferrer" href={"https://lostark.game.onstove.com/Profile/Character/" + encodeURIComponent(p.name)}>
     {p.name}<ExternalLink size={14} aria-label="전투정보실에서 보기" /></a>;
+}
+
+/** The stop the page talks about: the one picked, otherwise the next. searched: a plan for it was asked for. */
+export function goalOf({ p, target, next, auto }: DashboardView) {
+  return target !== null && target > p.power
+    ? { searched: auto, cut: target, label: [...entries, ...rewardSteps].find(x => x.cut === target)?.label ?? "전투력 " + num(target) }
+    : next && { searched: false, cut: next.cut, label: next.label };
+}
+
+/** What the button beside the stop says once the plan for it was looked for. */
+export function FoundPlan({ d }: { d: DashboardView }) {
+  const { plan, unreachable, chosenLines } = d;
+  if (unreachable) return <>골드만으로는 {power(unreachable.maximum)}까지</>;
+  if (!chosenLines.length) return <>올릴 수 있는 항목이 없습니다</>;
+  return <><Check size={17} />{chosenLines.length}가지 · {plan.missing ? "가격 확인 필요" : num(plan.gold) + " G"}</>;
 }
 
 /** Says whether the big number is the official record or a calculation, right where the number is. */

@@ -57,7 +57,9 @@ export function GuideResult({ d }: { d: DashboardView }) {
     // The order only changes with the plan and the filter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p, chosen, whole]);
-  const first = [...chosenLines].sort((a, b) => rank(a) - rank(b))[0], done = target !== null && plan.power >= target;
+  // The bar under the route speaks for the rows above it, which show the stages picked but not applied yet.
+  const shown = d.changeCount ? d.previewTotal : plan;
+  const first = [...chosenLines].sort((a, b) => rank(a) - rank(b))[0], done = target !== null && shown.power >= target;
   const short = target === null ? 0 : target - p.power;
   return <div className={c.view}>
     <section className={c.hero} aria-label="캐릭터 전투력">
@@ -113,10 +115,11 @@ export function GuideResult({ d }: { d: DashboardView }) {
         </ol>}
         <div className={c.finish} data-done={done}>
           <Flag size={18} />
-          {!chosenLines.length ? <b>아래에서 +를 누르면 계획에 들어갑니다</b>
+          {d.changeCount ? <b>고른 단계대로 하면 {power(d.previewTotal.power)}, 아직 계획에 반영하지 않았어요</b>
+            : !chosenLines.length ? <b>아래에서 +를 누르면 계획에 들어갑니다</b>
             : unreachable ? <b>여기까지 {power(plan.power)}, {goalName}에는 못 미칩니다</b>
             : <b>여기까지 하면 {power(plan.power)}{done && ", " + goalName + "에 닿아요"}</b>}
-          {!!chosenLines.length && <span>{plan.missing ? "가격 확인 필요" : num(plan.gold) + " 골드"}</span>}
+          {!!chosenLines.length && <span>{shown.missing ? "가격 확인 필요" : num(shown.gold) + " 골드"}</span>}
         </div>
         <h2 className={c.restTitle}>그 밖에 올릴 수 있는 것 <span>{rest.length + (p.grid?.cores.length ? 1 : 0)}</span></h2>
         <ul className={c.list} data-rest="true">

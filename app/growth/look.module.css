@@ -88,6 +88,14 @@
 .c.c > header button:hover:not(:disabled) { background: #ffffff26; color: var(--on-band); }
 .c.c > header button[type=submit]:hover:not(:disabled) { background: #daf0e2; color: #0b4a30; }
 
+/* A search message over an open result sits between the header and the menu, so it wears the band of both. */
+.a [id="name-feedback"]:has(+ [id="tools"][data-dashboard=true]) {
+  --mint: #63d8a3; --red: #ff8597; color: #b8aea3; background: #141210; border-image: conic-gradient(#141210 0 0) fill 0 / 0 / 0 100vmax;
+}
+.c [id="name-feedback"]:has(+ [id="tools"][data-dashboard=true]) {
+  --mint: var(--on-band); --red: var(--on-band); color: var(--on-band); background: var(--band); border-image: conic-gradient(var(--band) 0 0) fill 0 / 0 / 0 100vmax;
+}
+
 /* Bands run edge to edge as one painted image, which leaves no hairline at the page column. It hides borders, so the line is drawn here. */
 :is(.a, .c) [id="tools"][data-dashboard=true] { position: relative; }
 :is(.a, .c) [id="tools"][data-dashboard=true]::before { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: #ffffff33; }

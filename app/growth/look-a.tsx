@@ -1,9 +1,9 @@
 import { useMemo, useState, type CSSProperties } from "react";
-import { Check, Flag, Gift } from "lucide-react";
+import { Flag, Gift } from "lucide-react";
 import { cutsAround, materialReach, roomFor } from "@/lib/growth/route";
 import { isProgress } from "@/lib/growth/types";
 import type { Line } from "@/lib/growth/gem-groups";
-import { AddButton, Details, GridItem, KindChips, Missed, NameLink, PendingStages, PlanBar, Portrait, PowerNote, StageModes, UpgradeItem, Words } from "./look-shared";
+import { AddButton, Details, FoundPlan, goalOf, GridItem, KindChips, Missed, NameLink, PendingStages, PlanBar, Portrait, PowerNote, StageModes, UpgradeItem, Words } from "./look-shared";
 import { GemsView, GridView } from "./dashboard-parts";
 import { PowerSteps } from "./goal";
 import { num, power } from "./shared";
@@ -53,7 +53,7 @@ function Column({ d, title, note, lines, grid, children }: {
 }
 
 export function ScouterResult({ d }: { d: DashboardView }) {
-  const { p, plan, tab, next, target, groups, lines } = d;
+  const { p, plan, tab, target, groups, lines } = d, goal = goalOf(d);
   const [order, setOrder] = useState<Order>("efficiency");
   const reach = useMemo(() => materialReach(p, groups), [p, groups]);
   const aim = (cut: number) => { d.changeGoal({ ...d.goal, mode: "target", target: String(cut) }); d.setAuto(true); };
@@ -76,10 +76,10 @@ export function ScouterResult({ d }: { d: DashboardView }) {
         <PowerNote d={d} />
       </div>
       <div className={c.next}>
-        {next ? <>
-          <span>{next.label}까지</span><strong>{power(next.cut - p.power)}</strong>
-          <button type="button" className={c.go} aria-pressed={target === next.cut} onClick={() => aim(next.cut)}>
-            {target === next.cut ? <><Check size={17} />가장 싼 조합 찾음</> : "골드로 얼마 드는지"}</button>
+        {goal ? <>
+          <span>{goal.label}까지</span><strong>{num(Math.ceil(goal.cut - p.power))}</strong>
+          <button type="button" className={c.go} aria-pressed={goal.searched} onClick={() => aim(goal.cut)}>
+            {goal.searched ? <FoundPlan d={d} /> : "골드로 얼마 드는지"}</button>
         </> : <><span>입장 컷</span><strong>전부 통과</strong></>}
         {plan.gain > 0 && <p>계획대로 하면 <b>{power(plan.power)}</b></p>}
       </div>
