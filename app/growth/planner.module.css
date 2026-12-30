@@ -773,6 +773,9 @@ footer.foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--l
   .table .expand, .table tbody tr td:nth-child(3) small { display: none; }
   .table .price { text-align: left; }
   .table .price small { display: inline; margin-left: 5px; }
+  /* Small text buttons keep their look but take a finger. */
+  .table .price, .table th button { position: relative; }
+  .table .price::after, .table th button::after { content: ""; position: absolute; inset: -9px -4px; }
   .table .target { gap: 2px; }
   .target select { width: 45px; }
   .chart .between { font-size: 12px; }

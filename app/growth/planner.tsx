@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers2, Layers3, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
 import { Modal, ModelLink, power } from "./shared";
 import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, PowerSteps } from "./goal";
@@ -242,6 +242,16 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     };
   }, []);
 
+  // On a narrow screen the chosen menu can lie outside the strip.
+  const menu = useRef<HTMLDivElement>(null);
+  const menuShown = !!loaded || view !== "home";
+  useEffect(() => {
+    const strip = menu.current, chosen = strip?.querySelector("[aria-pressed=true]");
+    if (!strip || !chosen) return;
+    const a = strip.getBoundingClientRect(), b = chosen.getBoundingClientRect();
+    if (b.left < a.left || b.right > a.right) strip.scrollLeft += b.left + b.width / 2 - a.left - a.width / 2;
+  }, [view, menuShown, named]);
+
   function dismiss(hide: boolean) {
     setNotice(false);
     setHidden(hide);
@@ -368,7 +378,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
           </section>
         </>}
         {loaded && feedback}
-        {(loaded || view !== "home") && <div className={s.toolbox} id="tools" data-dashboard={!!named}>
+        {(loaded || view !== "home") && <div className={s.toolbox} id="tools" ref={menu} data-dashboard={!!named}>
           {!named && <button type="button" className={s.backHome} onClick={goHome}>
             <ArrowLeft size={16} />검색으로
           </button>}
