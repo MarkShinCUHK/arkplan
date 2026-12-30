@@ -437,3 +437,16 @@ test("공격력이 표시되지 않은 화면은 형제의 상태로 계산하�
   assert.equal(withRosterEvidence(off,[mate]),off);
   assert.equal(withRosterEvidence(p,[]),p);
 });
+
+test("여러 가지가 바뀌어 옛 기록을 알아볼 수 없어도 형제 둘이 맞으면 지금 장비로 계산한다",()=>{
+  const p={...support(),name:"나"}, {before}=scoreModel(p)!, mate=(name:string)=>({...support(),name});
+  const old=Math.round(before.power*.8*100)/100, two=[mate("형제"),mate("자매")];
+  const read=withRosterEvidence({...p,power:old},two);
+  assert.deepEqual([read.power,read.recorded],[before.power,{power:old,changed:["장비"],fitted:true}]);
+  assert.equal(scoreModel(read)?.before.power,before.power);
+  // One sibling is not enough to settle the bonuses, nor are two whose own figures do not fit.
+  assert.equal(withRosterEvidence({...p,power:old},two.slice(1)).recorded,undefined);
+  assert.equal(withRosterEvidence({...p,power:old},two.map(m=>({...m,power:old}))).recorded,undefined);
+  // Gear that is worth less than the record can be with a sibling for the moment.
+  assert.equal(withRosterEvidence({...p,power:Math.round(before.power*1.3*100)/100},two).recorded,undefined);
+});

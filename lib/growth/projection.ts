@@ -135,6 +135,8 @@ type Reading = { ambiguous:false; auto:Projection; stale?:Omit<Stale,"power"> } 
 
 // A pet is worth over 2% of power, so a reading this close to the official figure settles it.
 const petMatch=.003;
+/** Further from the official power than this, a calculation needs a reason before it is shown. */
+const trusted=.04;
 /** Whether two figures of two decimals are the same one. */
 const same=(a:number,b:number)=>Math.abs(a-b)<.005;
 
@@ -210,6 +212,23 @@ function ownDay(p:Profile, input:ProfileEvidence & {collectibles?:Record<string,
   return estimate && ([estimate,petFromPower(p,input,estimate)].find(exact) ?? null);
 }
 
+/**
+ * Several changes at once leave no figure to recognise an old record by. When two siblings settle the bonuses to the
+ * last digit and today's gear is worth clearly more than the official power, the character has grown since. Less than
+ * that is no growth: gems or a grid can be with a sibling for the moment.
+ */
+function outgrown(p:Profile, inputs:Sibling[], results:ReturnType<typeof resolveRoster>, today:HiddenState) {
+  if (evaluateBuild(inputs[0].build,today).power<=p.power*(1+trusted)) return false;
+  return inputs.filter((e,i)=>{
+    const state=results[i].estimate;
+    if (!i || !state || state.baseBp!==today.baseBp || state.mainPct!==today.mainPct) return false;
+    try { return !!exactState(e.build,state,e.power); } catch (err) {
+      if (err instanceof RangeError) return false;
+      throw err;
+    }
+  }).length>1;
+}
+
 type RosterFacts = {
   /** The roster has no further sibling, so a pet that nobody shows is really absent. */
   whole?: boolean;
@@ -252,6 +271,8 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
       const {baseBp,mainPct}=then?.shared ? then.state : estimate;
       const statBonus=then && otherGear(then,!!result.gemsHeld) ? then.state.statBonus : estimate.statBonus;
       if (then && changed) return {ambiguous:false,stale:{changed,...then.fitted && {fitted:true}},auto:project({...estimate,baseBp,mainPct,statBonus})};
+      const today=settled ?? (result.petAmbiguous ? null : estimate);
+      if (today && outgrown(p,inputs,results,today)) return {ambiguous:false,stale:{changed:["장비"],fitted:true},auto:project(today)};
     }
     if (settled) return {ambiguous:false,auto:project(settled)};
     if (!result.petAmbiguous) return {ambiguous:false,auto:project(estimate)};
@@ -400,7 +421,7 @@ export function scoreModel(p: Profile) {
   const result=reading(p);
   if (!result || result.ambiguous) return null;
   const model=result.auto;
-  if (!(p.power>model.build.fixed) || Math.abs(model.before.power-p.power)>p.power*.04) return null;
+  if (!(p.power>model.build.fixed) || Math.abs(model.before.power-p.power)>p.power*trusted) return null;
   return model;
 }
 
