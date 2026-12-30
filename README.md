@@ -23,6 +23,17 @@
 - `npx tsc --noEmit`: 타입 검사
 - `node --import tsx --test tests/*.test.ts`: 전투력, 비용, 여러 단계 추천, 마력 주입 검증
 
+## 화면 시안
+
+주소 뒤에 `?look=`을 붙이면 새 디자인 시안을 같은 캐릭터로 비교할 수 있습니다. 붙이지 않으면 지금 화면이 그대로 나옵니다. 계산은 모두 같고 화면만 다릅니다.
+
+- `?look=a` 스카우터: 전투력을 크게 보여 주고 레이드 입장 전투력을 눈금자에 표시합니다.
+- `?look=b` 길잡이: 다음 레이드까지 남은 전투력과 올리는 순서를 문장으로 안내합니다. 목표를 건드리기 전에는 다음 레이드를 목표로 잡아 둡니다.
+- `?look=c` 성장판: 장비창 모양으로 부위마다 올릴 수 있는 것을 펼칩니다. `표`를 누르면 예전 목록이 나옵니다.
+- `?look=now` 지금 화면에 비교 막대만 더합니다.
+
+화면이 함께 쓰는 상태는 `app/growth/use-dashboard.ts`, 색은 `app/growth/look.module.css`, 다음 목표와 재료만으로 닿는 전투력은 `lib/growth/route.ts`에 있습니다. 최근 본 캐릭터 목록은 이 브라우저에만 저장합니다.
+
 ## 거래소와 재련
 
 - [LOST ARK Open API](https://developer-lostark.game.onstove.com/getting-started#API-MARKETS) 서버 전용 키 `LOSTARK_API_JWT`를 로컬에서는 Git 제외 `.dev.vars`에, 운영에서는 Sites 비밀 환경변수에 설정합니다. 키가 없으면 수동 단가만 사용합니다.

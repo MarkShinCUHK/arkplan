@@ -12,6 +12,8 @@
   --lav: #7551bb;
   --red: #c33e35;
   --solid: #215dd1;
+  --on-solid: #fff;
+  --solid-hover: #184cae;
   background: var(--bg);
   color: var(--ink);
   font: 1rem/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", Arial, sans-serif;
@@ -69,10 +71,10 @@
 .popIcon { color: var(--dim); opacity: .72; flex: none; transition: color 150ms ease-out, opacity 150ms ease-out; }
 .app button:hover:not(:disabled) .popIcon { color: var(--brand); opacity: 1; }
 .app .primary, .app .search button {
-  background: var(--solid); color: white; font-weight: 650; height: 40px; padding: 0 18px;
+  background: var(--solid); color: var(--on-solid); font-weight: 650; height: 40px; padding: 0 18px;
 }
 .app .primary:hover:not(:disabled), .app .search button:hover:not(:disabled) {
-  color: white; background: #184cae;
+  color: var(--on-solid); background: var(--solid-hover);
 }
 .app label { color: var(--dim); }
 .shell { max-width: 1272px; width: calc(100% - 80px); margin: 0 auto; }
@@ -166,7 +168,7 @@
 }
 .app .stepSwitch button:hover:not(:disabled) { background: transparent; color: var(--ink); }
 .app .stepSwitch button[aria-pressed=true],
-.app .stepSwitch button[aria-pressed=true]:hover:not(:disabled) { color: #fff; background: transparent; }
+.app .stepSwitch button[aria-pressed=true]:hover:not(:disabled) { color: var(--on-solid); background: transparent; }
 .stageControls .primary { height: 34px; font-size: 13px; padding: 0 12px; gap: 4px; white-space: nowrap; border-radius: 999px; }
 .stageControls .primary:disabled {
   background: var(--soft); color: var(--dim); border: 1px solid var(--line); padding: 0 11px; opacity: 1;
@@ -307,7 +309,7 @@
 .table td .gain { font-size: 15px; }
 .play { color: var(--lav); font-size: 12px; font-weight: 650; }
 .table .pick { width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid var(--border); color: var(--brand); }
-.table .pick[aria-pressed=true] { background: var(--solid); color: white; border-color: var(--solid); }
+.table .pick[aria-pressed=true] { background: var(--solid); color: var(--on-solid); border-color: var(--solid); }
 .counter { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 8px; font-variant-numeric: tabular-nums; }
 .table .counter button { width: 22px; height: 32px; padding: 0; color: var(--brand); }
 .table .counter button:disabled { opacity: .35; }
@@ -357,7 +359,7 @@
 .petCheck p { color: var(--dim); font-size: .875rem; margin-top: 2px; }
 .petCheck .segment { background: var(--paper); border: 1px solid var(--border); }
 .petCheck .segment button { width: 116px; height: 36px; font-size: .875rem; }
-.app .petCheck .segment button[aria-pressed=true] { background: var(--solid); color: #fff; }
+.app .petCheck .segment button[aria-pressed=true] { background: var(--solid); color: var(--on-solid); }
 @media (max-width: 660px) {
   .petCheck > svg { display: none; }
   .petCheck .segment { width: 100%; }
@@ -424,6 +426,7 @@ footer.foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--l
 .lookup .goalModes { max-width: 337px; margin-bottom: 12px; }
 .lookup .goalModes button { font-size: 14px; height: 34px; }
 .plan .goalModes { margin-top: 12px; grid-column: 1; }
+.raidsBrief button { padding: 0 6px; font-size: 13px; }
 .raids { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 13px; }
 .raids > span { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-weight: 650; white-space: nowrap; }
 .raids > span svg { color: var(--brand); }
@@ -603,7 +606,7 @@ footer.foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--l
 .ytick small { position: absolute; right: calc(100% + 10px); transform: translateY(-50%); }
 .axis { text-align: center; font-size: 12px; font-weight: bold; color: var(--dim); margin: 40px 0 16px; }
 .plot .dot {
-  position: absolute; width: 19px; height: 19px; background: var(--solid); color: #fff;
+  position: absolute; width: 19px; height: 19px; background: var(--solid); color: var(--on-solid);
   border: 1px solid var(--paper); border-radius: 50%; transform: translate(-50%,50%); font-size: 11px; padding: 0;
 }
 .plot .dot[data-kind=book] { background: #8254bb; }

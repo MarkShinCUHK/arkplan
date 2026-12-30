@@ -16,7 +16,12 @@ import { Polish } from "./polish";
 import type { Snapshot } from "@/lib/growth/types";
 import { Dashboard } from "./dashboard";
 import { Opening } from "./opening";
+import { LookHome } from "./look-home";
+import { LookBar, readLook, type Look } from "./look";
+import { toolList, type ToolId } from "./tools";
+import { remember } from "./recent";
 import s from "./planner.module.css";
+import themes from "./look.module.css";
 
 // A cookie, so the server can draw the first screen in the right theme.
 function saveTheme(dark: boolean) {
@@ -25,15 +30,6 @@ function saveTheme(dark: boolean) {
 
 const noticeKey = "arkplan-notice-dealer-score-v1";
 
-const toolList = [
-  { id: "refine", label: "슬롯 재련", desc: "무기·완갑·방어구 평균 비용", Icon: Hammer },
-  { id: "gems", label: "보석 합성", desc: "바로 구매와 하위 합성 비교", Icon: Gem },
-  { id: "grid", label: "아크 그리드", desc: "보유 젬 최적 배치·가공·코어 활성화", Icon: Layers3 },
-  { id: "infuse", label: "마력 주입", desc: "위상·옵션 확률과 변성 비용", Icon: WandSparkles },
-  { id: "polish", label: "고대 연마", desc: "효과 변환 확률과 기대 비용", Icon: Sparkles },
-  { id: "craft", label: "영지 제작", desc: "완제품 구매와 직접 제작 비교", Icon: Factory }
-] as const;
-type ToolId = (typeof toolList)[number]["id"];
 type ViewId = "home" | "main" | "gems" | "grid" | "infuse" | "polish" | "craft";
 
 function syncUrlWith(next: ViewId, charName?: string, replace = false) {
@@ -127,9 +123,15 @@ function Basis({ onClose }: { onClose: () => void }) {
 type Loaded = { data: Snapshot; goal: Goal; version: number };
 
 /** `link` is what the address names, so the server already draws that screen instead of the home screen. */
-export default function GrowthPlanner({ link, night }: { link: { name: string; tool: string }; night: boolean }) {
+export default function GrowthPlanner({ link, night, preview }: {
+  link: { name: string; tool: string }; night?: boolean; preview?: Look;
+}) {
   const linked = viewFrom(link.tool, !!link.name);
-  const [dark, setDark] = useState(night);
+  const [look, setLook] = useState(preview);
+  const fresh = !!look && look !== "now";
+  // The scouter version is drawn for a dark screen, until the player picks a theme.
+  const [theme, setDark] = useState(night);
+  const dark = theme ?? look === "a";
   const [info, setInfo] = useState(false);
   const [notice, setNotice] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -153,6 +155,13 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     syncUrlWith(next, named, replace);
   }
 
+  function changeLook(next: Look) {
+    setLook(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("look", next);
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }
+
   function openStandaloneTool(id: ToolId) {
     if (id === "refine") setView("main");
     else if (id === "gems" || id === "grid") setView(id);
@@ -173,6 +182,16 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     setLoaded(undefined);
     setView("home");
     syncUrlWith("home", undefined);
+  }
+
+  function openCharacter(target: string) {
+    setLoaded(undefined);
+    setRefining(initialRefining);
+    setName(target);
+    setOpening(target);
+    setBusy(true);
+    setView("main");
+    syncUrlWith("main", target);
   }
 
   // Shares its request with the name check, so an address reads the character once.
@@ -205,6 +224,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     const params = new URLSearchParams(window.location.search);
     const target = params.get("name")?.trim() ?? "";
     const next = viewFrom(params.get("tool"), !!target);
+    setLook(readLook(params.get("look")));
     if (next === "infuse") setTool(prev => prev ?? { version: 1 });
     if (next === "polish") setPolish(prev => prev ?? {});
     if (!target) {
@@ -292,6 +312,8 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
 
   const pet = usePetCheck(loaded?.data.profile ?? (view==="polish" || view==="infuse" ? profile : undefined));
   const character = pet.profile ?? profile;
+  const settled = loaded && !pet.checking ? pet.profile : undefined;
+  useEffect(() => { if (fresh && settled) remember(settled); }, [fresh, settled]);
 
   const feedback = (
     <div className={s.feedback} id="name-feedback" role="status" aria-live="polite">
@@ -314,15 +336,16 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
           onBlur={() => { if (!busy) void verify(); }}
           value={name} onChange={e => setName(e.target.value)} disabled={busy} />
       </label>
-      {!loaded && <GoalAmount entry current={profile?.power} goal={goal} change={setGoal} disabled={busy} />}
+      {!loaded && !fresh && <GoalAmount entry current={profile?.power} goal={goal} change={setGoal} disabled={busy} />}
       <button className={s.primary} disabled={!name.trim() || busy || invalid} type="submit">
-        {busy ? "조회 중" : loaded || view === "grid" ? "조회" : "스펙업 조회"}
+        {busy ? "조회 중" : loaded || fresh || view === "grid" ? "조회" : "스펙업 조회"}
       </button>
     </form>
   );
 
   return (
-    <div className={s.app} data-night={dark}>
+    <div className={fresh ? s.app + " " + themes[look] : s.app} data-night={dark}>
+      {look && <LookBar look={look} change={changeLook} />}
       <header className={s.header}>
         <div className={s.shell}>
           <button className={s.brand} onClick={goHome} aria-label="아크플랜 홈">
@@ -345,7 +368,9 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
         </div>
       </header>
       <main className={s.shell}>
-        {!loaded && view === "home" && <>
+        {!loaded && view === "home" && fresh && <LookHome look={look} search={searchForm} feedback={feedback}
+          open={openCharacter} tool={openStandaloneTool} accuracy={() => setNotice(true)} />}
+        {!loaded && view === "home" && !fresh && <>
           <section className={s.lookup}>
             <h1>로스트아크 스펙업 계산기</h1>
             <p>전투력 상승량과 골드 효율을 한눈에 비교하세요.</p>
@@ -407,7 +432,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
         {(loaded || view !== "home") && <div hidden={view !== "main" && view !== "gems" && view !== "grid"}>
           {loaded ? <Dashboard key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} initialGoal={loaded.goal} compare={compare} checking={pet.checking} collection={pet.collection}
             settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" || view === "grid" ? view : "main"}
-            showGrid={() => { setView("grid"); syncUrl("grid"); }} />
+            showGrid={() => { setView("grid"); syncUrl("grid"); }} look={look} />
             : opening ? <Opening name={opening} />
             : view === "grid" ? <section className={s.lookup}>
               <h1>아크 그리드</h1>

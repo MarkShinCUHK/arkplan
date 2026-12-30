@@ -55,7 +55,8 @@ export function GoalAmount({ goal, change, disabled, entry, current }: Controls 
 
 const common = entries.filter(t => t.cut === 4400 || t.cut === 5700).concat(rewardSteps.filter(t => t.cut === 4750));
 
-export function PowerSteps({ goal, change, current, disabled }: Controls & { current?: number }) {
+/** brief leaves only the button for the full table, where the cuts themselves are already drawn. */
+export function PowerSteps({ goal, change, current, disabled, brief }: Controls & { current?: number; brief?: boolean }) {
   const [open, setOpen] = useState(false);
   const active = goal.mode === "target" && !belowCurrent(goal, current) ? Number(goal.target) : 0;
   const locked = (cut: number) => disabled || (current !== undefined && cut < current);
@@ -70,21 +71,21 @@ export function PowerSteps({ goal, change, current, disabled }: Controls & { cur
     setOpen(false);
   }
 
-  return <div className={s.raids} role="group" aria-label="입장 전투력과 보상 구간">
-    <span><Flag size={15} />전투력 구간</span>
-    {current !== undefined && <p className={s.standing}>
+  return <div className={brief ? s.raidsBrief : s.raids} role="group" aria-label="입장 전투력과 보상 구간">
+    {!brief && <span><Flag size={15} />전투력 구간</span>}
+    {!brief && current !== undefined && <p className={s.standing}>
       <b>{passed ? passed.label : "입장 컷 미만"}</b> · <b>보상 {step}단계 예상</b>
     </p>}
-    <div className={s.shortcuts}>
+    {!brief && <div className={s.shortcuts}>
       {quick.map(({kind, label, cut}) =>
         <button key={kind + cut} type="button" data-kind={kind} aria-pressed={active === cut} disabled={locked(cut)} onClick={() => pick(cut)}>
           {kind === "reward" ? <Gift size={13} aria-hidden="true" /> : <Swords size={13} aria-hidden="true" />}
           {label} <b>{num(cut)}</b>
           {current !== undefined && cut > current && <small>{num(Math.ceil(cut - current))} 남음</small>}
         </button>)}
-    </div>
+    </div>}
     <button type="button" className={s.allRaids} onClick={() => setOpen(true)}>
-      전체 구간<ExternalLink size={12} className={s.popIcon} aria-hidden="true" />
+      {brief ? "레이드·보상 구간 전체" : "전체 구간"}<ExternalLink size={12} className={s.popIcon} aria-hidden="true" />
     </button>
     {open && <Modal title="입장 전투력과 보상 구간" onClose={() => setOpen(false)}>
       <div className={s.raidList}>

@@ -38,7 +38,7 @@ export const num = (n: number) => Math.round(n).toLocaleString("ko-KR");
 export const power = (n: number) => n.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const digits = (value: string) => value.replace(/[^0-9]/g, "").slice(0, 12);
 
-const symbols = {
+export const symbols = {
   slot: ScrollText, book: BookOpenText, gem: Gem, polish: Sparkles,
   refine: Hammer, phase: WandSparkles, core: LayoutGrid, avatar: Shirt
 };

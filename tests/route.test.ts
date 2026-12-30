@@ -1,0 +1,60 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { allTargets, type Comparison } from "../lib/growth/cost";
+import { normalizeMarket } from "../lib/growth/market";
+import { total } from "../lib/growth/plan";
+import { candidates } from "../lib/growth/power";
+import { climb, cutsAround, materialReach, nextStop, openRaids, valueRanks } from "../lib/growth/route";
+import type { Profile } from "../lib/growth/types";
+
+const item = {
+  grade: "전설", level: 1770, polish: 4, refine: 0, phase: 0, amplification: 0,
+  icon: "", extraMain: 0, main: 0, attack: 0
+};
+const profile: Profile = {
+  name: "테스트", server: "", job: "", style: "", portrait: "", power: 4777.65, role: "dealer", level: 1770,
+  combat: { profileAttackPower: 500000, profileBaseAttackPower: 480000 },
+  gear: [{ ...item, id: 0, attack: 110364 }, { ...item, id: 1, main: 153581 }],
+  gems: [{ id: 0, level: 10, skill: "테스트", icon: "", source: "roster", socket: "피해", tradable: true }],
+  engravings: [{ name: "원한", slot: 3, book: 3 }]
+};
+const groups = candidates(profile).map(r => allTargets(profile, normalizeMarket(), r, true));
+
+test("다음 목표는 입장 컷이고 레이드가 모두 열리면 보상 단계가 된다", () => {
+  assert.equal(nextStop(4920.87)?.label, "벨가르딘 마스터");
+  assert.equal(nextStop(5700)?.label, "세르카 나이트메어");
+  assert.equal(nextStop(8800)?.label, "보상 7단계");
+  assert.equal(nextStop(16100), undefined);
+  assert.deepEqual(openRaids(4920.87).map(r => r.name + " " + r.difficulty),
+    ["세르카 마스터", "지평의 성당 마스터", "벨가르딘 하드"]);
+  assert.deepEqual(openRaids(999), []);
+});
+
+test("눈금에는 지금 전투력 앞뒤의 컷이 순서대로 있고 끝에서도 개수가 줄지 않는다", () => {
+  const around = cutsAround(4920.87).map(t => t.cut);
+  assert.deepEqual(around, [4400, 4750, 5700, 6100, 6900, 7500]);
+  assert.equal(cutsAround(20000).length, 6);
+  assert.ok(cutsAround(500).every(t => t.cut > 500));
+});
+
+test("가성비 순위에는 재료로 올리는 항목이 들어가지 않는다", () => {
+  const row = (id: string, kind: Comparison["kind"], efficiency: number | null, gain = 1) =>
+    ({ ...groups[0][0], id, kind, efficiency, gain });
+  const ranks = valueRanks([row("a", "refine", 300), row("b", "slot", 1), row("c", "gem", 200), row("d", "book", null)]);
+  assert.deepEqual([...ranks], [["c", 1], ["a", 2]]);
+});
+
+test("재료로 닿는 최대치는 상승량을 더하지 않고 함께 바꿔 다시 계산한다", () => {
+  const reach = materialReach(profile, groups)!;
+  assert.deepEqual(reach.rows.map(r => [r.id, r.to]), [["polish-0", 5], ["polish-1", 5], ["slot-0", 7]]);
+  assert.equal(reach.power, total(profile, reach.rows).power);
+  assert.equal(materialReach(profile, groups.filter(g => g[0].kind === "refine")), null);
+});
+
+test("순서대로 올린 전투력의 마지막 값은 계획 합계와 같다", () => {
+  const rows = groups.map(g => g[0]);
+  const steps = climb(profile, rows);
+  assert.equal(steps.length, rows.length);
+  assert.equal(steps.at(-1), total(profile, rows).power);
+  assert.ok(steps.every((n, i) => i === 0 || n >= steps[i - 1]));
+});

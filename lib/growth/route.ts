@@ -1,0 +1,43 @@
+import type { Comparison } from "./cost";
+import { total } from "./plan";
+import { difficulties, entries, raids, rewardSteps, type Threshold } from "./thresholds";
+import { isProgress, type Profile } from "./types";
+
+/** The next raid the combat power does not open yet, or the next reward step once every raid is open. */
+export function nextStop(power: number): Threshold | undefined {
+  return entries.find(t => t.cut > power) ?? rewardSteps.find(t => t.cut > power);
+}
+
+/** The hardest difficulty of each raid that is open now, hardest first. */
+export function openRaids(power: number) {
+  return raids.flatMap(({ name, cuts }) => {
+    const reached = cuts.filter(cut => cut <= power).length;
+    return reached ? [{ name, difficulty: difficulties[reached - 1], cut: cuts[reached - 1] }] : [];
+  }).sort((a, b) => b.cut - a.cut);
+}
+
+/** The cuts of either kind around a combat power, lowest first, for a scale that shows where it stands. */
+export function cutsAround(power: number, before = 2, after = 4): Threshold[] {
+  const all = [...entries, ...rewardSteps].sort((a, b) => a.cut - b.cut);
+  const next = all.filter(t => t.cut > power).slice(0, after);
+  return [...all.filter(t => t.cut <= power).slice(-before - after + next.length), ...next];
+}
+
+/** Places upgrades by gold per point, cheapest first. Upgrades that need materials instead are left out. */
+export function valueRanks(rows: Comparison[]) {
+  const ranks = new Map<string, number>();
+  rows.filter(r => !isProgress(r.kind) && r.efficiency !== null && r.gain > 0)
+    .sort((a, b) => a.efficiency! - b.efficiency!).forEach((r, i) => ranks.set(r.id, i + 1));
+  return ranks;
+}
+
+/** Where every material upgrade together leads. They need 비법서, 실링 or the same item, which have no market price. */
+export function materialReach(p: Profile, groups: Comparison[][]) {
+  const rows = groups.filter(g => isProgress(g[0].kind)).map(g => g[g.length - 1]);
+  return rows.length ? { count: rows.length, rows, ...total(p, rows) } : null;
+}
+
+/** The combat power after each upgrade when they are done in this order. */
+export function climb(p: Profile, rows: Comparison[]) {
+  return rows.map((_, i) => total(p, rows.slice(0, i + 1)).power);
+}
