@@ -6,7 +6,7 @@ import { statsByItem } from "../score/gear";
 import type { Roll } from "./infusion";
 import {
   borrowedState, cardStats, evaluateBuild, exactState, healthEvidence, infusionBp, missingStatBonus, petEffect, petInactive, petStatAbsent, PET_STATS,
-  profileVitality, recordedMoment, resolveRoster, splitBase, staleStats, youngCards, type Build, type HiddenState, type Mate, type ProfileEvidence
+  profileVitality, recordedMoment, resolveRoster, splitBase, staleStats, stateFromPower, youngCards, type Build, type HiddenState, type Mate, type ProfileEvidence
 } from "../score/experimental";
 import { BUILD_RULES } from "../score/buildRules";
 import { isRelic, isWeapon, type Profile, type Upgrade } from "./types";
@@ -249,6 +249,11 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
       const state=exactState(build,read,p.power) ?? read;
       return {build,state,before:evaluateBuild(build,state)};
     };
+    const exact=(state:HiddenState|null)=>!!state && !!exactState(input.build,state,p.power);
+    const settled=estimate && petFromPower(p,input,estimate);
+    // Nobody else shows the companions and pet books of this roster. The official power tells them apart.
+    const alone=others.length || exact(settled ?? estimate) ? null : stateFromPower(input.build,inputs[0],p.power);
+    if (alone) return {ambiguous:false,auto:project(alone)};
     if (!estimate) {
       // The displays leave more than one answer. A moment of the siblings that gives the official power picks one.
       const then=others.length ? record(p,inputs,results) : null;
@@ -257,9 +262,7 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
       if (same(auto.before.power,p.power)) return {ambiguous:false,auto};
       return changed && {ambiguous:false,stale:{changed},auto};
     }
-    const settled=petFromPower(p,input,estimate);
     const near=(state:HiddenState)=>Math.abs(evaluateBuild(input.build,state).power-p.power)<=p.power*petMatch;
-    const exact=(state:HiddenState|null)=>!!state && !!exactState(input.build,state,p.power);
     const own=others.length && !exact(settled ?? estimate) ? ownDay(p,{...input,collectibles},exact) : null;
     if (own) return {ambiguous:false,auto:project(own)};
     if ((others.length || whole) && !exact(settled ?? estimate)) {

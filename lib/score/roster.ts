@@ -1,4 +1,4 @@
-// Generated from lostark-score 5da75d6afdac682a7ee188b8b11e43883af7040d by scripts/sync-score.mjs
+// Generated from lostark-score fbc9569fe79ed9b87da95990e8924c64b546d31e by scripts/sync-score.mjs
 import { gridParts, ownMain, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 
@@ -391,6 +391,35 @@ export function explain(x:Prepared, c:Cell, gemPct=0, spare=0): Prepared['list']
     if (!hit || score>hit.score) hit={...r,score};
   }
   return hit;
+}
+
+/** How far the main stat of a character alone may be from what its vitality and collections suggest. */
+const ALONE_REACH=220;
+
+/**
+ * Every state that gives both attack displays of one profile, likeliest first, with its most likely main stat. The pet
+ * books are bought one by one, so any main percentage goes with any basic attack. A page that lost its roster effects
+ * shows companions alone, whatever books there are. Far too many to choose from without the official CP.
+ */
+export function displayStates(e:ProfileEvidence): {state:HiddenState; from:number; to:number}[] {
+  const [x]=prepare([e],false), center=vitalityMean(e,e.rosterLevel), out:{state:HiddenState; from:number; to:number; score:number}[]=[];
+  const list=x!.list.filter(r=>r.pet!=='unsynced' || r.asleep===100);
+  // The 6000 main stat of a buff also comes with health that cannot be told apart from that of a lesser pet.
+  if (!e.extraHealth) list.push(...list.filter(r=>!r.dm && !r.dw && !r.u).map(r=>({...r,dm:6000,score:r.score+priors.reading.unlikely})));
+  for (const [key,genes] of Object.entries(priors.genes)) {
+    const mainPct=Number(key), age=e.rosterLevel<priors.geneLevel ? genes!.early : genes!.late;
+    for (const [gene,weight] of genes!.base) for (const [companion,seen] of priors.companion) for (const r of list) {
+      const hidden=r.pet==='unsynced', total=gene+companion;
+      if (!hidden && r.asleep && r.asleep!==gene) continue;
+      const fit=hidden ? span(x!,{...r,asleep:0},companion,0) : span(x!,r,total,mainPct);
+      if (!fit) continue;
+      const main=Math.round((fit[0]+fit[1])/2), gap=main-center.mean;
+      if (Math.abs(gap)>ALONE_REACH) continue;
+      out.push({state:{main,baseBp:total-100,mainPct,statBonus:r.loss},from:fit[0],to:fit[1],
+        score:r.score+Math.log(age*weight*seen)-.5*(gap/priors.mainSd)**2});
+    }
+  }
+  return out.sort((a,b)=>b.score-a.score);
 }
 
 function solve(profiles: readonly ProfileEvidence[], plain:boolean, anchor?:number, step?:Near, gene?:number): Solved[] {

@@ -1,7 +1,7 @@
-// Generated from lostark-score 5da75d6afdac682a7ee188b8b11e43883af7040d by scripts/sync-score.mjs
+// Generated from lostark-score fbc9569fe79ed9b87da95990e8924c64b546d31e by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
-import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, rewardStats, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
+import { displayStates, explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, rewardStats, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
 
 /** What was different when the official CP was recorded. */
 export type RecordChange = 'pet' | 'gems' | 'roster' | 'stats' | 'cards' | 'grid' | 'orb' | 'avatar' | 'books' | 'gear';
@@ -54,6 +54,18 @@ export function exactState(build:Build, state:HiddenState, official:number): Hid
     const then=by ? {...state,main:state.main+by} : state, off=Math.abs(evaluateBuild(build,then).power-official);
     if (off<SAME) return then;
     if (off>REACH) return null;
+  }
+  return null;
+}
+
+/**
+ * The state of a character that no sibling can speak for: the likeliest one that gives both attack displays and the
+ * official CP to the last digit. A CP that has nothing to do with the profile fits one time in a thousand.
+ */
+export function stateFromPower(build:Build, profile:ProfileEvidence, official:number): HiddenState | null {
+  for (const {state,from,to} of displayStates(profile)) {
+    const at=exactState(build,state,official);
+    if (at && at.main>=from-1 && at.main<=to+1) return at;
   }
   return null;
 }

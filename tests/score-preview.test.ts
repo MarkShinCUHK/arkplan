@@ -187,7 +187,10 @@ test("형제가 없어도 수집품 개수로 숨은 주스탯을 바로잡는�
   p.combat!.profileBaseAttackPower=Math.floor(shown.basic);
   p.combat!.profileAttackPower=Math.floor(shown.basic*1.0135);
   p.power=shown.power;
-  assert.ok(Math.abs(scoreModel(p)!.before.power-p.power)>5);
+  // The official power already tells them apart. Without it, only the collections do.
+  const found=scoreModel(p)!;
+  assert.equal(found.before.power,p.power);
+  assert.deepEqual([found.state.baseBp,found.state.mainPct],[44,1]);
   const read=withRosterEvidence(p,[],{whole:true,collectibles:{"이그네아의 징표":3,"기억의 오르골":2,"위대한 미술품":40}});
   const {state,before}=scoreModel(read)!;
   assert.ok(Math.abs(before.power-p.power)<.02);
@@ -449,4 +452,19 @@ test("여러 가지가 바뀌어 옛 기록을 알아볼 수 없어도 형제 �
   assert.equal(withRosterEvidence({...p,power:old},two.map(m=>({...m,power:old}))).recorded,undefined);
   // Gear that is worth less than the record can be with a sibling for the moment.
   assert.equal(withRosterEvidence({...p,power:Math.round(before.power*1.3*100)/100},two).recorded,undefined);
+});
+
+test("형제가 없고 주스탯 펫 책만 산 원정대는 펫이 숨은 화면에서도 공식 전투력으로 상태를 찾는다",()=>{
+  // The page lost the pet, its book and the permanent health. AP alone reads as a roster without books.
+  const p=support(), {build}=scoreModel(support())!, owned={main:2490,baseBp:-50,mainPct:.4,statBonus:160};
+  p.combat!.combatStats!.swiftness!-=160;
+  p.evidence!.health=Math.round(p.evidence!.baseHealth*(1+p.evidence!.healthPct/100));
+  const bare={...build,stats:build.stats-160}, shown=evaluateBuild(bare,{...owned,mainPct:0,statBonus:0});
+  p.combat!.profileBaseAttackPower=Math.floor(shown.basic);
+  p.combat!.profileAttackPower=Math.floor(shown.basic*1.0135);
+  p.power=evaluateBuild(bare,owned).power;
+  const {state,before}=scoreModel(p)!;
+  assert.deepEqual([before.power,state.baseBp,state.mainPct,state.statBonus],[p.power,-50,.4,160]);
+  // A sibling that is read as well has the last word.
+  assert.notEqual(scoreModel(withRosterEvidence(p,[{...support(),name:"형제"}]))?.state.mainPct,.4);
 });
