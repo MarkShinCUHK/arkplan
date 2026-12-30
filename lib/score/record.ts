@@ -1,4 +1,4 @@
-// Generated from lostark-score 83c1386a22b795f7ebc93c059ee5fd8d82a034c0 by scripts/sync-score.mjs
+// Generated from lostark-score d705ecec7363c21f1e53a037de86489291a669ba by scripts/sync-score.mjs
 import { evaluateBuild, gridParts, type Build, type HiddenState } from './build';
 import { BUILD_RULES } from './buildRules';
 import { explain, GEM_SETS, gemOf, knownBase, MAIN_PER_CARD_STAT, PET_STATS, petEffect, prepare, staleStats, youngCards, type ProfileEvidence, type RosterResult } from './roster';
@@ -66,6 +66,10 @@ const NEW_ORB=10.8, ORB_GAIN=2.2;
 const NEW_ORB_FLAT=4250, ORB_FLAT_GAIN=200;
 /** The most that an orb of an earlier season adds: the highest paradise power of season 4. */
 const ORB_MAX=190.4;
+/** What an ability stone or its bonus can add to one engraving. */
+const STONES=[0,1,2,3,4,5,7];
+/** Combat stats with every potion drunk, before and after the last ones were added. */
+const FULL_STATS=[3667,3683];
 /** Main stat percentages that avatars can add up to: half, one or two for each of four parts. */
 const AVATARS=Array.from({length:17},(_,i)=>i/2);
 /** The least likely AP reading that may back an earlier set of gems. */
@@ -351,6 +355,17 @@ export function recordedMoment(own:Mate, mates:readonly Mate[], official:number)
   const earlier=build.books.length ? otherBooks(build,mates) : [];
   for (const {books,steps} of earlier) for (const e of known) for (const statBonus of new Set([e.statBonus,0]))
     attempt(2.5+steps+Number(statBonus!==e.statBonus),{...build,books},{...e,statBonus},['books',statBonus===e.statBonus ? undefined : 'pet']);
+  // Small sets of values that give a wrong figure by chance about once in 5,000: another ability stone, a page that
+  // still lists engravings from before they were finished, a core of the other grade, and stats from before the last potions.
+  const slight:[Partial<Build>,RecordChange][]=[
+    ...build.books.flatMap((b,i)=>STONES.filter(n=>n!==b.enhance).map((enhance):[Partial<Build>,RecordChange]=>
+      [{books:build.books.map((k,j)=>j===i ? {...k,enhance} : k)},'books'])),
+    ...build.books.some(b=>b.level<4) ? [[{books:build.books.map(b=>({...b,level:4}))},'books'] as [Partial<Build>,RecordChange]] : [],
+    ...build.cores.map((c,i):[Partial<Build>,RecordChange]=>[{cores:build.cores.map((k,j)=>j===i ? {...c,ancient:!c.ancient} : k)},'grid']),
+    ...FULL_STATS.map(n=>n-(own.profile?.missingStats ?? 0)).filter(n=>n>build.stats && n-build.stats<120)
+      .map((stats):[Partial<Build>,RecordChange]=>[{stats},'stats']),
+  ];
+  for (const [then,change] of slight) for (const e of known) attempt(2.5,{...build,...then},e,[change]);
   // The orb with a basic attack was put on after the record.
   if (own.orbFlat) for (const e of known) for (const statBonus of new Set([e.statBonus,...bonuses]))
     attempt(2.5+Number(statBonus!==e.statBonus),{...build,flat:build.flat-own.orbFlat},{...e,statBonus},['orb',statBonus===e.statBonus ? undefined : 'pet']);

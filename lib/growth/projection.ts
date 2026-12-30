@@ -181,10 +181,10 @@ function record(p:Profile, inputs:Sibling[], results:ReturnType<typeof resolveRo
 }
 type Moment = NonNullable<ReturnType<typeof record>>;
 
-/** Cards stay with the roster and are listed nowhere, so what the official power says about them holds today. */
+/** Cards and potions stay, and a page can list them late, so what the official power says about them holds today. */
 const aboutCards=({changed:[only,...rest]}:Moment)=>!rest.length && (only==="cards" || only==="stats");
 
-const worn:Partial<Record<Moment["changed"][number],string>>={gems:"보석",grid:"아크 그리드 젬",books:"각인",avatar:"아바타",orb:"보주",gear:"재련"};
+const worn:Partial<Record<Moment["changed"][number],string>>={gems:"보석",grid:"아크 그리드",books:"각인",avatar:"아바타",orb:"보주",gear:"재련"};
 /**
  * Equipment is listed live, but the official power keeps what it was recorded with. When another set
  * gives that figure to the cent, it says nothing about today, and today's set has to be calculated.
@@ -226,9 +226,9 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
     const inputs=[input,...others].map(e=>({...e,collectibles})), results=resolveRoster(inputs,whole);
     const [result]=results, {estimate}=result;
     // AP leaves the main stat of the roster open by a few points. The official power settles which one it is.
-    const project=(read:HiddenState)=>{
-      const state=exactState(input.build,read,p.power) ?? read;
-      return {build:input.build,state,before:evaluateBuild(input.build,state)};
+    const project=(read:HiddenState, build=input.build)=>{
+      const state=exactState(build,read,p.power) ?? read;
+      return {build,state,before:evaluateBuild(build,state)};
     };
     if (!estimate) {
       // The displays leave more than one answer. A moment of the siblings that gives the official power picks one.
@@ -245,7 +245,7 @@ function readProfile(p: Profile, others:Sibling[]=[], {whole,collectibles}:Roste
     if (own) return {ambiguous:false,auto:project(own)};
     if ((others.length || whole) && !exact(settled ?? estimate)) {
       const then=record(p,inputs,results);
-      if (then && aboutCards(then)) return {ambiguous:false,auto:project(then.state)};
+      if (then && aboutCards(then)) return {ambiguous:false,auto:project(then.state,{...input.build,stats:then.build.stats})};
       const changed=then && others.length && (then.shared || !near(settled ?? estimate)) ?
         otherGear(then,!!result.gemsHeld) ?? fewerCompanions(then,estimate) : null;
       // When the whole roster shows AP of before, only the record names the bonuses it has today.

@@ -1,4 +1,4 @@
-// Generated from lostark-score 83c1386a22b795f7ebc93c059ee5fd8d82a034c0 by scripts/sync-score.mjs
+// Generated from lostark-score d705ecec7363c21f1e53a037de86489291a669ba by scripts/sync-score.mjs
 export const statsByItem: Record<string, [number, number]> = {
   "견갑:고급:1675": [96600,0],
   "견갑:고급:1680": [99338,0],
