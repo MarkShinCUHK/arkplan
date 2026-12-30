@@ -76,5 +76,11 @@ test("내실 점검은 읽을 수 있는 것만 완료나 놓침으로 적는다
   assert.deepEqual([get("avatar")?.status, get("avatar")?.places], ["todo", ["무기"]]);
   assert.equal(get("gems")?.left, "빈 자리 9개");
   assert.equal(checklist({ ...p, gemsIncomplete: true }).find(c => c.id === "gems"), undefined);
+  assert.equal(get("avatar-overlay"), undefined);
+  assert.equal(get("passive"), undefined);
+  const worn = checklist({ ...p, style: "", evidence: { rosterLevel: 76, health: 0, baseHealth: 0, healthPct: 0, points: [0, 0, 0, 0] },
+    avatarSlots: [{ slot: "무기", pct: 1, unused: 2 }, { slot: "머리", pct: 0, unused: 1 }, { slot: "상의", pct: 2 }, { slot: "하의", pct: 2 }] });
+  assert.deepEqual(worn.filter(c => ["avatar-overlay", "passive"].includes(c.id)).map(c => [c.status, c.left, c.places]), [
+    ["todo", "기본 칸으로 옮기면 힘민지 +2%", ["무기", "머리"]], ["todo", "포인트를 쓰지 않았습니다", undefined]]);
   assert.equal(companions.reduce((n, c) => n + c.count, 0), 40);
 });

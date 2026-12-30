@@ -118,10 +118,15 @@ function equipped(p: Profile): Check[] {
   const orb = p.combat?.orbSpec;
   if (p.combat) add("orb", "보주", orb?.name || "없음", orb?.name ? undefined : "보주를 끼지 않았습니다");
   if (p.avatarSlots?.length === 4) {
-    const short = p.avatarSlots.filter(a => a.pct < 2);
+    const short = p.avatarSlots.filter(a => a.pct < 2), unused = p.avatarSlots.filter(a => a.unused);
     add("avatar", "아바타", "힘민지 " + pct(p.avatarSlots.reduce((n, a) => n + a.pct, 0)),
       short.length ? "전설이 아닌 부위 " + short.length + "곳" : undefined, short.map(a => a.slot));
+    if (unused.length) add("avatar-overlay", "덧입기 칸 아바타", "능력치 미적용 " + unused.length + "곳",
+      "기본 칸으로 옮기면 힘민지 " + pct(unused.reduce((n, a) => n + a.unused! - a.pct, 0)), unused.map(a => a.slot));
   }
+  const { points } = p.evidence ?? {};
+  if (!p.style && points?.length === 4 && points.every(n => !n)) add("passive", "아크 패시브", "열지 않음",
+    "포인트를 쓰지 않았습니다" + (p.grid?.cores.some(c => c.name.startsWith("질서") && c.point >= 10) ? ". 질서 코어 효과도 꺼져 있습니다" : ""));
   if (!p.gemsIncomplete) add("gems", "보석", p.gems.length + " / 11", p.gems.length < 11 ? "빈 자리 " + (11 - p.gems.length) + "개" : undefined);
   add("books", "각인", p.engravings.length + " / 5", p.engravings.length < 5 ? "빈 자리 " + (5 - p.engravings.length) + "개" : undefined);
   const slotted = p.engravings.filter(e => e.slot < slotMax);

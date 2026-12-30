@@ -203,6 +203,9 @@ export function playedPassive(job: string, listed: string, equip: Armory["Equip"
   return support ? pair[0] : pair[1];
 }
 
+/** The official power takes a support class without an ark passive for a supporter, whatever its engravings are. */
+export const playsSupport = (job: string, style: string) => !!passives[job] && (!style || style === passives[job][0]);
+
 export function parseProfile(html: string): Profile {
   const $ = load(html);
   const name = $(".profile-character-info__name").first().text().trim();
@@ -234,10 +237,7 @@ export function parseProfile(html: string): Profile {
   const equipped = skillGems(data.GrowthGem,
     $("[data-skill]").toArray().map(el => $(el).attr("data-skill") ?? ""),
     shownGems($));
-  const supportBooks = ["각성","전문의","구슬동자","마나의 흐름","중갑 착용","급소 타격"];
-  const support = !!passives[job] && (style
-    ? style === passives[job][0]
-    : engravings.filter(e=>supportBooks.includes(e.name)).length*2>=engravings.length);
+  const support = playsSupport(job, style);
   return {
     name, power, level, gear, ...equipped, engravings, style, job, role:support ? "support" : "dealer",
     ...profileFields($,data,style),
@@ -255,6 +255,23 @@ export async function fetchProfile(name: string) {
   if (!res.ok) throw new Error("Armory unavailable");
   return parseProfile(await res.text());
 }
+/** An avatar in the overlay slot keeps listing its main stat, with a note that it does not apply. */
+export function avatarStat(worn: { pct:number; note:string }[]): Pick<AvatarInfo,"pct"|"unused"> {
+  const best = (list: typeof worn) => Math.max(0, ...list.map(a => a.pct));
+  const pct = best(worn.filter(a => !a.note.includes("적용되지 않는 상태"))), any = best(worn);
+  return any > pct ? { pct, unused: any } : { pct };
+}
+
+/**
+ * Points put into the four combat stats, -1 where the page does not say. A character that never opened its ark
+ * passive lists none at all. Potions, cards and a pet alone stay far below what one filled stat shows, so higher
+ * stats without points are a page that says too little.
+ */
+export function passivePoints(style:string, listed:readonly (number|undefined)[], shown:readonly number[]) {
+  const unopened = !style && listed.every(n=>n===undefined) && shown.every(n=>n<=300);
+  return listed.map(n=>n ?? (unopened ? 0 : -1));
+}
+
 function profileFields($: ReturnType<typeof load>, data: Armory, style: string) {
   function box(item: Record<string, Field | null> | undefined, key: string) {
     for (const field of Object.values(item ?? {})) {
@@ -274,8 +291,10 @@ function profileFields($: ReturnType<typeof load>, data: Armory, style: string) 
     { slot: "하의", ids: [15, 22] }
   ];
   const avatarSlots: AvatarInfo[] = avatarDefs.map(({ slot, ids }) => ({
-    slot,
-    pct: Math.max(...ids.map(i => amount(plain(box(item(i), "기본 효과")), /(?:힘|민첩|지능)\s*\+([\d.]+)%/)))
+    slot, ...avatarStat(ids.map(i => {
+      const text = plain(box(item(i), "기본 효과"));
+      return { pct: amount(text, /(?:힘|민첩|지능)\s*\+([\d.]+)%/), note: plain(JSON.stringify(item(i) ?? "")) };
+    }))
   }));
   // Handle one-piece 상하의 세트 equipped on slot 14/21 (gives 2% 영웅 / 4% 전설 combined).
   const bodyLabel = [14, 21].map(i => {
@@ -362,7 +381,7 @@ function profileFields($: ReturnType<typeof load>, data: Armory, style: string) 
     health:amount(basic,/최대 생명력\s*(\d+)/),
     baseHealth:amount(basic,/체력으로 최대 생명력이\s*(\d+)/),
     healthPct:amount(basic,/활성력으로 최대 생명력이\s*([\d.]+)%/),
-    points:combatStats.map(k=>invested.get(k)??-1),
+    points:passivePoints(style,combatStats.map(k=>invested.get(k)),combatStats.map(stat)),
     potions:potionStats($(".profile-ability-battle").text())
   };
   const gemEffects = list.find(".effect_list > li").toArray().map(el=>({

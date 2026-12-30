@@ -5,7 +5,7 @@ import { allTargets, evaluate, expectedTries, quote, refineCost } from "../lib/g
 import { gemName, normalizeMarket } from "../lib/growth/market";
 import { powerPlanner, suggest, total } from "../lib/growth/plan";
 import { comparisonRows, stageChanges, withStages } from "../lib/growth/stages";
-import { equipment, parseProfile, playedPassive, potionStats, ProfileError } from "../lib/growth/profile";
+import { avatarStat, equipment, parseProfile, passivePoints, playedPassive, playsSupport, potionStats, ProfileError } from "../lib/growth/profile";
 import { roundHalfUp2 } from "../lib/score";
 import type { Profile } from "../lib/growth/types";
 
@@ -119,6 +119,29 @@ test("잘못된 프로필은 임의 전투력을 반환하지 않는다", () => 
   // The maintenance notice is a normal page at every address, not a missing character.
   assert.throws(() => parseProfile("<html><script>var _dataUrl = '/Inspection/Data';</script></html>"), /점검 중/);
   assert.throws(() => parseProfile("<html></html>"), /찾지 못했습니다/);
+});
+
+test("아크 패시브를 열지 않은 캐릭터는 포인트를 0으로 읽는다", () => {
+  const none = [undefined,undefined,undefined,undefined];
+  assert.deepEqual(passivePoints("", none, [30,32,34,34]), [0,0,0,0]);
+  // High stats without a single listed point are a page that says too little, not an unopened passive.
+  assert.deepEqual(passivePoints("", none, [1276,1835,477,71]), [-1,-1,-1,-1]);
+  assert.deepEqual(passivePoints("피스메이커", none, [30,32,34,34]), [-1,-1,-1,-1]);
+  assert.deepEqual(passivePoints("피스메이커", [0,16,0,undefined], [30,1632,34,34]), [0,16,0,-1]);
+});
+
+test("아크 패시브가 없는 서포터 직업은 각인과 상관없이 서포터다", () => {
+  assert.deepEqual([["도화가",""],["도화가","만개"],["도화가","회귀"],["버서커",""],["버서커","광기"]].map(([job,style])=>playsSupport(job,style)),
+    [true,true,false,false,false]);
+});
+
+test("덧입기 칸의 아바타는 능력치에 넣지 않고 따로 알린다", () => {
+  const over = "아래 능력들이 적용되지 않는 상태입니다. (덧입기 슬롯에 착용 중)";
+  assert.deepEqual(avatarStat([{pct:0,note:""},{pct:1,note:over}]), {pct:0,unused:1});
+  assert.deepEqual(avatarStat([{pct:1,note:""},{pct:2,note:over}]), {pct:1,unused:2});
+  assert.deepEqual(avatarStat([{pct:2,note:""},{pct:1,note:over}]), {pct:2});
+  assert.deepEqual(avatarStat([{pct:0,note:""},{pct:2,note:""}]), {pct:2});
+  assert.deepEqual(avatarStat([]), {pct:0});
 });
 
 test("딜러 증폭은 무기와 완갑에서 합산하고, 고정 공격력과 보주는 증폭하지 않는다", () => {

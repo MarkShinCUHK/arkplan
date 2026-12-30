@@ -1,4 +1,4 @@
-// Generated from lostark-score 058a0cd6b0709c10571c88eacab6362e46b56528 by scripts/sync-score.mjs
+// Generated from lostark-score 9dff14921b0faa26a22cf99b3e093b5263df210a by scripts/sync-score.mjs
 // 2026-12-23 Part 2, experimental. Values in basis points unless noted.
 export const BUILD_RULES = {
   // Dec 27: empirical weights for ambiguous AP inversions, not damage bonuses.
@@ -93,7 +93,9 @@ export const BUILD_RULES = {
         // 0.0 within 0.1bp on three supporters of different rosters (0+0, 1+2, 4+7).
         '원한','타격의 대가',
         // 0.00 at 2+7 beside five exact siblings.
-        '약자 무시']),
+        '약자 무시',
+        // 0.00 at 0+0, on a support class without an ark passive.
+        '안정된 상태']),
     },
   },
   // Half of a full engraving for dealers.

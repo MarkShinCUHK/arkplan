@@ -47,7 +47,11 @@ export type SkillGem = {
   source: "roster" | "character"; tradable: boolean; socket: "피해" | "가속";
 };
 export type AvatarSlot = "무기" | "머리" | "상의" | "하의";
-export type AvatarInfo = { slot: AvatarSlot; pct: number };
+export type AvatarInfo = {
+  slot: AvatarSlot; pct: number;
+  /** Main stat % of a better one that is only worn over it, where it counts for nothing. */
+  unused?: number;
+};
 
 export type GridGem = {
   name: string; icon: string; will: number; points: number;
