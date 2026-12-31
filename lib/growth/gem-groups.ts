@@ -4,7 +4,7 @@ import type { Profile } from "./types";
 /** Upgrades that read as one line: a single row, or every gem that takes the same step at the same price. */
 export type Line = { row: Comparison; members: Comparison[] };
 
-const isBound = (p: Profile, row: Comparison) => p.gems.find(g => g.id === row.index)?.source === "character";
+export const isBound = (p: Profile, row: Comparison) => p.gems.find(g => g.id === row.index)?.source === "character";
 
 /** Combat power counts a gem by its level alone, so which skill holds it does not matter. */
 export function groupGems(p: Profile, rows: Comparison[]): Line[] {

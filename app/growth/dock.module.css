@@ -42,7 +42,7 @@
 .state[data-warn] { font-weight: 650; color: var(--brand); }
 .state[data-done] { font-weight: 700; color: var(--mint); }
 .state svg { margin-right: 4px; vertical-align: -3px; }
-/* Only the steps can be joined, so the switch is there while they are. */
+/* Only the lists can be joined, so the switch is there while they are. */
 .dock .join { display: none; flex: none; height: 38px; padding: 0 2px; gap: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--ink); }
 .sheet[data-open=true] .join { display: inline-flex; }
 .join i { position: relative; flex: none; width: 30px; height: 18px; margin-right: 3px; border-radius: 9px; background: var(--dim); transition: background-color 160ms ease; }
@@ -51,7 +51,7 @@
 .join[aria-checked=true] i::before { transform: translateX(12px); }
 .dock .clear { flex: none; width: 38px; height: 38px; padding: 0; color: var(--dim); }
 .dock .show { flex: none; width: 132px; height: 38px; padding: 0; gap: 4px; font-size: 14px; font-weight: 750; color: var(--ink); border: 1px solid var(--border); }
-.sheet[data-open=true][data-planned=true] .show { width: 84px; }
+.sheet[data-open=true] .show { width: 84px; }
 .dock .show[data-planned=true] { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
 @media (hover: hover) { .dock :is(.show[data-planned=true], .find):hover:not(:disabled) { background: var(--solid-hover); color: var(--on-solid); } }
 
@@ -59,7 +59,7 @@
 .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); visibility: hidden; transition: visibility 0s 420ms; }
 .sheet:is([data-open=true], [data-held]) .body { visibility: visible; transition-delay: 0s; }
 .inner { padding-bottom: 14px; font-size: 13px; }
-.inner > p { padding: 12px 0 0; line-height: 1.5; color: var(--dim); }
+.inner section > p { padding: 12px 0 0; line-height: 1.5; color: var(--dim); }
 .note { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .note > span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 5px; font-size: 14px; }
 .note svg { flex: none; color: var(--brand); }
@@ -68,6 +68,16 @@
 
 /* The steps keep the three columns of the bar: what to raise, what it costs and gives, what it comes to so far. */
 .inner { container-type: inline-size; }
+.inner section { position: relative; }
+.inner section + section { margin-top: 18px; }
+/* While things are picked by hand, both lists stay in sight: what is picked above, what is left below. */
+@media (min-width: 861px) {
+  .sheet:has(> [data-split=true]) { height: calc(100dvh - 120px); }
+  .body[data-split=true] { display: flex; overflow: hidden; }
+  [data-split=true] > .inner { display: flex; flex-direction: column; padding-bottom: 0; }
+  [data-split=true] section { flex: 0 1 auto; max-height: 50%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--edge, 36px) 12px; margin-inline: calc(-1 * var(--edge, 36px)); }
+  [data-split=true] section + section { flex: 1 1 0; max-height: none; margin-top: 0; border-top: 6px solid var(--soft); }
+}
 .inner :is(header, li) { --col: calc((100cqw - 2 * var(--gutter)) / 3); }
 .inner header, .dock .inner li > button:first-child { display: grid; grid-template-columns: var(--col) calc(var(--gutter) + var(--col) / 2) calc(var(--col) / 2) calc(var(--gutter) + var(--col) / 2) calc(var(--col) / 2 - 44px); align-items: center; justify-content: start; }
 .inner header { position: sticky; top: 0; z-index: 1; padding: 9px 0 7px; background: var(--paper); border-bottom: 1px solid var(--ink); color: var(--dim); text-align: right; }
@@ -80,6 +90,9 @@
 .inner button > span:nth-child(2) { text-align: left; }
 .inner button > span:nth-child(n + 4) { color: var(--dim); }
 .inner small { display: block; margin-top: 1px; font-size: 13px; font-weight: 500; color: var(--dim); }
+/* The numbers are the order to follow. What is still to be picked has none, and its names start at the edge. */
+.inner [data-pick] li::before { content: none; }
+@media (min-width: 861px) { .dock .inner [data-pick] li > button:first-child { grid-template-columns: 46px calc(var(--col) - 46px) calc(var(--gutter) + var(--col) / 2) calc(var(--col) / 2) calc(var(--gutter) + var(--col) / 2) calc(var(--col) / 2 - 44px); } }
 .dock .inner li > button:last-child { flex: none; width: 36px; height: 40px; padding: 0; color: var(--dim); }
 
 @media (max-width: 1420px) {
@@ -93,7 +106,7 @@
   .bar { grid-template-columns: minmax(0, 340px) minmax(0, 1fr) auto; }
   .state { display: none; }
   .ask { grid-template-columns: minmax(0, 1fr) minmax(0, 140px); }
-  .bar, .inner { width: calc(100% - 40px); }
+  .bar, .inner { width: calc(100% - 40px); --edge: 18px; }
 }
 /* A phone keeps the sum and the button. What to spend or reach comes with the pull. */
 @media (max-width: 860px) {
@@ -112,7 +125,8 @@
   .dock :is(.show, .join, .clear, .sum button) { height: 44px; }
   .dock .ask input { height: 44px; font-size: 16px; }
   .dock .ask > [role=group] button { height: 40px; font-size: 13px; }
-  .inner header { display: none; }
+  .inner header { display: block; text-align: left; }
+  .inner header span:not(:first-child) { display: none; }
   .dock .inner li > button:first-child { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 10px; height: auto; padding: 8px 0; }
   .inner li > button:first-child > span:nth-child(-n + 2) { grid-row: 1 / 3; }
   .inner li strong { grid-area: 1 / 3; }
@@ -125,10 +139,10 @@
 @media (max-width: 660px) {
   .bar, .inner { width: calc(100% - 28px); }
   /* The switch and the reset stand side by side under the amount, where a phone has the room. */
-  .sheet[data-planned=true] .bar { grid-template: "sum sum show" calc(var(--peek) - 13px) "ask ask ask" auto "state join clear" auto / minmax(0, 1fr) auto auto; }
-  .sheet[data-planned=true]:not([data-open=true], [data-held]) .clear { visibility: hidden; }
-  .sheet[data-planned=true] .state { align-self: center; padding: 0; }
-  .sheet[data-planned=true] .clear { justify-self: end; }
+  .bar { grid-template: "sum sum show" calc(var(--peek) - 13px) "ask ask ask" auto "state join clear" auto / minmax(0, 1fr) auto auto; }
+  .sheet:not([data-open=true], [data-held]) .clear { visibility: hidden; }
+  .state { align-self: center; padding: 0; }
+  .clear { justify-self: end; }
   .ask { grid-template-columns: minmax(0, 1fr) 132px; }
   .dock .ask input { padding-left: 12px; }
   .dock .sum[data-quick] button { padding: 0; }

@@ -77,6 +77,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   const [chart, setChart] = useState(false);
   const [editing, setEditing] = useState("");
   const [editPlan, setEditPlan] = useState(false);
+  const [editStage, setEditStage] = useState<number>();
   const [focus, setFocus] = useState("");
   const budget = goal.mode === "budget" ? goal.budget : "";
   const limit = budget ? Number(budget) : Infinity;
@@ -161,7 +162,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   ];
   const modeIdx = Math.max(0, stageModes.findIndex(m => m.id === mode));
   const gridVisible=!!p.grid?.cores.length && filter!=="progress" && (!kind || kind==="core") && !chart;
-  const editingRow = (editPlan ? chosen : list).find(r => r.id === editing) ??
+  const editingBase = (editPlan ? chosen : list).find(r => r.id === editing) ??
     rows.find(r => r.id === editing) ??
     [...coreRows, ...gemRows].find(r=>r.id===editing);
   const editStock = editPlan ? allocation : previewStock;
@@ -171,7 +172,8 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     const before = stock?.before[row.id];
     return before ? allTargets(p, market, row, owned, prices, before, reuse) : paths.filter(r => r.id === row.id);
   }
-  const editingPaths = editingRow ? pathsOf(editingRow, editStock) : [];
+  const editingPaths = editingBase ? pathsOf(editingBase, editStock) : [];
+  const editingRow = editingPaths.find(r => r.to === editStage) ?? editingBase;
   const bound = p.gems.filter(g=>g.source==="character");
   const free = p.rosterSlots?.filter(l=>l===0).length ?? 0;
   const shared = p.gems.length-bound.length;
@@ -194,8 +196,10 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     setApplied({});
   }
 
-  function edit(row: Comparison, fromPlan = false) {
+  /** stage: the one to open at, when it is not the one its row shows. */
+  function edit(row: Comparison, fromPlan = false, stage?: number) {
     setEditPlan(fromPlan);
+    setEditStage(stage);
     setEditing(row.id);
   }
 

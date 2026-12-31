@@ -4,7 +4,7 @@ import { allTargets, type Comparison } from "../lib/growth/cost";
 import { normalizeMarket } from "../lib/growth/market";
 import { total } from "../lib/growth/plan";
 import { candidates } from "../lib/growth/power";
-import { bestValue, freeCost, joinSteps, nextStop, openRaids, planRoute, stagesTo, type RouteStep } from "../lib/growth/route";
+import { bestValue, freeCost, joinAhead, joinSteps, nextStop, openRaids, planRoute, stagesAhead, stagesTo, type RouteStep } from "../lib/growth/route";
 import { allCuts, barCells, barPlace, barPower, entries, rewardSteps } from "../lib/growth/thresholds";
 import type { Profile } from "../lib/growth/types";
 
@@ -169,4 +169,38 @@ test("같은 부위 모아보기는 이어진 단계만 합치고 다른 것 뒤
   assert.deepEqual(joined.map(s => s.back), [undefined, undefined, 8]);
   assert.equal(joined[2].power, 5009);
   assert.equal(joinSteps([step("belt", 0, null), step("belt", 1, 3, 1)])[0].cost, null);
+});
+
+test("더 올릴 수 있는 것에는 남은 단계가 모두 한 단계씩 나오고 담은 단계는 빠진다", () => {
+  const all = [rising("refine-0", [100, 250, 450, 700, 1000]), rising("refine-1", [90, 300, 800])];
+  const lines = stagesAhead(profile, all, []);
+  assert.equal(lines.length, 8);
+  const own = (list: typeof lines, id: string) => list.filter(l => l.row.id === id).map(l => [l.row.from, l.row.to]);
+  assert.deepEqual(own(lines, "refine-0").map(([from]) => from), all[0].map((r, i) => i ? all[0][i - 1].to : r.from));
+  assert.deepEqual(lines.filter(l => l.row.id === "refine-0").map(l => l.row.gold), [100, 150, 200, 250, 300]);
+  const picked = all[0][1], left = stagesAhead(profile, all, [picked]);
+  assert.deepEqual(own(left, "refine-0"), own(lines, "refine-0").slice(2));
+  assert.equal(own(left, "refine-1").length, 3);
+  // What a line promises is what the plan gains once it is added.
+  const next = left.find(l => l.row.id === "refine-1")!, before = total(profile, [picked]).power;
+  assert.ok(Math.abs(total(profile, [picked, all[1][0]]).power - before - next.row.gain) < .005 + 1e-9);
+});
+
+test("비싼 단계 뒤에 싼 단계가 있어도 한 부위의 단계는 순서대로 나온다", () => {
+  const all = [rising("refine-0", [900, 910, 920, 930]), rising("refine-1", [300, 700])];
+  const ids = stagesAhead(profile, all, []).map(l => l.row.id);
+  assert.deepEqual(ids, ["refine-0", "refine-0", "refine-0", "refine-0", "refine-1", "refine-1"]);
+  const joined = joinAhead(stagesAhead(profile, all, []));
+  assert.deepEqual(joined.map(l => [l.row.id, l.row.from, l.row.to, l.row.gold]), all.map(g => [g[0].id, g[0].from, g.at(-1)!.to, g.at(-1)!.gold]));
+});
+
+test("더 올릴 수 있는 것에 재료로만 올리는 것과 시세 없는 것은 없고 같은 보석은 한 줄이다", () => {
+  const low = { ...profile, gems: [0, 1].map(id => ({ ...profile.gems[0], id, level: 9 })) };
+  const all = candidates(low).map(r => allTargets(low, normalizeMarket(), r, true));
+  const gems = all.filter(g => g[0].kind === "gem").map(g => g.slice(0, 2).map((x, i) => ({ ...x, gold: 100 * 3 ** i, value: 100 * 3 ** i })));
+  const lines = stagesAhead(low, [...gems, ...all.filter(g => g[0].kind === "slot")], []);
+  assert.deepEqual(lines.map(l => [l.row.from, l.row.to, l.members.length]), [[9, 10, 2], [10, 11, 2]]);
+  const left = stagesAhead(low, gems, [gems[0][0]]);
+  assert.deepEqual(left.filter(l => l.row.to === 10).map(l => l.members.length), [1]);
+  assert.deepEqual(stagesAhead(low, [gems[0].map(r => ({ ...r, gold: null, value: null }))], []), []);
 });

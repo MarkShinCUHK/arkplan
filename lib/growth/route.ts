@@ -1,5 +1,5 @@
 import type { Comparison } from "./cost";
-import type { Line } from "./gem-groups";
+import { isBound, type Line } from "./gem-groups";
 import { powerPlanner, total } from "./plan";
 import { estimate } from "./power";
 import { difficulties, entries, raids, rewardSteps, type Threshold } from "./thresholds";
@@ -33,6 +33,57 @@ export function stagesTo(group: Comparison[], row: Comparison) {
     if (every || r.gold !== null && r.gold < stages[0].gold!) stages.unshift(r);
   }
   return stages;
+}
+
+/** What gold can still raise once the plan is done, one stage a line and the most for its gold first. Gold, value, gain and
+ * efficiency of a row belong to its stage alone, the gain measured on top of the plan. A dear stage with cheaper ones behind
+ * it is placed by what they come to together, so the stages of one item never change places. Equal gems share a line. */
+export function stagesAhead(p: Profile, groups: Comparison[][], chosen: Comparison[]): Line[] {
+  const placed: { row: Comparison; rate: number }[] = [];
+  for (const group of groups) {
+    const { id, kind } = group[0], at = chosen.find(r => r.id === id);
+    const priced = group.filter(r => r.gold !== null && r.value !== null);
+    // An avatar in the plan is already bought at the grade wanted.
+    if (isProgress(kind) || !priced.length || kind === "avatar" && at) continue;
+    const others = at ? chosen.filter(r => r !== at) : chosen;
+    const rows: Comparison[] = [];
+    let last = at, power = estimate(p, chosen).power;
+    for (const r of kind === "avatar" ? priced.slice(0, 1) : stagesTo(priced, priced.at(-1)!)) {
+      if (at && r.to <= at.to) continue;
+      const after = estimate(p, [...others, r]).power, gain = Math.round((after - power) * 100) / 100;
+      const gold = r.gold! - (last?.gold ?? 0), value = r.value! - (last?.value ?? 0);
+      if (gain <= 0 || gold < 0 || value < 0) continue;
+      rows.push({ ...r, from: last?.to ?? r.from, gold, value, gain, efficiency: value / gain });
+      last = r; power = after;
+    }
+    while (rows.length) {
+      let value = 0, gain = 0, best = { rate: Infinity, count: 1 };
+      rows.forEach((r, i) => {
+        value += r.value!; gain += r.gain;
+        if (value / gain < best.rate) best = { rate: value / gain, count: i + 1 };
+      });
+      for (const row of rows.splice(0, best.count)) placed.push({ row, rate: best.rate });
+    }
+  }
+  const lines = new Map<string, Line>();
+  for (const { row } of placed.sort((a, b) => a.rate - b.rate)) {
+    const key = row.kind === "gem" ? ["gem", isBound(p, row), row.name, row.from, row.to, row.gold].join(":") : row.id + ":" + row.to;
+    const line = lines.get(key);
+    if (line) line.members.push(row); else lines.set(key, { row, members: [row] });
+  }
+  return [...lines.values()];
+}
+
+/** Stages of one item that stand next to each other in that list, as one line. */
+export function joinAhead(lines: Line[]): Line[] {
+  const runs: Line[] = [];
+  for (const line of lines) {
+    const last = runs.at(-1), { row, members } = line;
+    if (!last || last.row.to !== row.from || last.members.length !== members.length || members.some(m => !last.members.some(l => l.id === m.id))) { runs.push(line); continue; }
+    const gold = last.row.gold! + row.gold!, value = last.row.value! + row.value!, gain = Math.round((last.row.gain + row.gain) * 100) / 100;
+    runs[runs.length - 1] = { members, row: { ...row, from: last.row.from, gold, value, gain, efficiency: value / gain } };
+  }
+  return runs;
 }
 
 /** The plan as steps to follow, one stage each. A step for equal gems raises every one of them.

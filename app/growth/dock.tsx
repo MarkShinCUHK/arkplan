@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, CircleAlert, Plus, RotateCcw, X } from "lucide-react";
 import { groupGems, type Line } from "@/lib/growth/gem-groups";
-import { freeCost, joinSteps, type RouteStep } from "@/lib/growth/route";
+import { freeCost, joinAhead, joinSteps, type RouteStep } from "@/lib/growth/route";
 import { isProgress } from "@/lib/growth/types";
 import { belowCurrent, GoalAmount, GoalModes, type Goal } from "./goal";
 import { limitOf } from "./result-parts";
@@ -52,17 +52,23 @@ function State({ d, diff, saved }: { d: DashboardView; diff: number | null; save
   return <p className={s.state}>{d.chosen.length ? "" : "장비창에서 +로 담아도 돼요"}</p>;
 }
 
-function Steps({ d, steps, joined, drop }: { d: DashboardView; steps: RouteStep[]; joined: boolean; drop: (step: RouteStep) => void }) {
+function Steps({ d, steps, joined, drop, added }: { d: DashboardView; steps: RouteStep[]; joined: boolean; drop: (step: RouteStep) => void; added: string }) {
   const shown = useMemo(() => joined ? joinSteps(steps) : steps, [joined, steps]);
-  return <>
-    <header aria-hidden="true"><span>올리는 순서 <small>{joined ? "이어지는 단계를 합쳐" : "한 단계씩"} {shown.length}번</small></span><span>드는 골드</span><span>오르는 전투력</span><span>여기까지 골드</span><span>여기까지 전투력</span></header>
+  const list = useRef<HTMLElement>(null);
+  // What was just added may stand below the edge of its half of the sheet.
+  useLayoutEffect(() => {
+    const box = list.current, row = added && box?.querySelector<HTMLElement>(`li[data-id="${added}"]:not(:has(~ li[data-id="${added}"]))`);
+    if (box && row && getComputedStyle(box).overflowY === "auto") box.scrollTop = Math.max(0, row.offsetTop + row.offsetHeight - box.clientHeight);
+  }, [added, steps]);
+  return <section ref={list} aria-label={d.optimizing ? "올리는 순서" : "담은 것"}>
+    <header aria-hidden="true"><span>{d.optimizing ? "올리는 순서" : "담은 것"} <small>{joined ? "이어지는 단계를 합쳐" : "한 단계씩"} {shown.length}번</small></span><span>드는 골드</span><span>오르는 전투력</span><span>여기까지 골드</span><span>여기까지 전투력</span></header>
     <ol>{shown.map(step => {
       const { line: { row, members }, power: after, gold, cost, gain, back } = step, name = label(row);
-      return <li key={row.id + ":" + row.from}>
+      return <li key={row.id + ":" + row.from} data-id={row.id}>
         <button type="button" onClick={() => row.gridSwap ? d.showGrid() : d.edit(row, true)}>
           <Mark row={row} />
           <span><b>{name}{members.length > 1 && " × " + members.length}</b>
-            <small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{members.some(m => d.pinned[m.id] !== undefined) && " · 직접 담음"}</small></span>
+            <small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{d.optimizing && members.some(m => d.pinned[m.id] !== undefined) && " · 직접 담음"}</small></span>
           <strong>{costText(cost, row)}</strong><em>+{power(gain)}</em>
           <span data-lead="여기까지 ">{gold === null ? "가격 미확인" : num(gold) + " G"}</span><span>{power(after)}</span>
         </button>
@@ -72,24 +78,25 @@ function Steps({ d, steps, joined, drop }: { d: DashboardView; steps: RouteStep[
     <p>{d.allocation ? "가진 재료를 위에서부터 먼저 써서 이득이 큰 순서와 다를 수 있어요." : "남은 것 중 골드 대비 이득이 가장 큰 것부터예요."}
       {" "}오르는 전투력은 앞 순서를 끝낸 뒤의 값이라 장비창의 숫자와 조금 달라요.{d.unpriced && " 시세를 모르는 항목은 뺐어요."}
       {d.plan.value !== null && d.plan.value !== d.plan.gold && ` 가진 재료까지 치면 ${num(d.plan.value)} G예요.`}</p>
-  </>;
+  </section>;
 }
 
-/** Nothing is planned yet, so the sheet holds the whole ranking to pick from. */
-function Ranking({ d, best }: { d: DashboardView; best: Line[] }) {
-  return <>
-    <header aria-hidden="true"><span>골드 대비 이득 순위</span><span>드는 골드</span><span>오르는 전투력</span><span>1점당</span><span /></header>
-    <ol>{best.map(({ row, members }) => <li key={row.id}>
-      <button type="button" onClick={() => d.edit(row)}>
+/** Every stage gold can still raise, to pick from. What is planned stands above it and is left out here. */
+function Ranking({ d, ahead, joined, open, planned, add }: { d: DashboardView; ahead: Line[]; joined: boolean; open: boolean; planned: boolean; add: (line: Line) => void }) {
+  const lines = useMemo(() => joined ? joinAhead(ahead) : ahead, [joined, ahead]);
+  return <section aria-label="골드 대비 이득 순위" data-pick="true">
+    <header aria-hidden="true"><span>{planned ? "더 올릴 수 있는 것" : "골드 대비 이득 순위"} <small>{planned ? "골드 대비 이득이 큰 순" : joined ? "이어지는 단계를 합쳐" : "한 단계씩"} {lines.length}가지</small></span><span>드는 골드</span><span>오르는 전투력</span><span>1점당</span><span /></header>
+    <ol>{(open ? lines : lines.slice(0, 30)).map(line => { const { row, members } = line; return <li key={row.id + ":" + row.to}>
+      <button type="button" onClick={() => d.edit(row, d.selected.has(row.id), row.to)}>
         <Mark row={row} />
         <span><b>{label(row)}</b><small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{members.length > 1 && ` (${members.length}개 중 1개)`}</small></span>
         <strong>{costText(row.gold, row)}</strong><em>+{power(row.gain)}</em>
         <span data-lead="1점당 ">{num(row.efficiency!)} G</span><span />
       </button>
-      <button type="button" aria-label={label(row) + " 담기"} title="계획에 추가" onClick={() => d.toggle(row)}><Plus size={16} /></button>
-    </li>)}</ol>
-    {!best.length && <p>골드로 올릴 것이 남아 있지 않아요.</p>}
-  </>;
+      <button type="button" aria-label={label(row) + " " + d.stageLabel(row, row.to) + "까지 담기"} title={d.stageLabel(row, row.to) + "까지 담기"} onClick={() => add(line)}><Plus size={16} /></button>
+    </li>; })}</ol>
+    <p>{lines.length ? "비싼 단계 뒤에 싼 단계가 이어지면 둘을 묶어서 순위를 매겨요." : "골드로 올릴 것이 " + (planned ? "더 " : "") + "남아 있지 않아요."}</p>
+  </section>;
 }
 
 /** What needs an answer from the reader, above the steps. */
@@ -115,17 +122,24 @@ function Notes({ d, diff, saved, fixed, restore }: { d: DashboardView; diff: num
 }
 
 /** The bar at the bottom of the screen, like the cart of a shop: what to spend or reach, what it comes to, and the steps when it is pulled up. */
-export function Dock({ d, change, best, steps, joined, setJoined, diff, drop, restore }: {
-  d: DashboardView; change: Change; best: Line[]; steps: RouteStep[]; joined: boolean; setJoined: (joined: boolean) => void;
+export function Dock({ d, change, ahead, steps, joined, setJoined, diff, drop, restore }: {
+  d: DashboardView; change: Change; ahead: Line[]; steps: RouteStep[]; joined: boolean; setJoined: (joined: boolean) => void;
   diff: number | null; drop: (step: RouteStep) => void; restore: (ids: string[]) => void;
 }) {
   const { open, setOpen, sheet, veil, hold } = useSheet();
+  const [added, setAdded] = useState("");
   const { p, plan, target, unreachable, allocation, eligible, manual, swap, customized, inverse } = d;
   // Items added by hand keep their stage, so the search has to work around them.
   const fixed = groupGems(p, manual).length, reached = !plan.missing && target !== null && plan.power >= target;
   const free = useMemo(() => inverse && fixed && !customized && !allocation && !swap && reached ? freeCost(p, eligible, target!) : null,
     [inverse, fixed, customized, allocation, swap, reached, p, eligible, target]);
   const saved = free === null ? 0 : Math.round(plan.gold - free), planned = !!steps.length;
+  /** Of equal gems the one the plan has already brought to this stage goes on. */
+  function add({ row, members }: Line) {
+    const { id, index } = members.find(m => d.selected.get(m.id) === row.from) ?? row;
+    setAdded(id);
+    d.pin({ ...row, id, index });
+  }
   function clear() {
     d.setPinned({}); d.setExcluded([]); d.setSwap(undefined);
     d.changeGoal({ ...d.goal, [d.goal.mode]: "" });
@@ -142,18 +156,19 @@ export function Dock({ d, change, best, steps, joined, setJoined, diff, drop, re
         <Sum d={d} change={change} />
         <div className={s.end}>
           <State d={d} diff={diff} saved={saved} />
-          {planned && <button type="button" role="switch" className={s.join} aria-checked={joined} aria-label="같은 부위 모아보기" title="이어지는 같은 부위 단계를 한 줄로 합쳐요" onClick={() => setJoined(!joined)}>
-            <i aria-hidden="true" /><span>같은 부위</span> 모아보기</button>}
+          <button type="button" role="switch" className={s.join} aria-checked={joined} aria-label="같은 부위 모아보기" title="이어지는 같은 부위 단계를 한 줄로 합쳐요" onClick={() => setJoined(!joined)}>
+            <i aria-hidden="true" /><span>같은 부위</span> 모아보기</button>
           {(planned || !!d.goal[d.goal.mode]) && <button type="button" className={s.clear} onClick={clear} title="계획 비우기" aria-label="계획 비우기"><RotateCcw size={16} /></button>}
           <button type="button" className={s.show} data-planned={planned} aria-expanded={open} aria-controls="upgrade-route" onClick={() => setOpen(!open)}>
             {open ? "접기" : "자세히 보기"}{open ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
           </button>
         </div>
       </div>
-      <div className={s.body} id="upgrade-route" data-alert={!!unreachable}>
+      <div className={s.body} id="upgrade-route" data-alert={!!unreachable} data-split={planned && !d.optimizing}>
         <div className={s.inner}>
           <Notes d={d} diff={diff} saved={saved} fixed={fixed} restore={restore} />
-          {planned ? <Steps d={d} steps={steps} joined={joined} drop={drop} /> : <Ranking d={d} best={best} />}
+          {planned && <Steps d={d} steps={steps} joined={joined} drop={drop} added={added} />}
+          <Ranking d={d} ahead={ahead} joined={joined} open={open} planned={planned} add={add} />
         </div>
       </div>
     </section>
