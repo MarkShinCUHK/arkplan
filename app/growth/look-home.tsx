@@ -79,6 +79,6 @@ function BoardHome({ search, feedback, open, tool, accuracy }: Props) {
 }
 
 export function LookHome({ look, ...props }: Props & { look: Look }) {
-  if (look === "a" || look === "d") return <ScouterHome {...props} />;
+  if (look === "a" || look === "d" || look === "e") return <ScouterHome {...props} />;
   return look === "b" ? <GuideHome {...props} /> : <BoardHome {...props} />;
 }

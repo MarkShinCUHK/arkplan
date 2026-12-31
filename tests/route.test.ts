@@ -4,7 +4,7 @@ import { allTargets, type Comparison } from "../lib/growth/cost";
 import { normalizeMarket } from "../lib/growth/market";
 import { total } from "../lib/growth/plan";
 import { candidates } from "../lib/growth/power";
-import { climb, cutsAround, materialReach, nextStop, openRaids, roomFor, valueRanks } from "../lib/growth/route";
+import { climb, cutsAround, materialReach, nextStop, openRaids, planRoute, roomFor, valueRanks } from "../lib/growth/route";
 import type { Profile } from "../lib/growth/types";
 
 const item = {
@@ -70,4 +70,19 @@ test("눈금자 이름은 같은 줄에서 겹치지 않고 다음 목표는 늘
     const next = cuts.find(t => t.cut > now);
     if (next) assert.ok(shown.includes(next));
   }
+});
+
+test("공략판은 보석 개수와 누적 전투력을 반영하고 재료 배분 순서를 보존한다", () => {
+  const base = groups.flat().find(r => r.kind === "gem")!;
+  const gem = { ...base, gold: 1000, efficiency: 300 };
+  const other = { ...gem, id: "gem-1", index: 1 };
+  const p = { ...profile, gems: [...profile.gems, { ...profile.gems[0], id: 1 }] };
+  const gear = { ...groups.flat().find(r => r.kind === "refine")!, gold: 700, efficiency: 200 };
+  const lines = [{ row: gem, members: [gem, other] }, { row: gear, members: [gear] }];
+  const result = planRoute(p, lines, false);
+  assert.deepEqual(result.map(r => r.gold), [700, 2700]);
+  assert.equal(result[1].power, total(p, [gear, gem, other]).power);
+  assert.deepEqual(planRoute(p, lines, true).map(r => r.gold), [2000, 2700]);
+  const missing = { ...gear, gold: null, efficiency: null };
+  assert.equal(planRoute(p, [{ row: missing, members: [missing] }, lines[0]], true)[1].gold, null);
 });

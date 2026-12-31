@@ -95,6 +95,7 @@
 .step small { font-size: 12px; font-weight: 500; }
 .stage { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
 .step em { font-style: normal; font-weight: 750; text-align: right; color: var(--mint); }
+.rate { display: none; }
 .cost { text-align: right; color: var(--ink); white-space: nowrap; }
 .meter { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; display: flex; background: color-mix(in srgb, var(--cat) 22%, transparent); }
 .meter i { background: var(--cat); }

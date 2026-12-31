@@ -56,7 +56,8 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
   // The guide starts from the next raid until the player names a goal.
   const next = nextStop(p.power);
   const guided = look === "b" && !touched && next && !asked.budget && !asked.target && !asked.gain;
-  const goal: Goal = guided ? { ...asked, mode: "target", target: String(next.cut) } : asked;
+  const goal: Goal = guided ? { ...asked, mode: "target", target: String(next.cut) }
+    : look === "e" && !touched && !asked[asked.mode] ? { ...asked, mode: "target" } : asked;
   const [targets, setTargets] = useState<Record<string, number>>({});
   const [prices, setPrices] = useState<Record<string, number | undefined>>({});
   const [pinned, setPinned] = useState<Record<string, number>>({});
@@ -163,6 +164,7 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
   const modeIdx = Math.max(0, stageModes.findIndex(m => m.id === mode));
   const gridVisible=!!p.grid?.cores.length && filter!=="progress" && (!kind || kind==="core") && !chart;
   const editingRow = (editPlan ? chosen : list).find(r => r.id === editing) ??
+    (look === "e" ? rows.find(r => r.id === editing) : undefined) ??
     [...coreRows, ...gemRows].find(r=>r.id===editing);
   const editStock = editPlan ? allocation : previewStock;
   const editSettings = editStock?.before[editing] ?? settings;
@@ -268,7 +270,7 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
     editSettings, editingPaths, bound, free, shared, category, stageLabel, best, top, changeGoal, resetStages,
     edit, clearStage, pin, toggle, pickedOf, aim, applyPath, setPrice, reset, reveal, data, settings, update, compare,
     showPolish, showGrid, tab, checking, collection, initialGoal,
-    fresh, next, ranks
+    fresh, next, ranks, look
   };
 }
 

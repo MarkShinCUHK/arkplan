@@ -58,6 +58,33 @@
 /* Headers carry the theme colour, so the three versions are told apart at once. */
 /* D wears the colours of A. */
 .d { composes: a; }
+.e { composes: a; }
+.e.e.e {
+  --bg: #f3f4f6; --paper: #fff; --ink: #191c22; --dim: #5a616e; --soft: #f5f6f8;
+  --line: #dce0e5; --border: #c3c9d1; --brand: #aa4008; --solid: #ff812f;
+  --blue: #fff1e6; --mint: #007655; --radius: 5px;
+}
+.e.e.e[data-night=true], .e.e > header, .e.e .band.band {
+  --bg: #17191e; --paper: #21242b; --ink: #f6f7fa; --dim: #bdc1cc; --soft: #2a2e36;
+  --line: #383e47; --border: #505660; --brand: #ff9c58; --blue: #442e21; --mint: #6ce2b1;
+}
+.e.e.e > header, .e.e [id="tools"][data-dashboard=true] {
+  background: #17191e; border-color: #383e47; border-image: none;
+}
+.e.e [id="tools"][data-dashboard=true] { box-shadow: 0 0 0 100vmax #17191e; clip-path: inset(0 -100vmax); }
+.e.e [id="tools"][data-dashboard=true] button { color: #c3c8d2; }
+.e.e [id="tools"][data-dashboard=true] button:hover { background: #2a2e36; }
+.e.e [id="tools"][data-dashboard=true] button[aria-pressed=true] { color: #ff974f; }
+.e.e > header > div, .e.e > main { max-width: 1440px; }
+.e.e > header > div { min-height: 62px; }
+.e.e button, .e.e input, .e.e select { letter-spacing: 0; }
+@media (max-width: 600px) {
+  .bar.bar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 4px; gap: 0; }
+  .bar.bar > span { display: none; }
+  .bar.bar button { height: 40px; padding: 0 2px; min-width: 0; white-space: normal; font-size: 12px; line-height: 1.25; }
+  .e.e [id="tools"][data-dashboard=true] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .e.e [id="tools"][data-dashboard=true] button { padding: 0 2px; font-size: 13px; height: 36px; }
+}
 .a.a > header { background: #141210; border-color: #3a342e; }
 .a [id="tools"][data-dashboard=true] {
   margin-top: 0; border-color: #3a342e; background: #141210; border-image: conic-gradient(#141210 0 0) fill 0 / 0 / 0 100vmax;

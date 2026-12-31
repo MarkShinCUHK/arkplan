@@ -16,7 +16,7 @@ const actions = [
 const short = (k: Supply) => k.replace(/생명의 |루멘테르 |위대한 /g,"");
 const everything = supplyGroups.map(g => g.name);
 
-export function Inventory({market, settings, update, groups=everything, optional}: Controls & { groups?: string[]; optional?: boolean }) {
+export function Inventory({market, settings, update, groups=everything, optional, expanded}: Controls & { groups?: string[]; optional?: boolean; expanded?: boolean }) {
   const shown = supplyGroups.filter(g => groups.includes(g.name));
   const count = (items: readonly Supply[]) => items.filter(k => settings.stock[k]).length;
   const sum = shown.reduce((n,g) => n + count(g.items), 0);
@@ -27,7 +27,7 @@ export function Inventory({market, settings, update, groups=everything, optional
     const keys = shown.flatMap(g => g.items);
     update(keys.reduce((next,k) => withSupply(withSupply(next,k,"stock",0),k,"prices",0), settings));
   }
-  return <details className={f.storage}>
+  return <details className={f.storage} open={expanded}>
     <summary><PackageOpen size={17}/>현재 보유 재료 입력
       <span className={sum ? f.stockDone : optional ? undefined : f.stockNeed}>{sum ? sum+"종 입력됨" : optional ? "안 넣어도 됨" : "입력 필요"}</span><ChevronDown size={16}/></summary>
     {shown.map(({name, items}) => {

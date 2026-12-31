@@ -1,4 +1,5 @@
 import type { Comparison } from "./cost";
+import type { Line } from "./gem-groups";
 import { total } from "./plan";
 import { difficulties, entries, raids, rewardSteps, type Threshold } from "./thresholds";
 import { isProgress, type Profile } from "./types";
@@ -52,4 +53,18 @@ export function materialReach(p: Profile, groups: Comparison[][]) {
 /** The combat power after each upgrade when they are done in this order. */
 export function climb(p: Profile, rows: Comparison[]) {
   return rows.map((_, i) => total(p, rows.slice(0, i + 1)).power);
+}
+
+/** A grouped gem step spends every stone in that line. Preserve the allocation order
+ * when two pieces may draw from the same inventory. */
+export function planRoute(p: Profile, lines: Line[], hasInventory: boolean) {
+  const ordered = [...lines];
+  const costPerPoint = (r: Comparison) => isProgress(r.kind) ? Infinity : r.efficiency ?? Infinity;
+  if (!hasInventory) ordered.sort((a, b) => costPerPoint(a.row) - costPerPoint(b.row));
+  const applied: Comparison[] = [];
+  return ordered.map(line => {
+    applied.push(...line.members);
+    const after = total(p, applied);
+    return { line, power: after.power, gold: after.missing ? null : after.gold };
+  });
 }

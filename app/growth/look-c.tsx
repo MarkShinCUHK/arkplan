@@ -22,18 +22,22 @@ function Step({ d, line, name }: { d: DashboardView; line: Line; name?: string }
   const { row: r, members } = line, picked = d.pickedOf(line).length, rank = d.ranks.get(r.id);
   // The effect of an avatar grade is in its details; the tile has room for the grade.
   const stage = (n: number) => r.kind === "avatar" ? d.stageLabel(r, n).replace(/ [\d.]+%$/, "") : d.stageLabel(r, n);
+  const strategy = d.look === "e";
+  const excluded = strategy && members.every(m => d.excluded.includes(m.id));
   const cost = r.kind === "slot" ? "비법서" : r.gold === null ? "가격 입력" : r.kind === "polish" ? "장비 " + (r.to - r.from) + "개" : shortGold(r.gold);
-  return <li id={r.id} className={c.step} data-kind={r.kind} data-picked={!!picked} data-focus={d.focus === r.id}>
+  return <li id={r.id} className={c.step} data-kind={r.kind} data-picked={!!picked} data-focus={d.focus === r.id}
+    data-excluded={excluded || undefined}>
     <button type="button" className={c.open} onClick={() => d.edit(r)} title={label(r) + " · " + r.detail}>
       <KindIcon kind={r.kind} size={13} />
-      <b>{name ?? shortKind[r.kind]}{members.length > 1 && <small> {members.length}개</small>}{!!rank && rank <= 3 && <strong title={"골드 대비 이득 " + rank + "위"}>{rank}위</strong>}</b>
+      <b>{name ?? shortKind[r.kind]}{members.length > 1 && <small> {members.length}개</small>}{!strategy && !!rank && rank <= 3 && <strong title={"골드 대비 이득 " + rank + "위"}>{rank}위</strong>}</b>
       <span className={c.stage}>{stage(r.from)}<ChevronRight size={12} aria-hidden="true" />{stage(r.to)}</span>
       <em>+{power(r.gain)}</em>
-      <span className={c.cost}>{cost}</span>
-      <i className={c.meter} aria-hidden="true"><i style={{ width: r.from / r.max * 100 + "%" }} /><i style={{ width: (r.to - r.from) / r.max * 100 + "%" }} /></i>
+      <span className={c.cost}>{cost}{strategy && r.gold !== null && r.kind !== "polish" && r.kind !== "slot" && " G"}</span>
+      {strategy && r.efficiency !== null && <small className={c.rate}>1점당 {num(r.efficiency)} G</small>}
+      {!strategy && <i className={c.meter} aria-hidden="true"><i style={{ width: r.from / r.max * 100 + "%" }} /><i style={{ width: (r.to - r.from) / r.max * 100 + "%" }} /></i>}
     </button>
     {members.length > 1 ? <AddButton d={d} line={line} />
-      : <button type="button" className={c.add} aria-pressed={!!picked} aria-label={label(r) + (picked ? " 계획에서 빼기" : " 계획에 추가")}
+      : <button type="button" className={c.add} aria-pressed={!!picked} aria-label={label(r) + (picked ? " 계획에서 빼기" : excluded ? " 추천에 다시 포함" : " 계획에 추가")}
         onClick={() => d.toggle(r)}>{picked ? <Check size={15} /> : <Plus size={15} />}</button>}
   </li>;
 }
@@ -43,7 +47,7 @@ function Tile({ title, sub, grade, icon, empty, lines, d, dim, names, wide }: {
   wide?: true | "phone"; title: string; sub?: string; grade?: string; icon?: string; empty?: string; lines: Line[]; d: DashboardView;
   dim: (k: Kind) => boolean; names?: (line: Line) => string;
 }) {
-  return <section className={c.tile} data-wide={wide} data-dim={!!lines.length && lines.every(l => dim(l.row.kind))}>
+  return <section className={c.tile} data-wide={wide} data-empty={d.look === "e" && !lines.length || undefined} data-dim={!!lines.length && lines.every(l => dim(l.row.kind))}>
     <header>
       {icon && <Image unoptimized src={icon} width={40} height={40} alt="" />}
       <div><h3>{title}</h3>{sub && <p><span data-grade={grade}>{grade}</span> {sub}</p>}</div>
@@ -57,7 +61,7 @@ export function Gear({ id, d, all, dim }: { id: number; d: DashboardView; all: L
   if (!g) return null;
   const lines = all.filter(l => l.row.index === g.id && ["refine", "phase", "polish"].includes(l.row.kind));
   return <Tile d={d} dim={dim} lines={lines} title={slots[g.id]} grade={g.grade} icon={g.icon}
-    sub={g.id <= 5 || g.id === 34 || g.id === 36 ? "+" + g.refine : g.phase ? "위상 " + g.phase : ""}
+    sub={g.id <= 5 || g.id === 34 || g.id === 36 ? "+" + g.refine : g.phase ? (d.look === "e" ? "위상" : "위상 ") + g.phase : ""}
     empty={g.grade === "에스더" ? "에스더 장비는 비교하지 않습니다" : "더 올릴 단계가 없습니다"} />;
 }
 
@@ -67,7 +71,7 @@ export function OtherTiles({ d, all, dim }: { d: DashboardView; all: Line[]; dim
   const of = (kind: Kind) => all.filter(l => l.row.kind === kind);
   const avatars = of("avatar");
   return <>
-    {p.engravings.map((e, i) => <Tile key={e.name} d={d} dim={dim} title={e.name} sub={"각인 · 슬롯 " + e.slot + " · 유각 " + e.book}
+    {p.engravings.map((e, i) => <Tile key={e.name} d={d} dim={dim} title={e.name} sub={(d.look === "e" ? "슬롯 " : "각인 · 슬롯 ") + e.slot + " · 유각 " + e.book}
       lines={all.filter(l => l.row.index === i && (l.row.kind === "slot" || l.row.kind === "book"))} empty="더 올릴 단계가 없습니다" />)}
     <Tile d={d} dim={dim} wide title="보석" sub={p.gems.length + "개 장착"} lines={of("gem")} names={l => l.row.from + "레벨"} empty="더 올릴 보석이 없습니다" />
     {!!avatars.length && <Tile d={d} dim={dim} wide="phone" title="아바타" sub="힘·민첩·지능" lines={avatars} names={l => l.row.name.replace(/ ?아바타/, "")} />}

@@ -126,7 +126,7 @@ export function GemsView({ d }: { d: DashboardView }) {
 }
 
 /** The upgrade list as the current design draws it. */
-export function Comparisons({ d }: { d: DashboardView }) {
+export function Comparisons({ d, separateViews }: { d: DashboardView; separateViews?: boolean }) {
   const { p, market, setTargets, mode, setMode, setApplied, filter, setFilter, kind, setKind, sort, setSort,
     planFirst, setPlanFirst, asc, setAsc, owned, setOwned, expanded, setExpanded, swap, affordable,
     setAffordable, chart, setChart, focus, setFocus, budget, limit, target, optimizing, recommended,
@@ -155,10 +155,10 @@ export function Comparisons({ d }: { d: DashboardView }) {
             }}>{filters[f]}</button>
           ))}
         </div>
-        <div className={s.segment}>
+        {!separateViews && <div className={s.segment}>
           <button aria-label="표" aria-pressed={!chart} onClick={() => setChart(false)}><TableProperties size={15} /><span>표</span></button>
           <button aria-label="그래프" aria-pressed={chart} onClick={() => setChart(true)}><ChartScatter size={15} /><span>그래프</span></button>
-        </div>
+        </div>}
       </div>
       <div className={s.tools}>
         <div className={s.stageControls}>

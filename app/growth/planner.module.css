@@ -603,7 +603,7 @@ footer.foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--l
 .xtick { border-left: 1px solid var(--line); height: 100%; }
 .ytick { border-bottom: 1px solid var(--line); width: 100%; }
 .xtick small { position: absolute; top: calc(100% + 10px); transform: translateX(-50%); white-space: nowrap; }
-.ytick small { position: absolute; right: calc(100% + 10px); transform: translateY(-50%); }
+.ytick small { white-space: nowrap; position: absolute; right: calc(100% + 10px); transform: translateY(-50%); }
 .axis { text-align: center; font-size: 12px; font-weight: bold; color: var(--dim); margin: 40px 0 16px; }
 .plot .dot {
   position: absolute; width: 19px; height: 19px; background: var(--solid); color: var(--on-solid);

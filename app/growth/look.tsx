@@ -7,7 +7,8 @@ export const looks = [
   { id: "a", name: "A 스카우터" },
   { id: "b", name: "B 길잡이" },
   { id: "c", name: "C 성장판" },
-  { id: "d", name: "D 모아보기" }
+  { id: "d", name: "D 모아보기" },
+  { id: "e", name: "E 공략판" }
 ] as const;
 export type Look = (typeof looks)[number]["id"];
 
