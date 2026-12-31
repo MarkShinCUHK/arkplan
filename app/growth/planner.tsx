@@ -18,7 +18,7 @@ import { Dashboard } from "./dashboard";
 import { Opening } from "./opening";
 import { LookHome } from "./look-home";
 import { LookBar, readLook, type Look } from "./look";
-import { StrategyOpening } from "./look-e";
+import { LookFont, StrategyOpening } from "./look-e";
 import { toolList, type ToolId } from "./tools";
 import { remember } from "./recent";
 import s from "./planner.module.css";
@@ -373,6 +373,7 @@ export default function GrowthPlanner({ link, night, preview }: {
 
   return (
     <div className={fresh ? s.app + " " + themes[look] : s.app} data-night={dark}>
+      {look === "e" && <LookFont />}
       <LookBar look={look ?? "now"} change={changeLook} />
       <header className={s.header}>
         <div className={s.shell}>

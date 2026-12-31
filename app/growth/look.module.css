@@ -63,6 +63,7 @@
   --bg: #f3f4f6; --paper: #fff; --ink: #191c22; --dim: #5a616e; --soft: #f5f6f8;
   --line: #dce0e5; --border: #c3c9d1; --brand: #aa4008; --solid: #ff812f;
   --blue: #fff1e6; --mint: #007655; --radius: 5px;
+  font-family: "Asta Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 .e.e.e[data-night=true], .e.e > header, .e.e .band.band {
   --bg: #17191e; --paper: #21242b; --ink: #f6f7fa; --dim: #bdc1cc; --soft: #2a2e36;

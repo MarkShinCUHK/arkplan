@@ -22,6 +22,13 @@ const budgets = [10, 50, 100, 300];
 type Change = (goal: Goal) => void;
 const aimAt = (goal: Goal, cut: number): Goal => ({ ...goal, mode: "target", target: String(cut) });
 
+/** Asta Sans (42dot, SIL OFL 1.1). Google serves it in small parts, so a page loads only the letters it shows. */
+export const LookFont = () => <>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+  {/* eslint-disable-next-line @next/next/no-page-custom-font -- only version E uses it until a version is picked */}
+  <link rel="stylesheet" precedence="default" href="https://fonts.googleapis.com/css2?family=Asta+Sans:wght@300..800&display=swap" />
+</>;
+
 /** Who it is and how far the next stop is. */
 function Hero({ d, change, arriving, arrived }: { d: DashboardView; change: Change; arriving: boolean; arrived: () => void }) {
   const { p, plan, goal, target } = d;
