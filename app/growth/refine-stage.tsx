@@ -1,8 +1,10 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { attemptRows, stageAttempts, withSupply, type AttemptRow } from "@/lib/growth/refine";
+import { attemptRows, stageAttempts, typeStock, type AttemptRow, type Refining } from "@/lib/growth/refine";
 import { inSpan, type Span } from "@/lib/growth/stages";
-import { Energy, money, short, supplyIcon, type Controls } from "./refine-controls";
+import type { Market } from "@/lib/growth/types";
+import { Calculate, Energy, money, short, StockMissing, supplyIcon } from "./refine-controls";
+import type { Draft } from "./use-draft";
 import { digits, num, power } from "./shared";
 import f from "./refine.module.css";
 
@@ -30,11 +32,12 @@ function Attempts({ rows, boost, aid }: { rows: AttemptRow[]; boost: number; aid
 }
 
 /** One stage press by press: what it takes on average, what it takes at worst, and every attempt until then. */
-export function StageView({ index, from, to, market, settings, held = settings, update, owned }: Controls & {
-  index: number; from: number; to: number; owned: boolean;
-  /** What the reader typed in. settings may hold less, after the parts that come first. */
-  held?: Controls["settings"];
+export function StageView({ index, from, to, market, settings, draft, owned }: {
+  index: number; from: number; to: number; owned: boolean; market: Market; settings: Refining;
+  /** What the reader has. settings may hold less, after the parts that come first. */
+  draft: Draft;
 }) {
+  const { held, now: typed } = draft;
   const [way, setWay] = useState<typeof ways[number]>("best");
   const all = useMemo(() => stageAttempts({ index, from, to }, market, owned, settings), [index, from, to, market, owned, settings]);
   const now = all[way], aid = short(now.aid);
@@ -57,15 +60,16 @@ export function StageView({ index, from, to, market, settings, held = settings, 
         {now.goods.map(g => <span key={g.name}>{count(g.amount)}</span>)}<span>{num(now.fees)}</span></div>
       <div><span>장기백 {now.guaranteed}회<b>{Number.isFinite(now.ceiling) ? money(now.ceiling) : "시세 없음"}</b></span>
         {now.most.map((n, i) => <span key={i}>{num(n)}</span>)}<span>{num(now.fee * now.guaranteed)}</span></div>
-      <div><span>가진 재료</span>
+      <div><span>가진 재료{!owned && now.goods.every(g => typed.stock[g.name] === undefined) && <StockMissing />}</span>
         {now.goods.map(g => <input key={g.name} inputMode="numeric" placeholder="0" aria-label={g.name + " 가진 수량"}
-          disabled={owned && g.name !== now.aid} value={held.stock[g.name] ? num(held.stock[g.name]!) : ""}
-          onChange={e => update(withSupply(held, g.name, "stock", Number(digits(e.target.value))))} />)}
-        <span /></div>
+          disabled={owned && g.name !== now.aid} readOnly={draft.percent !== undefined} value={typed.stock[g.name] !== undefined ? num(typed.stock[g.name]!) : ""}
+          onKeyDown={e => { if (e.key === "Enter") void draft.calculate(); }}
+          onChange={e => draft.type(typeStock(typed, g.name, digits(e.target.value)))} />)}
+        <span>{draft.pending && <Calculate draft={draft} />}</span></div>
     </div>
     <div className={f.odds}>
       <span>기본 {now.chance}% · {aid} {now.boost}개를 넣으면 {now.chance * 2}%{bundle > 1 && " · " + bundle + "회씩 묶어서 표시"}</span>
-      {to === from + 1 ? <Energy index={index} settings={held} update={update} /> : <span>장인의 기운 0%부터</span>}
+      {to === from + 1 ? <Energy index={index} draft={draft} /> : <span>장인의 기운 0%부터</span>}
     </div>
     <div className={f.tables} data-split={rows.length > split} style={rowCount(split)}>
       <Attempts rows={rows.slice(0, split)} boost={now.boost} aid={aid} />

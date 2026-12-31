@@ -5,13 +5,14 @@ import { type Collected, isProgress, Kind, Snapshot } from "@/lib/growth/types";
 import { allTargets, Comparison } from "@/lib/growth/cost";
 import { candidates } from "@/lib/growth/power";
 import { powerPlanner, suggest, total } from "@/lib/growth/plan";
-import { allocate, finiteStock, stockPlan } from "@/lib/growth/resource-plan";
+import { allocate, finiteStock, planStock } from "@/lib/growth/resource-plan";
 import { comparisonRows, openingStage, stageChanges, withStages, type Span, type StageMode } from "@/lib/growth/stages";
 import { groupGems, sameGems, type Line } from "@/lib/growth/gem-groups";
 import type { Refining } from "@/lib/growth/refine";
 import type { Prices } from "@/lib/growth/grid-compare";
 import { gridId } from "@/lib/growth/grid-gems";
 import { nextStop } from "@/lib/growth/route";
+import { keepLast, share, type Work } from "@/lib/growth/work";
 import { belowCurrent, type Goal, initialGoal } from "./goal";
 
 export type Sort = "gain" | "gold" | "efficiency";
@@ -44,6 +45,23 @@ export type DashboardProps = {
   checking?: boolean;
   collection?: Collected[];
 };
+
+type Picks = Record<string, number>;
+const priceAll = keepLast(function* (p: Snapshot["profile"], market: Snapshot["market"], owned: boolean, prices: Record<string, number | undefined>,
+  settings: Refining, reuse: boolean, replaceBound: boolean): Work<Comparison[][]> {
+  const bases = candidates(p, replaceBound), groups: Comparison[][] = [];
+  for (const base of bases) {
+    groups.push(allTargets(p, market, base, owned, prices, settings, reuse));
+    yield groups.length / bases.length;
+  }
+  return groups;
+});
+const planAll = keepLast(planStock);
+const pinnedRows = (paths: Comparison[], pinned: Picks, swap?: Comparison) => paths.filter(r => pinned[r.id] === r.to).concat(swap ? [swap] : []);
+const openRows = (paths: Comparison[], excluded: string[], swap?: Comparison) => paths.filter(r => !excluded.includes(r.id) &&
+  !(r.kind === "core" && (swap?.gridSwap?.layout || r.index === swap?.index)));
+/** A target out of reach is planned as far as it goes. */
+const within = (target: number | null, planner: ReturnType<typeof powerPlanner>) => target === null || !planner ? target : Math.min(target, planner.maximum);
 
 /** Everything the result screen knows and can do, apart from how it is drawn. */
 export function useDashboard({ data, compare, showPolish, settings, update, showGrid, tab = "main", checking, collection }: DashboardProps) {
@@ -87,12 +105,10 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   const optimizing = !!budget || target !== null;
   const inverse = optimizing && target !== null;
 
-  const groups = useMemo(() => candidates(p, replaceBound).map(base =>
-    allTargets(p, market, base, owned, prices, settings, reuse)), [p, market, owned, prices, settings, reuse, replaceBound]);
+  const groups = useMemo(() => priceAll.now(p, market, owned, prices, settings, reuse, replaceBound), [p, market, owned, prices, settings, reuse, replaceBound]);
   const paths = useMemo(() => groups.flat(), [groups]);
-  const manual = useMemo(() => paths.filter(r => pinned[r.id] === r.to).concat(swap?[swap]:[]), [paths, pinned, swap]);
-  const eligible = useMemo(() => paths.filter(r => !excluded.includes(r.id) &&
-    !(r.kind==="core" && (swap?.gridSwap?.layout || r.index===swap?.index))), [paths, excluded, swap]);
+  const manual = useMemo(() => pinnedRows(paths, pinned, swap), [paths, pinned, swap]);
+  const eligible = useMemo(() => openRows(paths, excluded, swap), [paths, excluded, swap]);
   // Made when it is first asked for: by a target, or by the bar when it is taken hold of.
   const plannerOf = useMemo(() => {
     let made: ReturnType<typeof powerPlanner> | undefined;
@@ -101,11 +117,18 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   const planner = inverse ? plannerOf() : null;
   /** The most that gold alone can reach. */
   const furthest = () => Math.max(p.power, plannerOf()?.maximum ?? 0);
-  // A target out of reach is planned as far as it goes.
-  const aimed = target === null || !planner ? target : Math.min(target, planner.maximum);
+  const aimed = within(target, planner);
   const recommendationStock = useMemo(()=>finiteStock(settings,owned) ?
-    stockPlan(p,market,eligible,manual,settings,owned,limit,aimed,optimizing) : null,
+    planAll.now(p,market,eligible,manual,settings,owned,limit,aimed,optimizing) : null,
     [p,market,eligible,manual,settings,owned,limit,aimed,optimizing]);
+  /** Makes the answers for other materials ahead of showing them, in parts. The two above then find them ready. */
+  function* recalculate(next: Refining): Work<void> {
+    const paths = (yield* share(priceAll.inParts(p, market, owned, prices, next, reuse, replaceBound), 0, .1)).flat();
+    if (!finiteStock(next, owned)) return;
+    const manual = pinnedRows(paths, pinned, swap), eligible = openRows(paths, excluded, swap);
+    const aimed = within(target, inverse ? powerPlanner(p, eligible, manual) : null);
+    yield* share(planAll.inParts(p, market, eligible, manual, next, owned, limit, aimed, optimizing), .1, 1);
+  }
   const recommended = useMemo(() => {
     if (recommendationStock) return recommendationStock.rows;
     if (!optimizing) return manual;
@@ -264,7 +287,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     chosen, selected, rows, coreRows, plan, unreachable, furthest, unpriced, changes, changeCount, previewStock, preview,
     previewTotal, list, lines, gemLines, chosenLines, stageModes, modeIdx, gridVisible, editingRow,
     editSettings, editingPaths, editSpan, bound, free, shared, category, stageLabel, changeGoal, resetStages, edit, pin,
-    toggle, pickedOf, plannedPast, pathsOf, aim, applyPath, setPrice, reveal, data, settings, update, compare, showPolish, showGrid,
+    toggle, pickedOf, plannedPast, pathsOf, aim, applyPath, setPrice, reveal, data, settings, update, recalculate, compare, showPolish, showGrid,
     tab, checking, collection, next
   };
 }

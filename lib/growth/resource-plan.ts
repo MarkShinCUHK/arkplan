@@ -2,6 +2,7 @@ import { allTargets, type Comparison, evaluate } from "./cost";
 import { cores, supplies, type Refining } from "./refine";
 import { powerPlanner, suggest, total } from "./plan";
 import type { Market, Profile } from "./types";
+import { finish, type Work } from "./work";
 
 const spends = (row: Comparison) => row.kind === "refine" || row.kind === "phase";
 
@@ -20,8 +21,12 @@ export function allocate(profile: Profile, market: Market, items: Comparison[], 
   return {rows, before, remaining:current};
 }
 
-export function stockPlan(profile: Profile, market: Market, eligible: Comparison[], pinned: Comparison[],
-  settings: Refining, owned: boolean, limit: number, target: number | null, auto: boolean) {
+type Plan = ReturnType<typeof allocate>;
+
+export const stockPlan = (...args: Parameters<typeof planStock>) => finish(planStock(...args));
+
+export function* planStock(profile: Profile, market: Market, eligible: Comparison[], pinned: Comparison[],
+  settings: Refining, owned: boolean, limit: number, target: number | null, auto: boolean): Work<Plan> {
   const fixed = allocate(profile, market, pinned, owned, settings);
   const start = total(profile, fixed.rows);
   if (!auto || start.missing || start.gold > limit || (target !== null && start.power >= target)) return fixed;
@@ -49,7 +54,11 @@ export function stockPlan(profile: Profile, market: Market, eligible: Comparison
 
   // Try several stock allocations. Each pass reserves the last pass's
   // consumption in order, then runs the ordinary budget / inverse search.
-  for (let pass=0;pass<4;pass++) {
+  const passes = 4;
+  for (let pass=0;pass<passes;pass++) {
+    // Four parts a pass, and one more for the conservative pass at the end.
+    let part = pass*4;
+    const done = () => ++part/(passes*4+1);
     let current = fixed.remaining;
     const choices = others.slice();
     for (const base of bases) {
@@ -58,10 +67,13 @@ export function stockPlan(profile: Profile, market: Market, eligible: Comparison
       const reservation = group.find(r=>r.to===goals.get(r.id));
       if (reservation && !reservation.manual) current = {...current, stock:reservation.remaining!};
     }
+    yield done();
     const proposal = solve(choices);
+    yield done();
     const wanted = proposal.filter(r=>!required.has(r.id) && spends(r));
     const byOrder = bases.flatMap(r=>wanted.filter(p=>p.id===r.id));
     for (const order of [byOrder,byOrder.slice().reverse()]) {
+      yield done();
       const allocated = allocate(profile,market,[...pinned,...order],owned,settings);
       const subtotal = total(profile, allocated.rows);
       if (subtotal.missing || subtotal.gold>limit) continue;

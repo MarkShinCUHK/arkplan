@@ -7,11 +7,12 @@ import { Count, Gauge } from "./gauge";
 import { Equipment } from "./board";
 import { aimAt, Dock, DockOpening, type Change } from "./dock";
 import { Details, goalOf, KindIcon, limitOf, Missed, NameLink, Portrait, PowerNote, Words } from "./result-parts";
-import { Inventory } from "./refine-controls";
+import { Inventory, StockMissing } from "./refine-controls";
 import { Modal, num, power } from "./shared";
 import { useBoard, type Board } from "./use-board";
 import { type DashboardProps, type DashboardView, plainKind, useDashboard } from "./use-dashboard";
 import { words } from "./words";
+import { useDraft } from "./use-draft";
 import s from "./result.module.css";
 import o from "./planner.module.css";
 import t from "./theme.module.css";
@@ -63,9 +64,11 @@ export function ResultOpening({ name }: { name: string }) {
 
 function Tools({ d, board }: { d: DashboardView; board: Board }) {
   const [inventory, setInventory] = useState(false);
+  const draft = useDraft(d.settings, d.update, d.recalculate);
   const { mark, setMark, sums, table, setTable } = board;
   const view = !table ? "board" : d.chart ? "chart" : "table";
   const stock = Object.values(d.settings.stock).filter(Boolean).length;
+  const ask = !d.owned && !Object.keys(d.settings.stock).length;
   const typed = Object.values(d.prices).filter(n => n !== undefined).length;
   // A category picked in one view stays picked in the others.
   function show(id: "board" | "table" | "chart") {
@@ -90,12 +93,12 @@ function Tools({ d, board }: { d: DashboardView; board: Board }) {
         {!!d.p.grid?.cores.length && <button type="button" onClick={d.showGrid}><KindIcon kind="core" size={14} />아크 그리드<ChevronRight size={13} /></button>}
       </div>}
       <div className={s.links}>
-        <button type="button" onClick={() => setInventory(true)}><PackageOpen size={16} />가진 재료{stock > 0 && <b>{stock}</b>}</button>
+        <button type="button" data-ask={ask || undefined} onClick={() => setInventory(true)}><PackageOpen size={16} />가진 재료{stock > 0 && <b>{stock}</b>}{ask && <StockMissing />}</button>
         <Words />
       </div>
     </div>
     {inventory && <Modal title="가진 재료와 가격" size="full" onClose={() => setInventory(false)}>
-      <Inventory market={d.market} settings={d.settings} update={d.update} />
+      <Inventory market={d.market} draft={draft} done={() => setInventory(false)} />
     </Modal>}
     {!!typed && <div className={s.note} data-kind="typed">
       <span><Pencil size={14} />직접 넣은 가격 {typed}개로 계산하고 있어요.</span>

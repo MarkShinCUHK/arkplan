@@ -25,6 +25,12 @@ export function withSupply(settings: Refining, key: Supply, field: "stock" | "pr
   return { ...settings, [field]: next };
 }
 
+/** What was typed as the amount in hand. A typed 0 is kept: it says there is none, an empty field says nothing yet. */
+export function typeStock(settings: Refining, key: Supply, text: string): Refining {
+  const next = withSupply(settings, key, "stock", Number(text));
+  return text && !Number(text) ? { ...next, stock: { ...next.stock, [key]: 0 } } : next;
+}
+
 // Per attempt: stones, fusion materials, fee. Community tables, not official odds.
 // loalogol.kr/refining, loasplit.co.kr/refining, loavesting.com/calculator/t4 (2026-12-25).
 const weapon = [

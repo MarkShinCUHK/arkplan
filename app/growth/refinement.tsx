@@ -7,6 +7,7 @@ import { StageList, StageView } from "./refine-stage";
 import { normalizeMarket } from "@/lib/growth/market";
 import type { Market } from "@/lib/growth/types";
 import { Modal, num } from "./shared";
+import { useDraft } from "./use-draft";
 import f from "./refine.module.css";
 import s from "./planner.module.css";
 
@@ -21,6 +22,7 @@ export function Refinement({settings, update}: {settings: Refining; update:(v:Re
   const [picked, setPicked] = useState(1);
   const [owned, setOwned] = useState(false);
   const [supplies, setSupplies] = useState(false);
+  const draft = useDraft(settings, update);
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/growth/market", { signal: controller.signal })
@@ -88,10 +90,10 @@ export function Refinement({settings, update}: {settings: Refining; update:(v:Re
             })}</>}</small>
         </div>
         <StageList rows={rows} picked={stage} pick={setPicked} />
-        <StageView index={index} from={from} to={stage} market={prices} settings={settings} update={update} owned={owned} />
+        <StageView index={index} from={from} to={stage} market={prices} settings={settings} draft={draft} owned={owned} />
       </div>
       {supplies && <Modal title="가진 재료와 가격" size="wide" onClose={() => setSupplies(false)}>
-        <Inventory market={prices} settings={settings} update={update} groups={["재련"]} />
+        <Inventory market={prices} draft={draft} done={() => setSupplies(false)} groups={["재련"]} />
       </Modal>}
     </section>
   );

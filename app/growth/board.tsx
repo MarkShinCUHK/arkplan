@@ -72,8 +72,9 @@ function Gear({ id, all, ...shared }: Shared & { id: number; all: Line[] }) {
     empty={g.grade === "에스더" ? "에스더 장비는 비교하지 않습니다" : finished} />;
 }
 
-function Head({ title, tight }: { title: string; tight?: boolean }) {
-  return <div className={s.head}><h2>{title}</h2><span>{!tight && "오르는 "}전투력</span><span>{!tight && "드는 "}골드</span>{!tight && <span>1점당</span>}</div>;
+/** sure: nothing in the column is up to chance, so its costs are no averages. */
+function Head({ title, tight, sure }: { title: string; tight?: boolean; sure?: boolean }) {
+  return <div className={s.head}><h2>{title}</h2><span>{!tight && "오르는 "}전투력</span><span>{!sure && "평균 "}비용</span>{!tight && <span>1점당</span>}</div>;
 }
 
 /** Eight pieces of equipment with two lines each. */
@@ -136,7 +137,7 @@ export function Equipment({ d, board, places }: Shared & { board: Board }) {
     <div className={s.board} data-filtered={!!mark}>
       <div className={s.column}><Head title="무기 · 방어구" />{leftSlots.map(gear)}</div>
       <div className={s.column}><Head title="장신구 · 보구" />{rightSlots.map(gear)}</div>
-      <div className={s.column}><Head title="각인 · 보석 · 기타" /><Others d={d} all={all} places={places} split={!mark} /></div>
+      <div className={s.column}><Head title="각인 · 보석 · 기타" sure /><Others d={d} all={all} places={places} split={!mark} /></div>
     </div>
   </>;
 }

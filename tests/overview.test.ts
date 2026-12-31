@@ -5,7 +5,7 @@ import { evaluate } from "../lib/growth/cost";
 import { groupGems, sameGems } from "../lib/growth/gem-groups";
 import { gemName, normalizeMarket } from "../lib/growth/market";
 import { candidates } from "../lib/growth/power";
-import { cores, initialRefining, supplies, withSupply } from "../lib/growth/refine";
+import { cores, initialRefining, supplies, typeStock, withSupply } from "../lib/growth/refine";
 import { allocate } from "../lib/growth/resource-plan";
 import { entries, nextGoals, rewardStep, rewards, rewardSteps } from "../lib/growth/thresholds";
 import type { Profile } from "../lib/growth/types";
@@ -44,6 +44,16 @@ test("마력핵은 보유분을 한 번만 쓰고, 직접 넣은 시세를 따�
   // Emptying the field forgets the entry.
   assert.deepEqual(withSupply(held, core, "stock", 0).stock[core] ?? 0, 0);
   assert.ok(!(supplies as readonly string[]).includes(core));
+});
+
+test("가진 수량에 0을 넣으면 없다는 답으로 남고, 비우면 지워진다", () => {
+  const [stone] = supplies, none = typeStock(initialRefining, stone, "0");
+  assert.equal(none.stock[stone], 0);
+  assert.equal(typeStock(none, stone, "12").stock[stone], 12);
+  assert.deepEqual(typeStock(none, stone, "").stock, {});
+  const p = profile([]), market = { ...normalizeMarket(), prices: { [stone]: 50 } };
+  const row = candidates(p).find(r => r.kind === "refine")!;
+  assert.equal(evaluate(p, market, row, false, undefined, none).gold, evaluate(p, market, row, false).gold);
 });
 
 test("보상 단계와 다음 목표는 경계값에서 바뀐다", () => {

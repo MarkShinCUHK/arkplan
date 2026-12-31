@@ -18,7 +18,8 @@
 .stages.stages button[data-span], .span.span[data-span] { position:relative; isolation:isolate; }
 .stages button[data-span]::before, .span[data-span]::before { content:""; position:absolute; inset:0; z-index:-1; background:color-mix(in srgb, var(--solid) 30%, transparent); animation:breathe 1100ms ease-in-out infinite alternate; }
 @keyframes breathe { from { opacity:.2; } }
-@media (prefers-reduced-motion:reduce) { .stages button[data-span]::before, .span[data-span]::before { animation:none; opacity:.6; } }
+.ask { display:inline-flex; align-items:center; gap:3px; color:var(--red); font-weight:700; white-space:nowrap; animation:breathe 1100ms ease-in-out infinite alternate; }
+@media (prefers-reduced-motion:reduce) { .stages button[data-span]::before, .span[data-span]::before { animation:none; opacity:.6; } .ask { animation:none; } }
 .up { color:var(--mint); }
 .stage { container-type:inline-size; min-width:0; display:flex; flex-direction:column; gap:10px; font-variant-numeric:tabular-nums; }
 .stage > p { color:var(--dim); font-size:.8125rem; }
@@ -88,6 +89,13 @@
 .storage footer { display:flex; align-items:center; justify-content:space-between; gap:10px 20px; flex-wrap:wrap; margin-top:18px; padding-top:12px; border-top:1px solid var(--line); }
 .resetStock.resetStock { height:34px; padding:0 12px; border:1px solid var(--border); color:var(--ink); font-size:.8125rem; }
 .resetStock:disabled { opacity:.45; }
+.storage footer > div { display:flex; gap:8px; margin-left:auto; }
+/* The part still to do is darker, so the button fills up as the calculation goes on. */
+.calculate.calculate { position:relative; min-width:128px; height:34px; padding:0 14px; overflow:hidden; font-size:.875rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.calculate[aria-busy=true]::before { content:""; position:absolute; inset:0; background:rgb(0 0 0 / .28); transform:scaleX(calc(1 - var(--done))); transform-origin:right; }
+.calculate > span { position:relative; }
+.need .calculate.calculate { width:100%; min-width:0; height:24px; padding:0 4px; font-size:.75rem; }
+.need .calculate b { font-size:inherit; color:inherit; }
 .inventory { display:grid; gap:6px; }
 .inventory small { color:var(--dim); font-size:.75rem; }
 .inventory > div { display:grid; grid-template-columns:1.1fr 1fr .9fr; align-items:center; gap:6px; text-align:right; }
@@ -133,6 +141,9 @@
   .need > div { grid-template-columns:1.25fr repeat(4, 1fr); gap:6px; padding:0 8px; font-size:.75rem; }
   .need > div > :first-child { flex-direction:column; gap:0; padding:4px 0; }
   .need > div:first-child { font-size:.75rem; }
+  .need input { padding:0 3px; font-size:.75rem; }
+  .need .calculate.calculate { height:30px; padding:0; font-size:.6875rem; line-height:1.15; white-space:normal; }
+  .need > div > :last-child { min-width:0; }
   .need > div:first-child span:not(:first-child) { white-space:normal; gap:3px; }
   .need > div:first-child span:first-child { padding:0; }
   .need img { display:none; }
