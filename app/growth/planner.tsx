@@ -345,7 +345,7 @@ export default function GrowthPlanner({ link, night, preview }: {
 
   return (
     <div className={fresh ? s.app + " " + themes[look] : s.app} data-night={dark}>
-      {look && <LookBar look={look} change={changeLook} />}
+      <LookBar look={look ?? "now"} change={changeLook} />
       <header className={s.header}>
         <div className={s.shell}>
           <button className={s.brand} onClick={goHome} aria-label="아크플랜 홈">
