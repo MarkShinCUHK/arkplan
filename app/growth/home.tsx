@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronRight, CircleAlert, Coins, Flag } from "lucide-react";
-import { KindIcon, Recent, Words } from "./result-parts";
+import { KindIcon, Recent } from "./result-parts";
 import { PowerRun } from "./power-run";
 import { toolList, type ToolId } from "./tools";
 import { entries, raids, difficulties } from "@/lib/growth/thresholds";
@@ -44,7 +44,7 @@ export function Home({ search, feedback, open, tool, accuracy, typed, found, che
     <Recent open={open} />
     <div className={c.pair}>
       <section>
-        <div className={c.titleRow}><h2>캐릭터 없이 쓰는 계산기</h2><Words className={c.word} /></div>
+        <h2>캐릭터 없이 쓰는 계산기</h2>
         <Tools tool={tool} />
       </section>
       <section><h2>레이드 입장 전투력</h2><Cuts /></section>

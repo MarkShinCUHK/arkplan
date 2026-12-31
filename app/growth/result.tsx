@@ -6,7 +6,7 @@ import { PowerSteps, type Goal } from "./goal";
 import { Count, Gauge } from "./gauge";
 import { Equipment } from "./board";
 import { aimAt, Dock, DockOpening, type Change } from "./dock";
-import { Details, goalOf, KindIcon, limitOf, Missed, NameLink, Portrait, PowerNote, Words } from "./result-parts";
+import { Details, goalOf, KindIcon, limitOf, Missed, NameLink, Portrait, PowerNote } from "./result-parts";
 import { Inventory, StockMissing } from "./refine-controls";
 import { Modal, num, power } from "./shared";
 import { useBoard, type Board } from "./use-board";
@@ -16,6 +16,7 @@ import { useDraft } from "./use-draft";
 import s from "./result.module.css";
 import o from "./planner.module.css";
 import t from "./theme.module.css";
+import f from "./refine.module.css";
 
 /** Who it is and how far the next stop is. */
 function Hero({ d, change, arriving, arrived }: { d: DashboardView; change: Change; arriving: boolean; arrived: () => void }) {
@@ -87,14 +88,13 @@ function Tools({ d, board }: { d: DashboardView; board: Board }) {
         <button type="button" aria-pressed={!mark} onClick={() => setMark("")}>전체</button>
         {sums.map(({ kind, count, gain }) =>
           <button key={kind} type="button" aria-pressed={mark === kind} onClick={() => setMark(mark === kind ? "" : kind)}
-            title={plainKind[kind] + " " + count + "개를 모두 한 단계씩 올리면 +" + power(gain) + " · " + words[kind].what}>
+            title={plainKind[kind] + " " + count + "개를 모두 한 단계씩 올리면 +" + power(gain) + " · " + words[kind]}>
             <KindIcon kind={kind} size={14} />{plainKind[kind]}<small>+{num(gain)}</small>
           </button>)}
         {!!d.p.grid?.cores.length && <button type="button" onClick={d.showGrid}><KindIcon kind="core" size={14} />아크 그리드<ChevronRight size={13} /></button>}
       </div>}
       <div className={s.links}>
-        <button type="button" data-ask={ask || undefined} onClick={() => setInventory(true)}><PackageOpen size={16} />가진 재료{stock > 0 && <b>{stock}</b>}{ask && <StockMissing />}</button>
-        <Words />
+        <button type="button" className={f.stock} onClick={() => setInventory(true)}><PackageOpen size={16} />가진 재료{stock > 0 && <b>{stock}</b>}{ask && <StockMissing />}</button>
       </div>
     </div>
     {inventory && <Modal title="가진 재료와 가격" size="full" onClose={() => setInventory(false)}>

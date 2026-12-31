@@ -86,7 +86,6 @@
   .view .say button { padding: 0 8px 0 0; }
   .tools { gap: 6px; padding: 10px 0 8px; }
   .view .links button { padding: 0 4px; }
-  .links [data-ask] > svg { display: none; }
   .view .views button { padding: 0 8px; }
   .kinds { flex-wrap: nowrap; margin-inline: -14px; padding-inline: 14px; overflow-x: auto; scrollbar-width: none; }
   .view .kinds button { flex: none; }

@@ -47,7 +47,7 @@ export function Refinement({settings, update}: {settings: Refining; update:(v:Re
       <div className={s.between}>
         <h2><Hammer size={21} />슬롯 재련</h2>
         <div className={f.toolButtons}>
-          <button type="button" onClick={() => setSupplies(true)}><PackageOpen size={16} />가진 재료와 가격</button>
+          <button type="button" className={f.stock} onClick={() => setSupplies(true)}><PackageOpen size={16} />가진 재료와 가격</button>
           <button className={s.icon} title="재련 조건 초기화" aria-label="재련 조건 초기화"
             onClick={() => { setIndex(36); setFrom(0); setTo(15); setPicked(1); setOwned(false); }}><RotateCcw size={17} /></button>
         </div>

@@ -30,7 +30,6 @@
 .stage .big > div { min-height: 52px; }
 .stage .big input { border-color: var(--solid); background: var(--paper); }
 
-.titleRow { display: flex; align-items: baseline; justify-content: space-between; }
 
 /* Tools and entry scores side by side. */
 .pair { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; align-items: start; }
@@ -81,7 +80,6 @@
   .oneScreen .tools li button { min-height: 54px; padding-block: 4px; }
   .oneScreen .cuts th, .oneScreen .cuts td { height: 46px; }
 }
-.word.word { height: 28px; padding: 0; font-size: 13px; color: var(--dim); }
 
 @media (max-width: 1060px) {
   .pair { grid-template-columns: 1fr; gap: 22px; }

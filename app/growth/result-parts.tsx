@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
-import { BookOpenText, Check, CircleAlert, ExternalLink, Minus, Pin, PinOff, Plus, X } from "lucide-react";
+import { Check, CircleAlert, ExternalLink, Minus, Pin, PinOff, Plus, X } from "lucide-react";
 import { checklist } from "@/lib/growth/checklist";
 import type { Kind, Profile } from "@/lib/growth/types";
 import type { Line } from "@/lib/growth/gem-groups";
@@ -11,7 +11,6 @@ import { RefineDialog } from "./refine-dialog";
 import { forget, togglePin, useRecent } from "./recent";
 import { label, Modal, num, power, symbols } from "./shared";
 import type { DashboardView } from "./use-dashboard";
-import { kindOrder, words } from "./words";
 import s from "./planner.module.css";
 import t from "./theme.module.css";
 
@@ -66,22 +65,6 @@ export function Missed({ d, children, className }: { d: DashboardView; className
     </button>
     {open && <Modal title="놓친 것 점검" size="full" onClose={() => setOpen(false)}>
       <div className={t.sheetBody}><NaesilPanel profile={d.p} collection={d.collection} checking={d.checking} /></div>
-    </Modal>}
-  </>;
-}
-
-export function Words({ className }: { className?: string }) {
-  const [open, setOpen] = useState(false);
-  return <>
-    <button type="button" className={className} onClick={() => setOpen(true)}><BookOpenText size={15} />처음 보는 말</button>
-    {open && <Modal title="처음 보는 말 풀이" size="wide" onClose={() => setOpen(false)}>
-      <dl className={t.words}>
-        {kindOrder.map(k => <div key={k}><dt><KindIcon kind={k} />{words[k].name}</dt><dd>{words[k].what}</dd></div>)}
-        <div><dt>점당 골드</dt><dd>전투력 1을 올리는 데 드는 골드입니다. 낮을수록 이득이고, 1위·2위·3위는 이 값이 낮은 순서입니다.</dd></div>
-        <div><dt>위상</dt><dd>장신구·팔찌·인장·성물의 단계입니다. 마력 주입으로 올립니다.</dd></div>
-        <div><dt>비법서·실링</dt><dd>각인 슬롯을 올릴 때 쓰는 재료입니다. 골드 시세가 없어 추천 조합에는 넣지 않습니다.</dd></div>
-        <div><dt>보상 단계</dt><dd>모험가 의뢰와 지옥 보상이 달라지는 구간입니다. 현재 전투력으로 예상합니다.</dd></div>
-      </dl>
     </Modal>}
   </>;
 }
