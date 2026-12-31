@@ -7,17 +7,17 @@ import s from "./planner.module.css";
 const modes = { budget: "골드 예산", target: "목표 전투력", gain: "상승량" };
 type Mode = keyof typeof modes;
 export type Goal = { mode: Mode; budget: string; target: string; gain: string };
-export const initialGoal: Goal = { mode: "budget", budget: "", target: "", gain: "" };
+export const initialGoal: Goal = { mode: "target", budget: "", target: "", gain: "" };
 type Controls = { goal: Goal; change: (next: Goal) => void; disabled?: boolean };
 
 export function belowCurrent(goal: Goal, current?: number) {
   return current !== undefined && goal.mode === "target" && !!goal.target && Number(goal.target) < current;
 }
 
-export function GoalModes({ goal, change, disabled }: Controls) {
+export function GoalModes({ goal, change }: Controls) {
   return <div className={s.segment + " " + s.goalModes} role="group" aria-label="계산 방식">
     {(Object.keys(modes) as Mode[]).map(mode =>
-      <button type="button" key={mode} disabled={disabled} aria-pressed={goal.mode === mode}
+      <button type="button" key={mode} aria-pressed={goal.mode === mode}
         onClick={() => change({ ...goal, mode })}>{modes[mode]}</button>)}
   </div>;
 }
@@ -29,21 +29,21 @@ function decimal(raw: string) {
   return fraction === undefined ? integer : integer + "." + fraction.slice(0, 2);
 }
 
-export function GoalAmount({ goal, change, disabled, entry, current }: Controls & { entry?: boolean; current?: number }) {
+export function GoalAmount({ goal, change, current }: Controls & { current?: number }) {
   const { mode } = goal;
   const gold = mode === "budget";
   const Icon = gold ? Wallet : mode === "target" ? Target : TrendingUp;
   const name = gold ? "예산 골드" : mode === "target" ? "목표 전투력" : "전투력 상승량";
   const value = goal[mode];
-  return <label className={entry ? s.entryBudget : s.budget}>
-    <Icon size={entry ? 19 : 17} />
-    <input id={entry ? "entry-goal-amount" : "plan-goal-amount"} name={entry ? "entryGoal" : "planGoal"}
-      aria-label={name} inputMode={gold ? "numeric" : "decimal"} disabled={disabled}
+  return <label className={s.budget}>
+    <Icon size={17} />
+    <input id="plan-goal-amount" name="planGoal"
+      aria-label={name} inputMode={gold ? "numeric" : "decimal"}
       aria-invalid={belowCurrent(goal, current)} aria-describedby={belowCurrent(goal, current) ? "target-warning" : undefined}
-      placeholder={name + (entry ? " (선택)" : " 입력")}
+      placeholder={name + " 입력"}
       value={gold && value ? num(Number(value)) : value.replace(/^\d+/, n => num(Number(n)))}
       onChange={e => change({ ...goal, [mode]: gold ? digits(e.target.value) : decimal(e.target.value) })} />
-    {value && !disabled && (
+    {value && (
       <button type="button" className={s.clearGoal} aria-label={name + " 지우기"} title="지우기"
         onClick={e => { e.preventDefault(); change({ ...goal, [mode]: "" }); }}>
         <X size={14} />

@@ -73,7 +73,7 @@
 /* A browser on a laptop shows about 730 px. */
 @media (min-width: 1061px) and (max-height: 800px) {
   .view { --peek: 56px; padding-bottom: calc(var(--peek) + 8px); }
-  .view .hero { padding: 8px 0 6px; gap: 0 32px; }
+  .view .hero { padding: 7px 0 5px; gap: 0 32px; }
   .best { padding: 5px 0; }
   .best[data-empty] { min-height: 55px; }
   .view .best button { height: 44px; }

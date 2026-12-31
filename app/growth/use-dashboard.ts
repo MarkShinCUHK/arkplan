@@ -8,12 +8,11 @@ import { powerPlanner, suggest, total } from "@/lib/growth/plan";
 import { allocate, finiteStock, stockPlan } from "@/lib/growth/resource-plan";
 import { comparisonRows, stageChanges, withStages, type StageMode } from "@/lib/growth/stages";
 import { groupGems, sameGems, type Line } from "@/lib/growth/gem-groups";
-import { type Refining, initialRefining } from "@/lib/growth/refine";
+import type { Refining } from "@/lib/growth/refine";
 import type { Prices } from "@/lib/growth/grid-compare";
 import { gridId } from "@/lib/growth/grid-gems";
-import { nextStop, valueRanks } from "@/lib/growth/route";
-import { belowCurrent, type Goal } from "./goal";
-import type { Look } from "./look";
+import { nextStop } from "@/lib/growth/route";
+import { belowCurrent, type Goal, initialGoal } from "./goal";
 
 export type Sort = "gain" | "gold" | "efficiency";
 export type Filter = "all" | "gold" | "progress";
@@ -38,45 +37,32 @@ export function formatStage(p: Snapshot["profile"], row: Pick<Comparison, "kind"
 
 export type DashboardProps = {
   settings: Refining; update: (next:Refining)=>void;
-  data: Snapshot; initialGoal: Goal; compare: (slot: number, phase: number) => void;
+  data: Snapshot; compare: (slot: number, phase: number) => void;
   showPolish: (slot: number, line: number) => void;
   showGrid: () => void;
   tab?: "main" | "gems" | "grid";
   checking?: boolean;
   collection?: Collected[];
-  look?: Look;
 };
 
 /** Everything the result screen knows and can do, apart from how it is drawn. */
-export function useDashboard({ data, initialGoal, compare, showPolish, settings, update, showGrid, tab = "main", checking, collection, look }: DashboardProps) {
+export function useDashboard({ data, compare, showPolish, settings, update, showGrid, tab = "main", checking, collection }: DashboardProps) {
   const { profile: p, market } = data;
   const model = scoreModel(p);
-  const jointPlan = !!model || p.role === "dealer";
-  const fresh = !!look && look !== "now";
-  const [asked, setGoal] = useState(initialGoal);
-  const [touched, setTouched] = useState(false);
-  // The guide starts from the next raid until the player names a goal.
+  const [goal, setGoal] = useState(initialGoal);
   const next = nextStop(p.power);
-  const guided = look === "b" && !touched && next && !asked.budget && !asked.target && !asked.gain;
-  const goal: Goal = guided ? { ...asked, mode: "target", target: String(next.cut) }
-    : look === "e" && !touched && !asked[asked.mode] ? { ...asked, mode: "target" } : asked;
   const [targets, setTargets] = useState<Record<string, number>>({});
   const [prices, setPrices] = useState<Record<string, number | undefined>>({});
   const [pinned, setPinned] = useState<Record<string, number>>({});
-  const [auto, setAuto] = useState(true);
   const [excluded, setExcluded] = useState<string[]>([]);
-  const [mode, setMode] = useState<StageMode>("best");
+  const [mode, setMode] = useState<StageMode>("step");
   const [applied, setApplied] = useState<Record<string, number>>({});
-  const [listFilter, setFilter] = useState<Filter>("all");
-  // A and B group every upgrade themselves. C can still open the old table with its filter.
-  const filter = look === "a" || look === "b" ? "all" : listFilter;
+  const [filter, setFilter] = useState<Filter>("all");
   const [kind, setKind] = useState<Kind | "">("");
-  // E opens the table by gold per point, cheapest first, until the reader sorts it.
-  const [sorted, setSort] = useState<Sort>();
-  const sort = sorted ?? (look === "e" ? "efficiency" : "gain");
+  // The table opens by gold per point, cheapest first, until the reader sorts it.
+  const [sort, setSort] = useState<Sort>("efficiency");
   const [planFirst, setPlanFirst] = useState(true);
-  const [ascending, setAsc] = useState<boolean>();
-  const asc = ascending ?? look === "e";
+  const [asc, setAsc] = useState(true);
   const [owned, setOwned] = useState(false);
   const [reuse, setReuse] = useState(false);
   const [replaceBound, setReplaceBound] = useState(false);
@@ -98,7 +84,7 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
   const invalid = belowCurrent(goal, p.power);
   const target = invalid || goal.mode === "budget" || !goal[goal.mode] ? null :
     Math.round((Number(goal[goal.mode]) + (goal.mode === "gain" ? p.power : 0)) * 100) / 100;
-  const optimizing = auto && (!!budget || target !== null);
+  const optimizing = !!budget || target !== null;
   const inverse = optimizing && target !== null;
 
   const groups = useMemo(() => candidates(p, replaceBound).map(base =>
@@ -120,13 +106,13 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
   }, [p, optimizing, target, planner, eligible, manual, limit, recommendationStock]);
 
   // Keep the optimizer result intact so changing the comparison cannot mutate the plan.
-  const adjusted = withStages(groups, recommended, applied);
+  const adjusted = useMemo(() => withStages(groups, recommended, applied), [groups, recommended, applied]);
   const customized = adjusted.some((r, i) => r.to !== recommended[i].to);
-  const allocation = customized && recommendationStock
-    ? allocate(p, market, adjusted, owned, settings) : recommendationStock;
+  const allocation = useMemo(() => customized && recommendationStock
+    ? allocate(p, market, adjusted, owned, settings) : recommendationStock, [p, market, adjusted, owned, settings, customized, recommendationStock]);
   const chosen = allocation?.rows ?? adjusted;
-  const selected = new Map(chosen.map(row => [row.id, row.to]));
-  const rows = comparisonRows(groups, recommended, mode, targets, limit);
+  const selected = useMemo(() => new Map(chosen.map(row => [row.id, row.to])), [chosen]);
+  const rows = comparisonRows(groups, mode, targets);
   const coreRows = rows.filter(r=>r.kind==="core");
   const plan = total(p, chosen);
   // How far gold alone gets when it cannot reach the target.
@@ -139,13 +125,16 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
     (!kind || kind === r.kind) &&
     (!affordable || !budget || r.kind === "slot" || (r.gold !== null && r.gold <= limit))
   );
-  const changes = stageChanges(chosen, filtered);
+  // Rows show one stage while the plan may go further. Only a stage the reader picked differs from it.
+  const changes = stageChanges(chosen, filtered.filter(r => mode === "max" || targets[r.id] !== undefined));
   const changeCount = Object.keys(changes).length;
   const draft = changeCount ? withStages(groups, chosen, changes) : chosen;
   const previewStock = changeCount && allocation ? allocate(p, market, draft, owned, settings) : allocation;
   const preview = previewStock?.rows ?? draft;
+  // A row in the plan costs what the materials left for it make of it.
+  const shown = (row: Comparison) => preview.find(r => r.id === row.id && r.to === row.to) ?? row;
   const previewTotal = changeCount ? total(p, preview) : plan;
-  const list = filtered.map(r => preview.find(item => item.id === r.id) ?? r).sort((a, b) => {
+  const list = filtered.map(shown).sort((a, b) => {
     if (planFirst && optimizing) {
       const order = Number(selected.has(b.id)) - Number(selected.has(a.id));
       if (order) return order;
@@ -156,51 +145,44 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
     return (asc ? x - y : y - x) || b.gain - a.gain;
   });
   const lines = groupGems(p, list);
-  const ranks = valueRanks(rows);
   const gemRows = rows.filter(r => r.kind === "gem")
-    .map(r => preview.find(item => item.id === r.id) ?? r)
-    .sort((a, b) => b.gain - a.gain);
-  const gemLines = groupGems(p, gemRows), chosenLines = groupGems(p, chosen);
-  const stageModes: { id: StageMode; text: string; plain: string; title: string }[] = [
-    { id: "best", text: budget ? "예산" : "추천", plain: budget ? "예산 안에서" : "추천 단계", title: budget ? "예산 기준 추천 단계" : "추천 단계" },
-    { id: "step", text: "+1단계", plain: "한 단계만", title: "현재보다 한 단계 위" },
-    { id: "max", text: "최대", plain: "끝까지", title: "최대 단계" }
+    .map(shown).sort((a, b) => b.gain - a.gain);
+  const gemLines = groupGems(p, gemRows), chosenLines = useMemo(() => groupGems(p, chosen), [p, chosen]);
+  const stageModes: { id: StageMode; text: string; title: string }[] = [
+    { id: "step", text: "한 단계씩", title: "지금보다 한 단계 위" },
+    { id: "max", text: "끝까지", title: "마지막 단계" }
   ];
   const modeIdx = Math.max(0, stageModes.findIndex(m => m.id === mode));
   const gridVisible=!!p.grid?.cores.length && filter!=="progress" && (!kind || kind==="core") && !chart;
   const editingRow = (editPlan ? chosen : list).find(r => r.id === editing) ??
-    (look === "e" ? rows.find(r => r.id === editing) : undefined) ??
+    rows.find(r => r.id === editing) ??
     [...coreRows, ...gemRows].find(r=>r.id===editing);
   const editStock = editPlan ? allocation : previewStock;
   const editSettings = editStock?.before[editing] ?? settings;
-  const editingPaths = (editingRow?.kind==="refine" || editingRow?.kind==="phase") && editSettings!==settings
-    ? allTargets(p,market,editingRow,owned,prices,editSettings,reuse) : paths.filter(r=>r.id===editing);
+  /** Every stage of a row, at what the materials left for it make of the price. */
+  function pathsOf(row: Comparison, stock = allocation) {
+    const before = stock?.before[row.id];
+    return before ? allTargets(p, market, row, owned, prices, before, reuse) : paths.filter(r => r.id === row.id);
+  }
+  const editingPaths = editingRow ? pathsOf(editingRow, editStock) : [];
   const bound = p.gems.filter(g=>g.source==="character");
   const free = p.rosterSlots?.filter(l=>l===0).length ?? 0;
   const shared = p.gems.length-bound.length;
-  const kinds = look === "e" ? plainKind : shortKind;
   function category(row: Comparison) {
-    if (row.kind!=="gem") return kinds[row.kind];
+    if (row.kind!=="gem") return plainKind[row.kind];
     return p.gems.find(g=>g.id===row.index)?.source==="character" ? "귀속 교체" : "원정대 보석";
   }
   function stageLabel(r: Comparison, stage: number) {
     return formatStage(p, r, stage);
   }
-  const best = paths.filter(r => !isProgress(r.kind) && r.efficiency !== null && r.gold! <= limit)
-    .sort((a,b) => a.efficiency! - b.efficiency!)[0];
-  const top = rows.filter(r => isProgress(r.kind)).sort((a,b) => b.gain - a.gain)[0];
-
   function changeGoal(next: Goal) {
     setGoal(next);
-    setTouched(true);
     setPlanFirst(true);
-    if (auto || goal.mode !== next.mode) resetStages();
-    // Clearing the plan turns the search off. In the new looks a goal typed after that starts it again.
-    if (fresh || goal.mode !== next.mode) setAuto(true);
+    resetStages();
   }
 
   function resetStages() {
-    setMode("best");
+    setMode("step");
     setTargets({});
     setApplied({});
   }
@@ -226,11 +208,18 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
     if (row.id===gridId) { setSwap(undefined); return; }
     if (!selected.has(row.id)) return pin(row);
     clearStage(row.id);
+    setTargets(prev => { const copy = { ...prev }; delete copy[row.id]; return copy; });
     setPinned(prev => { const copy = { ...prev }; delete copy[row.id]; return copy; });
     if (optimizing) setExcluded(prev => [...prev, row.id]);
   }
 
   const pickedOf = (line: Line) => line.members.filter(r => selected.has(r.id));
+
+  /** The stage a line reaches in the plan when that is past the one it shows. */
+  function plannedPast(line: Line) {
+    const to = Math.max(0, ...pickedOf(line).map(r => selected.get(r.id)!));
+    return to > line.row.to ? to : undefined;
+  }
 
   function aim(line: Line, to: number) {
     setTargets(prev => ({ ...prev, ...Object.fromEntries(line.members.map(r => [r.id, to])) }));
@@ -249,15 +238,6 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
     setPrices({ ...prices, ...Object.fromEntries(sameGems(p, row, rows).map(r => [r.id + ":" + row.to, gold])) });
   }
 
-  function reset() {
-    setPinned({}); setExcluded([]); setAuto(false); setPrices({});
-    setSwap(undefined); setGridPrices({ manual: {}, pheon: "" });
-    setGoal({ ...initialGoal, mode: goal.mode });
-    setTouched(true);
-    update(initialRefining);
-    resetStages();
-  }
-
   function reveal(row: Comparison) {
     setFocus(row.id);
     setChart(false);
@@ -265,19 +245,16 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
   }
 
   return {
-    p, market, model, jointPlan, goal, setGoal, targets, setTargets, prices, setPrices, pinned, setPinned, auto,
-    setAuto, excluded, setExcluded, mode, setMode, applied, setApplied, filter, setFilter, kind, setKind, sort,
-    setSort, planFirst, setPlanFirst, asc, setAsc, owned, setOwned, reuse, setReuse, replaceBound,
-    setReplaceBound, expanded, setExpanded, gridSeen, setGridSeen, gridPick, setGridPick, swap, setSwap,
-    gridPrices, setGridPrices, affordable, setAffordable, chart, setChart, editing, setEditing, editPlan,
-    setEditPlan, focus, setFocus, budget, limit, invalid, target, optimizing, inverse, groups, paths, manual,
-    eligible, planner, recommendationStock, recommended, adjusted, customized, allocation, chosen, selected,
-    rows, coreRows, plan, unreachable, unpriced, filtered, changes, changeCount, draft, previewStock, preview,
-    previewTotal, list, lines, gemRows, gemLines, chosenLines, stageModes, modeIdx, gridVisible, editingRow, editStock,
-    editSettings, editingPaths, bound, free, shared, category, stageLabel, best, top, changeGoal, resetStages,
-    edit, clearStage, pin, toggle, pickedOf, aim, applyPath, setPrice, reset, reveal, data, settings, update, compare,
-    showPolish, showGrid, tab, checking, collection, initialGoal,
-    fresh, next, ranks, look, kinds
+    p, market, model, goal, setTargets, prices, setPrices, pinned, setPinned, excluded, setExcluded, mode,
+    setMode, setApplied, filter, setFilter, kind, setKind, sort, setSort, planFirst, setPlanFirst, asc, setAsc,
+    owned, setOwned, reuse, setReuse, replaceBound, setReplaceBound, expanded, setExpanded, gridSeen, swap,
+    setSwap, gridPrices, setGridPrices, affordable, setAffordable, chart, setChart, setEditing, focus, setFocus,
+    budget, limit, target, optimizing, inverse, groups, manual, eligible, recommended, customized, allocation,
+    chosen, selected, rows, coreRows, plan, unreachable, unpriced, changes, changeCount, previewStock, preview,
+    previewTotal, list, lines, gemLines, chosenLines, stageModes, modeIdx, gridVisible, editingRow,
+    editSettings, editingPaths, bound, free, shared, category, stageLabel, changeGoal, resetStages, edit, pin,
+    toggle, pickedOf, plannedPast, pathsOf, aim, applyPath, setPrice, reveal, data, settings, update, compare, showPolish, showGrid,
+    tab, checking, collection, next
   };
 }
 

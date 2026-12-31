@@ -4,11 +4,11 @@ import { groupGems, type Line } from "@/lib/growth/gem-groups";
 import { freeCost, planRoute } from "@/lib/growth/route";
 import { isProgress } from "@/lib/growth/types";
 import { belowCurrent, GoalAmount, GoalModes, type Goal } from "./goal";
-import { limitOf } from "./look-shared";
+import { limitOf } from "./result-parts";
 import { label, Mark, num, power } from "./shared";
 import type { DashboardView } from "./use-dashboard";
 import { useSheet } from "./use-sheet";
-import s from "./look-e-dock.module.css";
+import s from "./dock.module.css";
 
 const budgets = [10, 50, 100, 300];
 
@@ -53,12 +53,12 @@ function State({ d, diff, saved }: { d: DashboardView; diff: number | null; save
   return <p className={s.state}>{d.chosen.length ? "" : "장비창에서 +로 담아도 돼요"}</p>;
 }
 
-function Steps({ d, steps }: { d: DashboardView; steps: Step[] }) {
+function Steps({ d, steps, drop }: { d: DashboardView; steps: Step[]; drop: (step: Step) => void }) {
   return <>
-    <header aria-hidden="true"><span>올리는 순서</span><span>드는 골드</span><span>오르는 전투력</span><span>여기까지 골드</span><span>여기까지 전투력</span></header>
-    <ol>{steps.map(({ line, power: after, gold, cost, gain }) => {
-      const { row, members } = line, name = label(row);
-      return <li key={row.id}>
+    <header aria-hidden="true"><span>올리는 순서 <small>한 단계씩 {steps.length}번</small></span><span>드는 골드</span><span>오르는 전투력</span><span>여기까지 골드</span><span>여기까지 전투력</span></header>
+    <ol>{steps.map(step => {
+      const { line: { row, members }, power: after, gold, cost, gain, back } = step, name = label(row);
+      return <li key={row.id + ":" + row.to}>
         <button type="button" onClick={() => row.gridSwap ? d.showGrid() : d.edit(row, true)}>
           <Mark row={row} />
           <span><b>{name}{members.length > 1 && " × " + members.length}</b>
@@ -66,7 +66,7 @@ function Steps({ d, steps }: { d: DashboardView; steps: Step[] }) {
           <strong>{costText(cost, row)}</strong><em>+{power(gain)}</em>
           <span data-lead="여기까지 ">{gold === null ? "가격 미확인" : num(gold) + " G"}</span><span>{power(after)}</span>
         </button>
-        <button type="button" aria-label={name + " 순서에서 빼기"} title="계획에서 빼기" onClick={() => members.forEach(d.toggle)}><X size={16} /></button>
+        <button type="button" aria-label={name + " " + d.stageLabel(row, row.to) + (back === undefined ? " 순서에서 빼기" : "부터 순서에서 빼기")} title={back === undefined ? "계획에서 빼기" : "이 단계부터 빼기"} onClick={() => drop(step)}><X size={16} /></button>
       </li>;
     })}</ol>
     <p>{d.allocation ? "가진 재료를 위에서부터 먼저 써서 이득이 큰 순서와 다를 수 있어요." : "남은 것 중 골드 대비 이득이 가장 큰 것부터예요."}
@@ -116,8 +116,8 @@ function Notes({ d, change, diff, saved, fixed, restore }: { d: DashboardView; c
 }
 
 /** The bar at the bottom of the screen, like the cart of a shop: what to spend or reach, what it comes to, and the steps when it is pulled up. */
-export function Dock({ d, change, best, steps, diff, restore }: {
-  d: DashboardView; change: Change; best: Line[]; steps: Step[]; diff: number | null; restore: (ids: string[]) => void;
+export function Dock({ d, change, best, steps, diff, drop, restore }: {
+  d: DashboardView; change: Change; best: Line[]; steps: Step[]; diff: number | null; drop: (step: Step) => void; restore: (ids: string[]) => void;
 }) {
   const { open, setOpen, sheet, veil, hold } = useSheet();
   const { p, plan, target, unreachable, allocation, eligible, manual, swap, customized, inverse } = d;
@@ -144,14 +144,14 @@ export function Dock({ d, change, best, steps, diff, restore }: {
           <State d={d} diff={diff} saved={saved} />
           {(planned || !!d.goal[d.goal.mode]) && <button type="button" className={s.clear} onClick={clear} title="계획 비우기" aria-label="계획 비우기"><RotateCcw size={16} /></button>}
           <button type="button" className={s.show} data-planned={planned} aria-expanded={open} aria-controls="upgrade-route" onClick={() => setOpen(!open)}>
-            {planned ? "올리는 순서" : "이득 순위"}{open ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
+            {open ? "접기" : "자세히 보기"}{open ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
           </button>
         </div>
       </div>
       <div className={s.body} id="upgrade-route" data-alert={!!unreachable}>
         <div className={s.inner}>
           <Notes d={d} change={change} diff={diff} saved={saved} fixed={fixed} restore={restore} />
-          {planned ? <Steps d={d} steps={steps} /> : <Ranking d={d} best={best} />}
+          {planned ? <Steps d={d} steps={steps} drop={drop} /> : <Ranking d={d} best={best} />}
         </div>
       </div>
     </section>

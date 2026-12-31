@@ -1,0 +1,54 @@
+import type { ReactNode } from "react";
+import { ChevronRight, CircleAlert, Coins, Flag } from "lucide-react";
+import { KindIcon, Recent, Words } from "./result-parts";
+import { PowerRun } from "./power-run";
+import { toolList, type ToolId } from "./tools";
+import { entries, raids, difficulties } from "@/lib/growth/thresholds";
+import { num } from "./shared";
+import c from "./home.module.css";
+import t from "./theme.module.css";
+
+type Props = { search: ReactNode; feedback: ReactNode; open: (name: string) => void; tool: (id: ToolId) => void; accuracy: () => void;
+  /** Whether the field holds a name, and whom it belongs to as soon as that is known. */
+  typed: boolean; found?: { power: number }; checking?: boolean };
+
+function Tools({ tool }: Pick<Props, "tool">) {
+  return <ul className={c.tools}>{toolList.map(x => <li key={x.id}>
+    <button type="button" onClick={() => tool(x.id)}><KindIcon kind={x.kind} size={18} />
+      <span><b>{x.label}</b><small>{x.desc}</small></span><ChevronRight size={16} /></button>
+  </li>)}</ul>;
+}
+
+function Accuracy({ accuracy }: Pick<Props, "accuracy">) {
+  return <p className={c.accuracy}>공식 전투정보실 기록을 읽고, 바꾼 뒤의 전투력은 예상치로 따로 보여 줍니다. <button type="button" onClick={accuracy}>얼마나 정확한가요?</button></p>;
+}
+
+const promises = [{ Icon: Coins, title: "골드당 많이 오르는 순서" }, { Icon: Flag, title: "지금 갈 수 있는 레이드" }, { Icon: CircleAlert, title: "놓치고 있던 것" }];
+
+function Cuts() {
+  return <table className={c.cuts}>
+    <thead><tr><th />{difficulties.map(x => <th key={x}>{x}</th>)}</tr></thead>
+    <tbody>{raids.map(r => <tr key={r.name}><th>{r.name}</th>{difficulties.map((x, i) =>
+      <td key={x} data-top={r.cuts[i] === entries[entries.length - 1].cut}>{r.cuts[i] ? num(r.cuts[i]) : "-"}</td>)}</tr>)}</tbody>
+  </table>;
+}
+
+/** The run on top, the search under it, and everything else of the page still on the same screen. */
+export function Home({ search, feedback, open, tool, accuracy, typed, found, checking }: Props) {
+  return <div className={c.home + " " + c.oneScreen}>
+    <section className={t.band + " " + c.stage + " " + c.strategy}>
+      <PowerRun now={found?.power} typed={typed} checking={checking} />
+      <h1>스펙업, <em>효율 좋은 순서</em>대로</h1>
+      <div className={c.big}>{search}{feedback}<ul className={c.three}>{promises.map(({ Icon, title }) => <li key={title}><Icon size={16} />{title}</li>)}</ul></div>
+    </section>
+    <Recent open={open} />
+    <div className={c.pair}>
+      <section>
+        <div className={c.titleRow}><h2>캐릭터 없이 쓰는 계산기</h2><Words className={c.word} /></div>
+        <Tools tool={tool} />
+      </section>
+      <section><h2>레이드 입장 전투력</h2><Cuts /></section>
+    </div>
+    <Accuracy accuracy={accuracy} />
+  </div>;
+}

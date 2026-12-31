@@ -2,7 +2,7 @@
    A tile has no border or padding above and below: they would add to its share, and the lines of the columns would part.
    One line per upgrade. The heads name the numbers once, and every column of rows shares their edges. */
 .board {
-  --name: 104px; --stage: 66px; --gain: 58px; --cost: 58px; --rate: 66px; --add: 28px; --gap: 8px; --line-height: 22px;
+  --name: 104px; --stage: 48px; --gain: 58px; --cost: 58px; --rate: 66px; --add: 28px; --gap: 8px; --line-height: 22px;
   flex: 1 0 auto; max-height: 640px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--gutter); font-variant-numeric: tabular-nums;
 }
 .board :is(h2, h3, p), .filter { margin: 0; }
@@ -37,7 +37,8 @@
 .row { --cat: var(--k-polish); display: grid; grid-template-columns: minmax(0, 1fr) var(--add); gap: 0 var(--gap); border-radius: 4px; }
 .row[data-kind=slot] { --cat: var(--k-slot); }
 .row[data-kind=core] { --cat: var(--k-core); }
-.row[data-kind=avatar] { --cat: var(--k-avatar); }
+/* Only the avatar grades are longer than two numbers, and their names are short. */
+.row[data-kind=avatar] { --cat: var(--k-avatar); --stage: 66px; }
 .row[data-kind=refine] { --cat: var(--k-refine); }
 .row[data-kind=phase] { --cat: var(--k-phase); }
 .row[data-kind=book] { --cat: var(--k-book); }
@@ -50,6 +51,7 @@
 .open b { font-weight: 650; white-space: nowrap; }
 .open b small { margin-left: 4px; font-size: 12px; font-weight: 500; }
 .stage { display: inline-flex; align-items: center; white-space: nowrap; }
+.stage i { display: inline-flex; align-items: center; font-style: normal; }
 .stage svg { color: var(--dim); }
 .open em, .cost, .rate { text-align: right; white-space: nowrap; }
 .cost { color: var(--dim); }
@@ -66,7 +68,8 @@
   .board .open:hover { background: none; color: var(--ink); }
   .board .add:hover:not(:disabled) { background: var(--solid-hover); color: var(--on-solid); }
 }
-.board .add[aria-pressed=true] { background: var(--solid); color: var(--on-solid); }
+.board .add[aria-pressed=true] { background: var(--solid); color: var(--on-solid); font-size: 12px; font-weight: 750; letter-spacing: -.03em; }
+.past { align-self: center; justify-self: center; font-size: 12px; font-weight: 750; color: var(--brand); }
 .board .open { --press: .99; }
 .row[data-picked=true] { background: var(--blue); }
 .row[data-focus=true] { outline: 2px solid var(--solid); }
@@ -99,8 +102,6 @@
 /* What one point costs moves under the price. */
 @media (min-width: 1211px) and (max-width: 1420px), (max-width: 1000px) {
   .board { --name: 92px; --stage: 46px; --gain: 52px; --line-height: 34px; --cost: 72px; }
-  /* Only the avatar grades are longer than two numbers, and their names are short. */
-  .row[data-kind=avatar] { --stage: 66px; }
   .tile header img { width: 24px; height: 24px; }
   .head { grid-template-columns: minmax(0, 1fr) var(--gain) var(--cost) var(--add); }
   .head span:last-child { display: none; }
@@ -109,6 +110,42 @@
   .cost:not([data-gold=true]) { grid-column: auto; white-space: normal; }
   .rate { grid-area: 2 / 4; font-size: 12px; }
   .rate:not([data-top])::before { content: "점당 "; }
+}
+/* A crowded third column stands in two halves. Where one is too narrow for its rows, the tiles stay one below the other. */
+.halves, .half { display: contents; }
+.half > .head { display: none; }
+@media (min-width: 1421px) {
+  .board[data-filtered=false] .column:has(> .halves) > .head { display: none; }
+  .halves { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; min-height: 0; }
+  .half { --stage: 34px; --gain: 48px; --cost: 48px; --add: 22px; --gap: 5px; display: flex; flex-direction: column; min-width: 0; }
+  .half > .head { display: grid; grid-template-columns: minmax(0, 1fr) var(--gain) var(--cost) var(--add); padding-right: 4px; }
+  /* The name has a line of its own, and every upgrade under it one as high. */
+  .half .tile { display: flex; flex-direction: column; min-height: 0; padding: 0 4px 0 6px; }
+  .half .tile header { flex: 1 1 0; min-height: 0; }
+  .half .tile header > div { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .half .tile[data-units] header p { display: block; }
+  .half .tile h3 { white-space: nowrap; }
+  .board .half .tile header [role=group] { margin: 0; }
+  .board .half .tile header [role=group] button { height: 18px; }
+  .board .half .tile header [role=group] b { line-height: 18px; }
+  .half .tile ul, .half .tile .grid { flex: calc(var(--units) - 1) 1 0; min-height: 0; padding-block: 0 1px; }
+  .half .tile[data-empty] { flex-direction: row; align-items: center; justify-content: space-between; }
+  .board .half .open { grid-template-columns: minmax(0, 1fr) var(--stage) var(--gain) var(--cost); min-height: 0; }
+  .half .open > span:first-child { display: none; }
+  .half .cost:not([data-gold=true]) { grid-column: auto; }
+  /* Only the grade it becomes. */
+  .half .row[data-kind=avatar] .stage i { display: none; }
+  .half .row[data-kind=gem] { --stage: 46px; --gain: 52px; }
+  .half .row[data-kind=avatar] { --stage: 34px; }
+  .half .open small { display: none; }
+  /* What one point costs is one press away where a second line has no room. */
+  .half .rate { display: none; }
+}
+@media (min-width: 1561px) and (min-height: 861px) {
+  .half { --cost: 72px; }
+  .half .rate { display: block; grid-area: 2 / 4; font-size: 12px; line-height: 1.15; }
+  .half .rate:not([data-top])::before { content: "점당 "; }
+  .half .open:has(> .rate) > :is(b, .stage, em) { grid-row: 1 / 3; }
 }
 @media (max-width: 1210px) {
   .board { max-height: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }

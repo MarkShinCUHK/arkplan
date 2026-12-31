@@ -1,31 +1,29 @@
 import { Fragment, type CSSProperties } from "react";
 import {
-   ArrowDown, ArrowUp, ArrowUpDown, ChartScatter, Check, ChevronDown, ChevronRight, Gem, ExternalLink, Layers3,
-   ListChecks, Plus, RotateCcw, SlidersHorizontal, Sparkles, TableProperties, X
+   ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Gem, ExternalLink, Layers3, Plus, SlidersHorizontal
 } from "lucide-react";
 import { categories, isProgress, type Kind } from "@/lib/growth/types";
 import { total } from "@/lib/growth/plan";
 import { stageChanges } from "@/lib/growth/stages";
 import { type Line } from "@/lib/growth/gem-groups";
-import { Energy, Inventory, Strategies, money } from "./refine-controls";
+import { Energy, Strategies, money } from "./refine-controls";
 import f from "./refine.module.css";
 import { label, Mark, num, power } from "./shared";
-import { GoalAmount, GoalModes } from "./goal";
 import { GemLine } from "./gem-line";
 import { Scatter } from "./scatter";
 import { RosterGems } from "./roster-gems";
 import { ArkGridGemPanel, NaesilPanel } from "./naesil-panel";
 import { GridTab } from "./grid-tab";
-import { type DashboardView, type Filter, type Sort } from "./use-dashboard";
+import { type DashboardView, type Filter, plainKind, type Sort } from "./use-dashboard";
 import s from "./planner.module.css";
 
 const filters = { all: "전체", gold: "골드", progress: "내실" };
 
 /** One table row for a group of gems, wired to the plan. */
 function gemLineOf(d: DashboardView, line: Line) {
-  const { p, focus, selected, changes, category, edit, pin, toggle, pickedOf, aim } = d;
+  const { p, focus, selected, changes, category, edit, pin, toggle, pickedOf, plannedPast, aim } = d;
   const { row, members } = line, picked = pickedOf(line);
-  return <GemLine key={row.id} line={line} picked={picked.length} source={category(row)}
+  return <GemLine key={row.id} line={line} picked={picked.length} source={category(row)} past={plannedPast(line)}
     gain={members.length > 1 ? total(p, members).gain : row.gain}
     pending={members.some(r => !!changes[r.id])} focused={members.some(r => r.id === focus)}
     edit={() => edit(row)} aim={to => aim(line, to)}
@@ -125,11 +123,11 @@ export function GemsView({ d }: { d: DashboardView }) {
   );
 }
 
-/** The upgrade list as the current design draws it. */
-export function Comparisons({ d, separateViews }: { d: DashboardView; separateViews?: boolean }) {
+/** Every upgrade as a table or a graph. */
+export function Comparisons({ d }: { d: DashboardView }) {
   const { p, market, setTargets, mode, setMode, setApplied, filter, setFilter, kind, setKind, sort, setSort,
     planFirst, setPlanFirst, asc, setAsc, owned, setOwned, expanded, setExpanded, swap, affordable,
-    setAffordable, chart, setChart, focus, setFocus, budget, limit, target, optimizing, recommended,
+    setAffordable, chart, focus, setFocus, budget, limit, target, optimizing, recommended,
     customized, allocation, chosen, selected, plan, changes, changeCount, previewStock, preview, previewTotal,
     list, lines, stageModes, modeIdx, gridVisible, category, stageLabel, edit, toggle, reveal, settings,
     update, showGrid, checking, collection } = d;
@@ -155,10 +153,6 @@ export function Comparisons({ d, separateViews }: { d: DashboardView; separateVi
             }}>{filters[f]}</button>
           ))}
         </div>
-        {!separateViews && <div className={s.segment}>
-          <button aria-label="표" aria-pressed={!chart} onClick={() => setChart(false)}><TableProperties size={15} /><span>표</span></button>
-          <button aria-label="그래프" aria-pressed={chart} onClick={() => setChart(true)}><ChartScatter size={15} /><span>그래프</span></button>
-        </div>}
       </div>
       <div className={s.tools}>
         <div className={s.stageControls}>
@@ -168,7 +162,7 @@ export function Comparisons({ d, separateViews }: { d: DashboardView; separateVi
             {stageModes.map(item => (
               <button key={item.id} type="button" title={item.title} aria-pressed={mode === item.id}
                 onClick={() => { setMode(item.id); setTargets({}); setFocus(""); }}>
-                {separateViews ? item.plain : item.text}
+                {item.text}
               </button>
             ))}
           </div>
@@ -182,7 +176,7 @@ export function Comparisons({ d, separateViews }: { d: DashboardView; separateVi
           <select aria-label="분류 선택" value={kind} onChange={e => setKind(e.target.value as Kind | "")}>
             <option value="">전체 분류</option>
             {(Object.keys(categories) as Kind[]).filter(k => filter === "all" || isProgress(k) === (filter === "progress"))
-              .map(k => <option key={k} value={k}>{d.kinds[k]}</option>)}
+              .map(k => <option key={k} value={k}>{plainKind[k]}</option>)}
           </select>
         </div>
         {filter !== "progress" &&
@@ -208,17 +202,17 @@ export function Comparisons({ d, separateViews }: { d: DashboardView; separateVi
         </> : !chosen.length ? "항목의 + 버튼으로 담거나, 강화 계획에 예산·목표를 넣어 보세요."
           : !(gridVisible && chosen.some(r=>r.kind==="core")) && !list.some(r => selected.has(r.id)) ? "현재 필터에 맞는 담은 항목이 없습니다."
           : customized ? <><Check size={14}/>수동 조정됨 · 변경 후 {power(plan.power)}</>
-          : "표의 단계가 강화 계획과 같습니다."}
+          : "계획에 담은 단계는 항목마다 적혀 있습니다."}
       </div>
 
       {!list.length && !gridVisible ? <div className={s.empty}>조건에 맞는 항목이 없습니다.</div>
-        : chart ? <Scatter rows={lines.map(l => l.row)} reveal={reveal} clear={separateViews} />
+        : chart ? <Scatter rows={lines.map(l => l.row)} reveal={reveal} />
         : <>
           <div className={s.tableWrap}>
             <table className={s.table}>
               <thead><tr>
                 <th>항목</th><th>단계</th>
-                {heading("gain", "전투력 상승")}{heading("gold", "추가 골드")}{heading("efficiency", separateViews ? "점당 골드" : "1당 골드")}
+                {heading("gain", "전투력 상승")}{heading("gold", "추가 골드")}{heading("efficiency", "점당 골드")}
                 <th>담기</th>
               </tr></thead>
               <tbody>
@@ -260,7 +254,7 @@ export function Comparisons({ d, separateViews }: { d: DashboardView; separateVi
                         aria-label={label(r) + " 단계 비교"} onClick={() => edit(r)}>
                         단계 비교<ExternalLink size={11} className={s.popIcon} aria-hidden="true" />
                       </button>}
-                      {changes[r.id] && <small className={s.oldTarget}>계획 {stageLabel(r, selected.get(r.id)!)}</small>}
+                      {picked && selected.get(r.id) !== r.to && <small className={s.oldTarget}>계획 {stageLabel(r, selected.get(r.id)!)}까지</small>}
                     </td>
                     <td><b className={s.gain}>+{power(r.gain)}</b><small>{power(r.power)}</small></td>
                     <td><button className={s.price} onClick={() => edit(r)} title={r.detail}>
@@ -287,95 +281,6 @@ export function Comparisons({ d, separateViews }: { d: DashboardView; separateVi
             </table>
           </div>
         </>}
-    </section>
-  );
-}
-
-export function PlanPanel({ d }: { d: DashboardView }) {
-  const { p, market, jointPlan, goal, prices, pinned, auto, setAuto, excluded, setExcluded, setPlanFirst,
-    budget, limit, invalid, target, optimizing, inverse, manual, customized, allocation, chosen, plan,
-    unreachable, unpriced, chosenLines, category, stageLabel, changeGoal, resetStages, edit, toggle, reset,
-    settings, update, fresh } = d;
-  return (
-    <section className={s.plan} data-idle={!chosen.length && !goal[goal.mode]}>
-      <div className={s.between}>
-        <h2><ListChecks size={19} />강화 계획 <span>{chosenLines.length}</span></h2>
-        <button type="button" className={s.resetPlanBtn} title="계획과 입력 숫자 모두 초기화"
-          disabled={!chosen.length && !auto && !goal.budget && !goal.target && !goal.gain &&
-            !Object.keys(prices).length && !Object.keys(settings.stock).length &&
-            !Object.keys(settings.prices).length && !Object.keys(settings.energy).length}
-          onClick={reset}>
-          <RotateCcw size={13} />초기화
-        </button>
-      </div>
-      <GoalModes goal={goal} change={changeGoal} />
-      <GoalAmount goal={goal} change={changeGoal} current={p.power} />
-      {goal.mode === "budget" && <div className={s.presets}>{[10,50,100,200].map(n =>
-        <button key={n} onClick={() => changeGoal({...goal, budget: String(n * 10000)})}>{n}만</button>)}
-      </div>}
-      <button className={s.primary} disabled={!customized && (invalid || !goal[goal.mode] || (!auto && (!!plan.missing || plan.gold > limit)))}
-        aria-pressed={optimizing && !customized} title={customized ? "추천대로 되돌리기" : optimizing ? "자동 추천 끄기" : "자동 추천 켜기"}
-        onClick={() => {
-          resetStages();
-          if (!customized) { setAuto(!auto); setExcluded([]); setPlanFirst(true); }
-        }}>
-        {customized ? <RotateCcw size={15} /> : optimizing ? <Check size={15} /> : <Sparkles size={15} />}
-        {customized ? (optimizing ? "추천대로 되돌리기" : "원래대로 되돌리기")
-          : goal.mode === "budget" ? (optimizing ? "자동 추천 중" : "예산 맞춰 추천")
-          : (optimizing ? "자동 추천 중" : "최저가 조합 찾기")}
-      </button>
-      {!customized && !invalid && !goal[goal.mode] &&
-        <p className={s.planHint}>{goal.mode === "budget" ? "예산을 넣으면 추천 조합을 담아 줍니다." : "목표를 넣으면 최저가 조합을 찾아 줍니다."}</p>}
-      {optimizing && excluded.length > 0 &&
-        <button className={s.resetExclusions} onClick={() => setExcluded([])}>
-          <RotateCcw size={14} />제외한 {excluded.length}개 다시 포함
-        </button>}
-      {!customized && optimizing && budget && !plan.missing && chosen.length === manual.length && plan.gold < limit &&
-        <p className={s.note} role="status">남은 예산으로 더 올릴 항목이 없습니다.</p>}
-      <Inventory market={market} settings={settings} update={update} optional={fresh}/>
-      <div className={s.summary} aria-live="polite">
-        {jointPlan && optimizing && !customized && <p>후보가 많으면 주요 항목만 추려 계산해 최저가와 다소 다를 수 있습니다.</p>}
-        {allocation && <p>보유 재료는 위 항목부터 순서대로 한 번만 차감합니다.</p>}
-        {(!market.updated || market.status==="partial") && <p className={s.over}>시세가 없는 항목은 가격을 직접 입력해 주세요.</p>}
-        {invalid && <p className={s.over} id="target-warning">현재 전투력 {power(p.power)} 이상을 입력해 주세요.</p>}
-        {target !== null && <div>목표 전투력<b>{power(target)}</b></div>}
-        {unreachable ? <>
-          <div>최대 도달치<b>{power(unreachable.maximum)}</b></div>
-          <div className={s.over}>부족한 점수<b>{power(unreachable.short)}</b></div>
-          <p className={s.over}>현재 조건으로는 목표 전투력에 닿지 않습니다.</p>
-          {!!manual.length && <div>고정 항목 비용<b>{num(plan.gold)} G</b></div>}
-        </> : !invalid && <>
-          <div>변경 후 전투력<b>{power(plan.power)}</b></div>
-          <div>상승량<b className={s.gain}>+{power(plan.gain)}</b></div>
-          {plan.value!==plan.gold && <div>재료 포함 총액<b>{money(plan.value)}</b></div>}
-          <div>{inverse && !customized && !jointPlan ? "최소 추가 골드" : "추가 골드"}
-            <b>{plan.missing ? "가격 확인 필요" : num(plan.gold) + " G"}</b></div>
-          {target !== null && !plan.missing && <p className={plan.power >= target ? s.gain : s.over}>
-            {target <= p.power ? "이미 목표 전투력 이상입니다."
-              : plan.power < target ? "목표까지 " + power(target - plan.power) + " 부족"
-              : plan.power === target ? "목표 도달 예상" : "목표보다 " + power(plan.power - target) + " 높습니다."}
-          </p>}
-        </>}
-        {unpriced && <p>시세가 없는 단계는 추천에서 뺐습니다.</p>}
-        {chosen.some(row => row.kind === "refine" || row.kind === "phase") &&
-          <p>재련·주입은 평균 비용입니다.</p>}
-        {!!budget && !plan.missing && <div className={plan.gold > limit ? s.over : ""}>
-          {plan.gold > limit ? "예산 초과" : "남은 예산"}<b>{num(Math.abs(limit - plan.gold))} G</b></div>}
-        {!!plan.missing && <p className={s.over}>직접 담은 항목 {plan.missing}건의 가격을 입력해 주세요.</p>}
-        {chosen.some(row => isProgress(row.kind)) && <p>동일 장비·비법서·실링·내실 비용은 별도.</p>}
-        {inverse && manual.length > 0 && !unreachable && !plan.missing && <p>직접 담은 항목을 포함한 금액입니다.</p>}
-      </div>
-      {!!chosen.length && <ul className={s.chosen}>
-        {chosenLines.map(({ row, members }) => <li key={row.id}>
-          <Mark row={row} />
-          {row.gridSwap ? <div><b>{row.name}</b><small>{row.gridSwap.layout ? row.detail : "젬 교체"} · {row.gold ? "평균 " : ""}+{power(row.gain)}{row.gridSwap.pheons ? " · 페온 "+num(row.gridSwap.pheons)+"개" : ""}</small></div> :
-          <button onClick={() => edit(row, true)}><b className={s.popTitle}>{row.name}<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></b>
-            <small>{members.some(r => pinned[r.id] !== undefined) ? "직접 담음 · " : ""}{category(row)} {stageLabel(row, row.from)} → {stageLabel(row, row.to)}{members.length > 1 && " · " + members.length + "개"}</small>
-          </button>}
-          <strong>{row.gold !== null ? num(row.gold * members.length) + " G" : row.kind === "slot" ? "비법서" : isProgress(row.kind) ? "내실" : "미입력"}</strong>
-          <button className={s.icon} aria-label={label(row) + " 삭제"} onClick={() => members.forEach(toggle)}><X size={15} /></button>
-        </li>)}
-      </ul>}
     </section>
   );
 }

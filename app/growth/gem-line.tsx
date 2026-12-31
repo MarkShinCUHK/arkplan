@@ -4,8 +4,8 @@ import { Mark, num, power } from "./shared";
 import s from "./planner.module.css";
 
 /** One table row for all gems of a level that take the same step. */
-export function GemLine({ line, picked, gain, source, pending, focused, edit, aim, add, remove }: {
-  line: Line; picked: number; gain: number; source: string; pending: boolean; focused: boolean;
+export function GemLine({ line, picked, gain, source, past, pending, focused, edit, aim, add, remove }: {
+  line: Line; picked: number; gain: number; source: string; past?: number; pending: boolean; focused: boolean;
   edit: () => void; aim: (to: number) => void; add: () => void; remove: () => void;
 }) {
   const { row: r, members } = line;
@@ -26,6 +26,7 @@ export function GemLine({ line, picked, gain, source, pending, focused, edit, ai
       {r.max > r.min && <button className={s.expand} aria-label={r.name + " 단계 비교"} onClick={edit}>
         단계 비교<ExternalLink size={11} className={s.popIcon} aria-hidden="true" />
       </button>}
+      {past && <small className={s.oldTarget}>계획 {past}까지</small>}
     </td>
     <td><b className={s.gain}>+{power(r.gain)}</b><small>{n > 1 ? n + "개 +" + power(gain) : power(r.power)}</small></td>
     <td><button className={s.price} onClick={edit} title={r.detail}>

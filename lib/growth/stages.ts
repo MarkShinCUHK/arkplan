@@ -1,26 +1,11 @@
 import type { Comparison } from "./cost";
-import { isProgress } from "./types";
 
-export type StageMode = "best" | "step" | "max";
+export type StageMode = "step" | "max";
 type Stages = Record<string, number>;
 
-// The optimizer selects items. A comparison mode only selects their displayed stages.
-export function comparisonRows(groups: Comparison[][], recommended: Comparison[], mode: StageMode,
-  targets: Stages, limit: number) {
-  return groups.map(group => {
-    const first = group[0], last = group[group.length - 1];
-    const target = group.find(r => r.to === targets[first.id]);
-    if (target) return target;
-    if (mode === "step") return first;
-    if (mode === "max") return last;
-    const choice = recommended.find(r => r.id === first.id);
-    if (choice) return choice;
-    if (isProgress(first.kind)) return last;
-    const available = group.filter(r => r.gold !== null && r.gold <= limit);
-    if (Number.isFinite(limit) && available.length) return available[available.length - 1];
-    return available.reduce((best, r) =>
-      (r.efficiency ?? Infinity) < (best.efficiency ?? Infinity) ? r : best, first);
-  });
+/** One row per upgrade: its next stage or its last, unless the reader picked another. */
+export function comparisonRows(groups: Comparison[][], mode: StageMode, targets: Stages) {
+  return groups.map(group => group.find(r => r.to === targets[r.id]) ?? group[mode === "max" ? group.length - 1 : 0]);
 }
 
 // Apply across the entire filtered list, not just the currently visible page.

@@ -4,7 +4,7 @@ import { allTargets, type Comparison } from "../lib/growth/cost";
 import { normalizeMarket } from "../lib/growth/market";
 import { total } from "../lib/growth/plan";
 import { candidates } from "../lib/growth/power";
-import { bestValue, climb, cutsAround, freeCost, materialReach, nextStop, openRaids, planRoute, roomFor, valueRanks } from "../lib/growth/route";
+import { bestValue, freeCost, nextStop, openRaids, planRoute, stagesTo } from "../lib/growth/route";
 import { allCuts, barCells, barPlace, entries, rewardSteps } from "../lib/growth/thresholds";
 import type { Profile } from "../lib/growth/types";
 
@@ -31,13 +31,6 @@ test("다음 목표는 입장 컷이고 레이드가 모두 열리면 보상 단
   assert.deepEqual(openRaids(999), []);
 });
 
-test("눈금에는 지금 전투력 앞뒤의 컷이 순서대로 있고 끝에서도 개수가 줄지 않는다", () => {
-  const around = cutsAround(4920.87).map(t => t.cut);
-  assert.deepEqual(around, [4400, 4750, 5700, 6100, 6900, 7500]);
-  assert.equal(cutsAround(20000).length, 6);
-  assert.ok(cutsAround(500).every(t => t.cut > 500));
-});
-
 test("전투력 바에는 모든 입장 컷과 보상 구간이 낮은 순서로 한 번씩 있다", () => {
   assert.equal(allCuts.length, entries.length + rewardSteps.length);
   assert.ok(allCuts.every((t, i) => i === 0 || t.cut > allCuts[i - 1].cut));
@@ -49,41 +42,6 @@ test("바에서 컷은 같은 간격으로 놓이고 전투력이 오르면 뒤�
   for (let n = 0; n < 17000; n += 25) assert.ok(barPlace(n + 25) >= barPlace(n));
   assert.equal(barPlace(0), 0);
   assert.equal(barPlace(20000), 1);
-});
-
-test("가성비 순위에는 재료로 올리는 항목이 들어가지 않는다", () => {
-  const row = (id: string, kind: Comparison["kind"], efficiency: number | null, gain = 1) =>
-    ({ ...groups[0][0], id, kind, efficiency, gain });
-  const ranks = valueRanks([row("a", "refine", 300), row("b", "slot", 1), row("c", "gem", 200), row("d", "book", null)]);
-  assert.deepEqual([...ranks], [["c", 1], ["a", 2]]);
-});
-
-test("재료로 닿는 최대치는 상승량을 더하지 않고 함께 바꿔 다시 계산한다", () => {
-  const reach = materialReach(profile, groups)!;
-  assert.deepEqual(reach.rows.map(r => [r.id, r.to]), [["polish-0", 5], ["polish-1", 5], ["slot-0", 7]]);
-  assert.equal(reach.power, total(profile, reach.rows).power);
-  assert.equal(materialReach(profile, groups.filter(g => g[0].kind === "refine")), null);
-});
-
-test("순서대로 올린 전투력의 마지막 값은 계획 합계와 같다", () => {
-  const rows = groups.map(g => g[0]);
-  const steps = climb(profile, rows);
-  assert.equal(steps.length, rows.length);
-  assert.equal(steps.at(-1), total(profile, rows).power);
-  assert.ok(steps.every((n, i) => i === 0 || n >= steps[i - 1]));
-});
-
-test("눈금자 이름은 같은 줄에서 겹치지 않고 다음 목표는 늘 이름이 나온다", () => {
-  for (const gap of [10.5, 15, 28]) for (let now = 500; now <= 17000; now += 50) {
-    const cuts = cutsAround(now), low = Math.min(cuts[0].cut, now), span = cuts[cuts.length - 1].cut - low;
-    const place = (n: number) => (n - low) / span * 100;
-    const shown = [...roomFor(cuts, place, gap, now)];
-    for (const a of shown) for (const b of shown) {
-      if (a !== b && a.kind === b.kind) assert.ok(Math.abs(place(a.cut) - place(b.cut)) >= gap);
-    }
-    const next = cuts.find(t => t.cut > now);
-    if (next) assert.ok(shown.includes(next));
-  }
 });
 
 test("공략판은 보석 개수와 누적 전투력을 반영하고 재료 배분 순서를 보존한다", () => {
@@ -141,4 +99,57 @@ test("올리는 순서는 매번 남은 것 가운데 점당 골드가 가장 �
     for (const later of steps.slice(i + 1, -1)) assert.ok(rate(step.line.row) <= rate(later.line.row) + 1e-9);
     done.push(step.line.row);
   });
+});
+
+const rising = (id: string, prices: number[]) => groups.find(g => g[0].id === id)!.slice(0, prices.length)
+  .map((r, i) => ({ ...r, gold: prices[i], value: prices[i], efficiency: prices[i] / r.gain }));
+const stagesOf = (all: Comparison[][]) => (row: Comparison) => stagesTo(all.find(g => g[0].id === row.id)!, row);
+
+test("계획은 한 단계씩 나뉘고 단계마다의 골드와 상승량을 더하면 계획 합계가 된다", () => {
+  const all = [rising("refine-0", [100, 250, 450, 700, 1000]), rising("refine-1", [90, 300, 800])];
+  const rows = all.map(g => g.at(-1)!), sum = total(profile, rows);
+  const steps = planRoute(profile, rows.map(row => ({ row, members: [row] })), false, stagesOf(all));
+  assert.equal(steps.length, 8);
+  assert.ok(steps.every(s => s.line.row.to === s.line.row.from + 1));
+  for (const id of ["refine-0", "refine-1"]) {
+    const own = steps.filter(s => s.line.row.id === id);
+    own.forEach((s, i) => assert.equal(s.line.row.from, i ? own[i - 1].line.row.to : rows.find(r => r.id === id)!.from));
+    assert.deepEqual(own.map(s => s.back), own.map((s, i) => i ? s.line.row.from : undefined));
+  }
+  assert.equal(steps.reduce((n, s) => n + s.cost!, 0), sum.gold);
+  assert.equal(steps.at(-1)!.gold, sum.gold);
+  assert.equal(steps.at(-1)!.power, sum.power);
+});
+
+test("비싼 한 단계 뒤에 싼 단계가 이어지면 묶어서 이득을 따지고 순서는 이어서 나온다", () => {
+  const all = [rising("refine-0", [900, 910, 920, 930]), rising("refine-1", [800])];
+  const rows = all.map(g => g.at(-1)!);
+  const steps = planRoute(profile, rows.map(row => ({ row, members: [row] })), false, stagesOf(all));
+  assert.deepEqual(steps.map(s => s.line.row.id), ["refine-0", "refine-0", "refine-0", "refine-0", "refine-1"]);
+});
+
+test("보석 묶음은 모두 같은 단계로 오르고 다음 단계의 이름은 그때의 레벨이다", () => {
+  const low = { ...profile, gems: [0, 1].map(id => ({ ...profile.gems[0], id, level: 8 })) };
+  const all = candidates(low).filter(r => r.kind === "gem").map(r => allTargets(low, normalizeMarket(), r, true).map((x, i) => ({ ...x, gold: 100 * 3 ** i, value: 100 * 3 ** i })));
+  const members = all.map(g => g[2]);
+  const steps = planRoute(low, [{ row: members[0], members }], false, stagesOf(all));
+  assert.deepEqual(steps.map(s => [s.line.row.name, s.line.row.from, s.line.row.to, s.line.members.length, s.cost]),
+    [["8레벨 보석", 8, 9, 2, 200], ["9레벨 보석", 9, 10, 2, 400], ["10레벨 보석", 10, 11, 2, 1200]]);
+  assert.equal(steps.at(-1)!.power, total(low, members).power);
+});
+
+test("앞 단계가 더 비싸면 건너뛰고 아바타는 고른 등급을 한 번에 산다", () => {
+  const group = rising("refine-0", [500, 300, 400]);
+  assert.deepEqual(stagesTo(group, group[2]).map(r => r.to), [2, 3]);
+  const slots = groups.find(g => g[0].kind === "slot")!;
+  assert.equal(stagesTo(slots, slots.at(-1)!).length, slots.length);
+  const avatar = group.map(r => ({ ...r, kind: "avatar" as const }));
+  assert.deepEqual(stagesTo(avatar, avatar[2]), [avatar[2]]);
+});
+
+test("가진 재료를 나눠 쓴 계획은 배분한 순서대로 한 항목씩 끝낸다", () => {
+  const all = [rising("refine-0", [900, 1900]), rising("refine-1", [1, 2])];
+  const rows = all.map(g => g.at(-1)!);
+  const steps = planRoute(profile, rows.map(row => ({ row, members: [row] })), true, stagesOf(all));
+  assert.deepEqual(steps.map(s => s.line.row.id), ["refine-0", "refine-0", "refine-1", "refine-1"]);
 });

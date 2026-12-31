@@ -2,7 +2,6 @@
 .tab small,.tab em,.tab i { font-style:normal; }
 .tab small { font-size:12px; font-weight:400; color:var(--dim); }
 .tab p,.hint { color:var(--dim); }
-.tab .over { color:var(--red); }
 .cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .cards button.card { display:grid; grid-template-columns:minmax(0,1fr); justify-content:stretch; justify-items:start; align-content:start; gap:3px; height:auto; padding:13px 14px; text-align:left; background:var(--paper); border:1px solid var(--border); border-radius:8px; color:var(--ink); }
 .cards button.card:hover { border-color:var(--brand); }

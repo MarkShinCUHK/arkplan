@@ -1,4 +1,4 @@
-/* --peek is how much of the sheet stays on the screen. It is set where the page leaves room for it (look-e.module.css). */
+/* --peek is how much of the sheet stays on the screen. It is set where the page leaves room for it (result.module.css). */
 .dock { --ease-drawer: cubic-bezier(.32, .72, 0, 1); display: contents; }
 .veil { position: fixed; inset: 0; z-index: 15; background: #0b0d1199; opacity: 0; pointer-events: none; transition: opacity 420ms var(--ease-drawer); }
 .veil[data-open=true] { opacity: 1; pointer-events: auto; }
@@ -64,6 +64,7 @@
 .inner header, .dock .inner li > button:first-child { display: grid; grid-template-columns: var(--col) calc(var(--gutter) + var(--col) / 2) calc(var(--col) / 2) calc(var(--gutter) + var(--col) / 2) calc(var(--col) / 2 - 44px); align-items: center; justify-content: start; }
 .inner header { position: sticky; top: 0; z-index: 1; padding: 9px 0 7px; background: var(--paper); border-bottom: 1px solid var(--ink); color: var(--dim); text-align: right; }
 .inner header span:first-child { text-align: left; font-size: 14px; font-weight: 750; color: var(--ink); }
+.inner header small { display: inline; margin-left: 6px; }
 .inner ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .inner li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
 .inner li::before { counter-increment: step; content: counter(step); width: 22px; font-size: 14px; font-weight: 800; color: var(--brand); }

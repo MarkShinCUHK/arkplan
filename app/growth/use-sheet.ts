@@ -21,9 +21,9 @@ export function useSheet() {
   }, [open]);
 
   function hold(press: Press<HTMLElement>) {
-    const panel = sheet.current, target = press.target as Element, bar = press.currentTarget;
+    const panel = sheet.current, bar = press.currentTarget;
     // A second finger does not take the sheet over from the first.
-    if (!panel || letGo.current || press.button || target.closest("input")) return;
+    if (!panel || letGo.current || press.button || (press.target as Element).closest("input")) return;
     const box = panel.getBoundingClientRect(), start = press.clientY, id = press.pointerId;
     const from = box.bottom - window.innerHeight, travel = box.height - parseFloat(getComputedStyle(panel).getPropertyValue("--peek"));
     let last = { y: start, time: press.timeStamp, speed: 0 }, moved = false;
@@ -52,8 +52,8 @@ export function useSheet() {
     function up(e: PointerEvent) {
       if (e.pointerId !== id) return;
       letGo.current?.();
-      // The empty parts of the bar work like its button.
-      if (!moved) return target.closest("button, label") ? undefined : setOpen(!open);
+      // Only its button opens the bar. A press on an empty part does nothing.
+      if (!moved) return;
       const speed = e.timeStamp - last.time < 50 ? last.speed : 0;
       land(Math.abs(speed) > .11 ? speed < 0 : from + e.clientY - start < travel / 2);
     }

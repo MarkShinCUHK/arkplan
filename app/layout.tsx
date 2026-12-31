@@ -13,7 +13,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko">
-      <body>{children}</body>
+      <body>
+        {/* Asta Sans (42dot, SIL OFL 1.1). Google serves it in small parts, so a page loads only the letters it shows. */}
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- this layout is around every page */}
+        <link rel="stylesheet" precedence="default" href="https://fonts.googleapis.com/css2?family=Asta+Sans:wght@300..800&display=swap" />
+        {children}
+      </body>
     </html>
   );
 }

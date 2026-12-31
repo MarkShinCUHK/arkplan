@@ -1,28 +1,21 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, PackageOpen, Pencil, RotateCcw } from "lucide-react";
 import type { Line } from "@/lib/growth/gem-groups";
-import { bestValue, openRaids, planRoute } from "@/lib/growth/route";
+import { bestValue, openRaids, planRoute, stagesTo } from "@/lib/growth/route";
 import { Comparisons, GemsView, GridView } from "./dashboard-parts";
 import { PowerSteps, type Goal } from "./goal";
 import { Count, Gauge } from "./gauge";
-import { Equipment } from "./look-e-board";
-import { aimAt, costText, Dock, DockOpening, type Change, type Step } from "./look-e-dock";
-import { Details, goalOf, KindIcon, Missed, NameLink, PendingStages, Portrait, PowerNote, StageModes, Words } from "./look-shared";
+import { Equipment } from "./board";
+import { aimAt, costText, Dock, DockOpening, type Change, type Step } from "./dock";
+import { Details, goalOf, KindIcon, Missed, NameLink, Portrait, PowerNote, Words } from "./result-parts";
 import { Inventory } from "./refine-controls";
 import { label, Mark, Modal, num, power } from "./shared";
 import { useBoard, type Board } from "./use-board";
-import { type DashboardView, plainKind } from "./use-dashboard";
+import { type DashboardProps, type DashboardView, plainKind, useDashboard } from "./use-dashboard";
 import { shortGold, words } from "./words";
-import s from "./look-e.module.css";
+import s from "./result.module.css";
 import o from "./planner.module.css";
-import t from "./look.module.css";
-
-/** Asta Sans (42dot, SIL OFL 1.1). Google serves it in small parts, so a page loads only the letters it shows. */
-export const LookFont = () => <>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-  {/* eslint-disable-next-line @next/next/no-page-custom-font -- only version E uses it until a version is picked */}
-  <link rel="stylesheet" precedence="default" href="https://fonts.googleapis.com/css2?family=Asta+Sans:wght@300..800&display=swap" />
-</>;
+import t from "./theme.module.css";
 
 /** Who it is and how far the next stop is. */
 function Hero({ d, change, arriving, arrived }: { d: DashboardView; change: Change; arriving: boolean; arrived: () => void }) {
@@ -53,7 +46,7 @@ function Hero({ d, change, arriving, arrived }: { d: DashboardView; change: Chan
 }
 
 /** While the character is read: the same places, still empty, so the result fills them without a jump. */
-export function StrategyOpening({ name }: { name: string }) {
+export function ResultOpening({ name }: { name: string }) {
   return <div className={s.view} data-fill="true" aria-busy="true">
     <section className={t.band + " " + s.hero}>
       <div className={s.profile}><div className={s.face} /><div>
@@ -75,8 +68,8 @@ function Best({ d, best, steps }: { d: DashboardView; best: Line[]; steps: Step[
     : best.slice(0, 3).map(line => ({ line, gain: line.row.gain, cost: line.row.gold, rate: line.row.efficiency }));
   return <section className={s.best}>
     <h2>{planned ? "먼저 올릴 것" : "골드 대비 이득 순위"}<small>{!top.length ? "골드로 올릴 것이 남아 있지 않아요"
-      : planned ? "전체 순서는 아래 바를 끌어올리면 나와요" : "하나만 올린다면 여기부터예요"}</small></h2>
-    <ol>{top.map(({ line: { row: r, members }, gain, cost, rate }, i) => <li key={r.id}>
+      : planned ? "전체 순서는 아래 자세히 보기에 있어요" : "하나만 올린다면 여기부터예요"}</small></h2>
+    <ol>{top.map(({ line: { row: r, members }, gain, cost, rate }, i) => <li key={r.id + ":" + r.to}>
       <button type="button" onClick={() => r.gridSwap ? d.showGrid() : d.edit(r, planned)} title="누르면 단계별 비용">
         <strong aria-label={i + 1 + (planned ? "번째" : "위")}>{i + 1}</strong><Mark row={r} />
         <span><b>{label(r)}{planned && members.length > 1 && " × " + members.length}</b><small>{d.stageLabel(r, r.from)} → {d.stageLabel(r, r.to)}{!planned && members.length > 1 && <i> ({members.length}개 중 1개)</i>}</small></span>
@@ -106,12 +99,11 @@ function Tools({ d, board }: { d: DashboardView; board: Board }) {
         {([["board", "장비창"], ["table", "표"], ["chart", "그래프"]] as const)
           .map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => show(id)}>{name}</button>)}
       </div>
-      {!table && <StageModes d={d} className={s.views} />}
-      {!table && <div className={s.kinds} role="group" aria-label="분류마다 모두 올렸을 때">
+      {!table && <div className={s.kinds} role="group" aria-label="분류마다 모두 한 단계씩 올렸을 때">
         <button type="button" aria-pressed={!mark} onClick={() => setMark("")}>전체</button>
         {sums.map(({ kind, count, gain }) =>
           <button key={kind} type="button" aria-pressed={mark === kind} onClick={() => setMark(mark === kind ? "" : kind)}
-            title={plainKind[kind] + " " + count + "개를 모두 올리면 +" + power(gain) + " · " + words[kind].what}>
+            title={plainKind[kind] + " " + count + "개를 모두 한 단계씩 올리면 +" + power(gain) + " · " + words[kind].what}>
             <KindIcon kind={kind} size={14} />{plainKind[kind]}<small>+{num(gain)}</small>
           </button>)}
         {!!d.p.grid?.cores.length && <button type="button" onClick={d.showGrid}><KindIcon kind="core" size={14} />아크 그리드<ChevronRight size={13} /></button>}
@@ -131,7 +123,8 @@ function Tools({ d, board }: { d: DashboardView; board: Board }) {
   </>;
 }
 
-export function StrategyResult({ d: source }: { d: DashboardView }) {
+export function Result(props: DashboardProps) {
+  const source = useDashboard(props);
   const board = useBoard(source);
   const { goal, tab, plan, excluded, settings, prices, p } = source;
   const best = useMemo(() => bestValue(board.all.filter(l => !(l.row.kind === "core" && p.grid?.cores.length))), [board.all, p]);
@@ -143,32 +136,36 @@ export function StrategyResult({ d: source }: { d: DashboardView }) {
     source.setExcluded(prev => prev.filter(x => !ids.includes(x)));
     setBefore(undefined);
   }
+  // What a change to a plan that reaches its target costs is said next to it.
+  function compareWith(changed: boolean) {
+    setBefore(changed && source.inverse && !plan.missing && plan.power >= source.target! ? { gold: plan.gold, goal, settings, prices } : undefined);
+  }
   const d: DashboardView = { ...source, pin(row) { setBefore(undefined); source.pin(row); }, toggle(row) {
     if (excluded.includes(row.id)) return restore([row.id]);
-    if (source.inverse && source.selected.has(row.id) && !plan.missing && plan.power >= source.target!) {
-      setBefore({ gold: plan.gold, goal, settings, prices });
-    } else setBefore(undefined);
+    compareWith(source.selected.has(row.id));
     source.toggle(row);
   } };
+  /** Without a stage the ones after it go too, and the item stays where the stage before it left it. */
+  function drop({ line, back }: Step) {
+    if (back === undefined) return line.members.forEach(d.toggle);
+    compareWith(true);
+    line.members.forEach(m => source.pin({ ...m, to: back }));
+  }
   const diff = before && !d.customized && before.goal === goal && before.settings === settings && before.prices === prices &&
     !plan.missing && !d.unreachable && d.inverse && plan.power >= d.target! ? Math.round(plan.gold - before.gold) : null;
-  function change(value: Goal) {
-    d.changeGoal(value);
-    d.setAuto(true);
-  }
-  const { chosenLines, allocation } = d;
-  const steps = useMemo(() => planRoute(p, chosenLines, !!allocation), [p, chosenLines, allocation]);
+  const { chosenLines, allocation, groups } = d;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- pathsOf reads only groups, the prices behind them and the allocation
+  const steps = useMemo(() => planRoute(p, chosenLines, !!allocation, row => stagesTo(source.pathsOf(row), row)), [p, chosenLines, allocation, groups]);
   return <div className={s.view} data-fill={tab === "main" && !board.table || undefined} data-arriving={arriving || undefined}>
-    <Hero d={d} change={change} arriving={arriving} arrived={() => setArriving(false)} />
+    <Hero d={d} change={d.changeGoal} arriving={arriving} arrived={() => setArriving(false)} />
     {d.gridSeen && <GridView d={d} />}
     {tab === "gems" && <GemsView d={d} />}
     {tab === "main" && <>
       <Best d={d} best={best} steps={steps} />
       <Tools d={d} board={board} />
-      <PendingStages d={d} />
-      {board.table ? <Comparisons d={d} separateViews /> : <Equipment d={d} board={board} places={places} />}
+      {board.table ? <Comparisons d={d} /> : <Equipment d={d} board={board} places={places} />}
     </>}
-    <Dock key={tab} d={d} change={change} best={best} steps={steps} diff={diff} restore={restore} />
+    <Dock key={tab} d={d} change={d.changeGoal} best={best} steps={steps} diff={diff} drop={drop} restore={restore} />
     <Details d={d} />
   </div>;
 }

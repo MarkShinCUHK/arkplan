@@ -41,11 +41,6 @@
 .sequence > div { display:grid; grid-template-columns:64px 1fr auto; gap:8px; align-items:baseline; padding:10px 0; font-weight:500; }
 .sequence > div + div { border-top:1px solid var(--line); }
 .compare .warn { color:var(--red); }
-.extra { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; font-size:.8125rem; margin:2px 0; }
-.extra button { color:var(--brand); padding-inline:5px; height:32px; }
-.extra button[aria-pressed=true] { background:var(--blue); }
-.extra label { display:flex; align-items:center; gap:6px; }
-.extra input { accent-color:var(--brand); width:16px; height:16px; }
 .roster { flex-basis:100%; min-width:0; line-height:1.6; }
 .roster label { display:flex; align-items:center; gap:6px; font-size:.8125rem; }
 .roster input { accent-color:var(--brand); width:16px; height:16px; padding:0; }

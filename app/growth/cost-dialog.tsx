@@ -21,6 +21,8 @@ export function CostDialog({ row, close, change, paths, apply, limit, compare, s
 }) {
   const [price, setPrice] = useState(row.gold?.toString() ?? "");
   const gem = row.kind==="gem" ? gemCost(data.profile,data.market,row,reuse,deepCraft) : null;
+  // One stage after another, except avatars: those are bought at the grade wanted.
+  const before = (i: number) => row.kind === "avatar" ? undefined : paths[i - 1];
   const stageSuffix = row.kind === "avatar" || row.kind === "core" ? "" : row.kind === "gem" ? "레벨" : "단계";
   return (
     <Modal title={label(row)} onClose={close}>
@@ -49,11 +51,12 @@ export function CostDialog({ row, close, change, paths, apply, limit, compare, s
               : "마력핵 직접 주입 vs 주문서 비용 비교"}
           </button>}
         {paths.length > 1 && <div className={s.ladder}>
-          <div><b>목표</b><b>전투력 상승</b><b>누적 골드</b><b>담기</b></div>
-          {paths.map(path => <button key={path.to} aria-label={label(path) + " " + path.to + "단계 계획에 적용"}
-            aria-pressed={path.to === row.to} onClick={() => apply(path)}>
-            <span>{formatStage(data.profile, path, path.from)} → {formatStage(data.profile, path, path.to)}</span>
-            <span className={s.gain}>+{power(path.gain)}</span>
+          <div><b>단계</b><b>오르는 전투력</b><b>드는 골드</b><b>여기까지</b><b>담기</b></div>
+          {paths.map((path, i) => <button key={path.to} aria-label={label(path) + " " + formatStage(data.profile, path, path.to) + "까지 계획에 담기"}
+            title={formatStage(data.profile, path, path.to) + "까지 계획에 담기"} aria-pressed={before(i) || i === 0 ? path.to <= row.to : path.to === row.to} onClick={() => apply(path)}>
+            <span>{formatStage(data.profile, path, before(i)?.to ?? path.from)} → {formatStage(data.profile, path, path.to)}</span>
+            <span className={s.gain}>+{power(path.gain - (before(i)?.gain ?? 0))}</span>
+            <span>{path.gold === null || before(i)?.gold === null || path.gold < (before(i)?.gold ?? 0) ? "-" : num(path.gold - (before(i)?.gold ?? 0))}</span>
             <span className={(path.gold ?? 0) > limit ? s.over : ""}>
               {path.gold === null ? isProgress(path.kind) ? "내실" : "미입력" : num(path.gold)}
             </span>

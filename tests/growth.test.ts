@@ -40,10 +40,10 @@ test("서포터 직업의 역할은 남아 있는 아크 패시브 이름보다 
   assert.equal(playedPassive("버서커", "광기", worn(dealer)), "광기");
 });
 
-test("자동 추천 중에도 기준을 바꾸면 비교 단계만 바뀌고 적용 후 추천으로 복원된다", () => {
+test("비교 단계는 계획을 바꾸지 않고 적용한 뒤에만 바뀐다", () => {
   const groups = [upgrade, slot, gem].map(r => allTargets(profile, market, r, true));
   const original = [groups[0][18], groups[1][2]];
-  const preview = comparisonRows(groups, original, "step", {}, Infinity);
+  const preview = comparisonRows(groups, "step", {});
   assert.deepEqual(preview.map(r => r.to), [1, 4, 11]);
   assert.deepEqual(original.map(r => r.to), [19, 6]);
   const changes = stageChanges(original, preview);
@@ -51,14 +51,13 @@ test("자동 추천 중에도 기준을 바꾸면 비교 단계만 바뀌고 적
   const applied = withStages(groups, original, changes);
   assert.deepEqual(applied.map(r => r.to), [1, 4]);
   assert.ok(total(profile, applied).power < total(profile, original).power);
-  const recommended = comparisonRows(groups, original, "best", {}, Infinity);
-  assert.deepEqual(withStages(groups, applied, stageChanges(applied, recommended)), original);
+  assert.deepEqual(withStages(groups, applied, {"refine-0": 19, "slot-0": 6}), original);
 });
 
 test("필터에 해당하는 계획만 변경하고 페이지 밖 체크, 개별 목표, 미선택 항목을 구분한다", () => {
   const groups = [upgrade, slot, gem].map(r => allTargets(profile, market, r, true));
   const original = [groups[0][18], groups[1][2], groups[2][0]];
-  const maximum = comparisonRows(groups, original, "max", {"refine-0": 23}, 100);
+  const maximum = comparisonRows(groups, "max", {"refine-0": 23});
   assert.deepEqual(maximum.map(r => r.to), [23, 7, 12]);
   const gold = maximum.filter(r => r.kind !== "slot");
   const changes = stageChanges(original, gold);

@@ -1,6 +1,6 @@
-.scouter, .guide, .board { display: grid; gap: 30px; }
-.scouter :is(h1, h2, p), .guide :is(h1, h2, p), .board :is(h1, h2, p) { margin: 0; }
-.scouter h2, .guide h2, .board h2 { margin-bottom: 12px; }
+.home { display: grid; gap: 30px; }
+.home :is(h1, h2, p) { margin: 0; }
+.home h2 { margin-bottom: 12px; }
 .big form { display: flex; gap: 8px; }
 .big form label { flex: 1; min-width: 0; }
 .big form input { height: 64px; padding-left: 52px; font-size: 22px; font-weight: 650; color: var(--ink); border-width: 2px; }
@@ -22,53 +22,28 @@
 .accuracy { font-size: 14px; color: var(--dim); }
 .accuracy.accuracy button { display: inline; height: auto; padding: 0; font-size: 14px; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; background: none; }
 
-/* A */
+/* The dark band with the run and the search. */
 .stage { padding: 64px 0 34px; text-align: center; background: var(--bg); border-image: conic-gradient(var(--bg) 0 0) fill 0 / 0 / 0 100vmax; }
-.scouter .stage h1 { font-size: 44px; line-height: 1.2; font-weight: 800; letter-spacing: -.035em; margin-bottom: 26px; }
+.home .stage h1 { font-size: 44px; line-height: 1.2; font-weight: 800; letter-spacing: -.035em; margin-bottom: 26px; }
 /* The line for the name found has its place kept, because it comes and goes while typing. */
 .stage .big { max-width: 860px; margin: 0 auto; }
 .stage .big > div { min-height: 52px; }
 .stage .big input { border-color: var(--solid); background: var(--paper); }
 
-/* B */
-.guide { max-width: 940px; margin: 0 auto; padding-top: 56px; gap: 44px; }
-.guide h1 { font-size: 48px; line-height: 1.2; font-weight: 800; letter-spacing: -.035em; margin-bottom: 22px; }
-.guide h2 { font-size: 22px; font-weight: 800; }
-.guide .big { padding: 18px; background: #ffcb05; }
-.guide .big input { border-color: #141414; background: #fff; color: #141414; }
-.guide.guide .big form button { background: #141414; color: #fff; }
-.guide .big > div:not(:empty) { color: #141414; font-weight: 650; }
-.guide .big > div span { color: #141414; }
-.promise { list-style: none; margin: 22px 0 0; padding: 0; border-top: 2px solid var(--ink); }
-.promise li { display: grid; grid-template-columns: 24px 230px 1fr; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
-.promise span { color: var(--dim); font-size: 16px; }
 .titleRow { display: flex; align-items: baseline; justify-content: space-between; }
-.guide .titleRow button { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.guide .tools { grid-template-columns: 1fr 1fr; gap: 0 28px; }
-.guide .tools li button { padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
 
-/* C */
-.field { display: grid; grid-template-columns: 1fr 1.25fr; align-items: end; gap: 40px; padding: 60px 0 44px; color: var(--on-band); background: var(--band); border-image: conic-gradient(var(--band) 0 0) fill 0 / 0 / 0 100vmax; }
-.board .field h1 { font-size: 40px; line-height: 1.25; font-weight: 800; letter-spacing: -.035em; }
-.field p { margin-top: 12px !important; font-size: 16px; opacity: .88; max-width: 34em; }
-.board .big input { border-color: transparent; background: var(--paper); }
-.board.board .big form button { background: var(--on-band); color: #0b4a30; }
-.board .big > div, .board .big > div span { color: var(--on-band); }
+/* Tools and entry scores side by side. */
 .pair { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; align-items: start; }
-.board .tools { grid-template-columns: 1fr 1fr; gap: 2px; }
-.board .tools li button { border: 0; border-radius: 0; min-height: 78px; }
 .cuts { width: 100%; border-collapse: separate; border-spacing: 2px; margin: -2px; font-variant-numeric: tabular-nums; }
 .cuts th, .cuts td { padding: 0 10px; height: 52px; background: var(--paper); text-align: right; font-size: 15px; }
 .cuts thead th { height: 34px; font-size: 13px; color: var(--dim); font-weight: 600; background: none; }
 .cuts tbody th { text-align: left; font-weight: 700; }
 .cuts td { font-weight: 650; }
-.wordsRow { margin-top: 10px; }
-.wordsRow.wordsRow button { padding: 0; color: var(--brand); }
 
-/* E: line, question, search, tools and entry scores, all on one Full HD screen. */
+/* Line, question, search, tools and entry scores, all on one Full HD screen. */
 .oneScreen { gap: 22px; }
-.scouter .strategy { padding: 14px 0 12px; }
-.scouter .strategy h1 { margin: 16px 0 16px; font-size: 38px; line-height: 46px; }
+.home .strategy { padding: 14px 0 12px; }
+.home .strategy h1 { margin: 16px 0 16px; font-size: 38px; line-height: 46px; }
 /* What this site is about stays lit, and takes the hit when the run catches on the last score. */
 .strategy h1 em { display: inline-block; margin-left: .08em; font-style: normal; color: var(--brand); }
 .strategy[data-hit] h1 em { animation: ask 520ms var(--ease-out); }
@@ -98,8 +73,8 @@
 @media (min-width: 1061px) and (max-height: 820px) {
   .oneScreen { gap: 12px; margin-bottom: -10px; }
   .oneScreen h2 { margin-bottom: 8px; }
-  .scouter .strategy { padding: 6px 0 4px; }
-  .scouter .strategy h1 { margin: 6px 0 10px; font-size: 30px; line-height: 38px; }
+  .home .strategy { padding: 6px 0 4px; }
+  .home .strategy h1 { margin: 6px 0 10px; font-size: 30px; line-height: 38px; }
   .strategy .big form input, .strategy .big.big form button { height: 52px; }
   .strategy .big > div, .strategy .three { min-height: 34px; }
   .oneScreen .tools { gap: 6px; }
@@ -109,28 +84,21 @@
 .word.word { height: 28px; padding: 0; font-size: 13px; color: var(--dim); }
 
 @media (max-width: 1060px) {
-  .field, .pair { grid-template-columns: 1fr; gap: 22px; }
-  .field { padding: 34px 0 28px; }
+  .pair { grid-template-columns: 1fr; gap: 22px; }
 }
 @media (max-width: 780px) {
-  .scouter, .guide, .board { gap: 24px; }
+  .home { gap: 24px; }
   .big form input { height: 54px; font-size: 18px; padding-left: 44px; }
   .big form label svg { left: 14px; }
   .big.big form button { height: 54px; padding: 0 18px; font-size: 16px; }
   .stage { padding: 34px 0 14px; }
-  .scouter .stage h1 { font-size: 27px; margin-bottom: 18px; text-wrap: balance; }
-  .tools, .guide .tools, .board .tools, .oneScreen .tools { grid-template-columns: 1fr; }
-  .scouter .strategy { padding: 10px 0 12px; }
-  .scouter .strategy h1 { margin: 12px 0 14px; font-size: 26px; line-height: 34px; }
+  .home .stage h1 { font-size: 27px; margin-bottom: 18px; text-wrap: balance; }
+  .tools, .oneScreen .tools { grid-template-columns: 1fr; }
+  .home .strategy { padding: 10px 0 12px; }
+  .home .strategy h1 { margin: 12px 0 14px; font-size: 26px; line-height: 34px; }
   .strategy .big form input, .strategy .big.big form button { height: 54px; }
   .strategy .three { margin-top: 10px; gap: 4px 14px; font-size: 13px; }
   .three svg { display: none; }
   .tools li button { min-height: 60px; }
-  .guide { padding-top: 26px; gap: 30px; }
-  .guide h1 { font-size: 30px; margin-bottom: 14px; }
-  .guide .big { padding: 12px; }
-  .promise li { grid-template-columns: 24px 1fr; gap: 0 10px; }
-  .promise span { grid-column: 2; font-size: 15px; }
-  .board .field h1 { font-size: 28px; }
   .cuts th, .cuts td { padding: 0 6px; font-size: 14px; }
 }

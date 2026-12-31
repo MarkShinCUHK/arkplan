@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers3, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
+import { ArrowLeft, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers3, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
 import { Modal, ModelLink, power } from "./shared";
-import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, PowerSteps } from "./goal";
 import { entrySource } from "@/lib/growth/thresholds";
 import { usePetCheck } from "./pet-check";
 import { useCharacterCheck } from "./use-character-check";
@@ -14,15 +13,12 @@ import { initialRefining } from "@/lib/growth/refine";
 import { Infusion } from "./infusion";
 import { Polish } from "./polish";
 import type { Snapshot } from "@/lib/growth/types";
-import { Dashboard } from "./dashboard";
-import { Opening } from "./opening";
-import { LookHome } from "./look-home";
-import { LookBar, readLook, type Look } from "./look";
-import { LookFont, StrategyOpening } from "./look-e";
-import { toolList, type ToolId } from "./tools";
+import { Home } from "./home";
+import { Result, ResultOpening } from "./result";
+import type { ToolId } from "./tools";
 import { remember } from "./recent";
 import s from "./planner.module.css";
-import themes from "./look.module.css";
+import theme from "./theme.module.css";
 
 // A cookie, so the server can draw the first screen in the right theme.
 function saveTheme(dark: boolean) {
@@ -36,6 +32,8 @@ type ViewId = "home" | "main" | "gems" | "grid" | "infuse" | "polish" | "craft";
 function syncUrlWith(next: ViewId, charName?: string, replace = false) {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
+  // Links from the time of the design drafts still carry one.
+  url.searchParams.delete("look");
   if (charName) url.searchParams.set("name", charName);
   else url.searchParams.delete("name");
   const param = charName
@@ -121,24 +119,17 @@ function Basis({ onClose }: { onClose: () => void }) {
   );
 }
 
-type Loaded = { data: Snapshot; goal: Goal; version: number };
+type Loaded = { data: Snapshot; version: number };
 
 /** `link` is what the address names, so the server already draws that screen instead of the home screen. */
-export default function GrowthPlanner({ link, night, preview }: {
-  link: { name: string; tool: string }; night?: boolean; preview?: Look;
-}) {
+export default function GrowthPlanner({ link, night }: { link: { name: string; tool: string }; night: boolean }) {
   const linked = viewFrom(link.tool, !!link.name);
-  const [look, setLook] = useState(preview);
-  const fresh = !!look && look !== "now";
-  // The scouter version is drawn for a dark screen, until the player picks a theme.
-  const [theme, setDark] = useState(night);
-  const dark = theme ?? look === "a";
+  const [dark, setDark] = useState(night);
   const [info, setInfo] = useState(false);
   const [notice, setNotice] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [name, setName] = useState(link.name);
   const [loaded, setLoaded] = useState<Loaded>();
-  const [goal, setGoal] = useState(initialGoal);
   const [busy, setBusy] = useState(!!link.name);
   // The character the address names, until it has loaded.
   const [opening, setOpening] = useState(link.name);
@@ -148,18 +139,10 @@ export default function GrowthPlanner({ link, night, preview }: {
   const [tool, setTool] = useState<{ slot?: number; phase?: number; version: number } | undefined>(linked === "infuse" ? { version: 1 } : undefined);
   const { check, verify } = useCharacterCheck(name.trim());
   const profile = check?.status === "ready" ? check.data.profile : undefined;
-  const invalid = !loaded && belowCurrent(goal, profile?.power);
   const named = loaded?.data.profile.name ?? (opening || undefined);
 
   function syncUrl(next: ViewId, replace = false) {
     syncUrlWith(next, named, replace);
-  }
-
-  function changeLook(next: Look) {
-    setLook(next);
-    const url = new URL(window.location.href);
-    url.searchParams.set("look", next);
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   }
 
   function openStandaloneTool(id: ToolId) {
@@ -205,7 +188,7 @@ export default function GrowthPlanner({ link, night, preview }: {
       syncUrlWith("home", undefined, true);
       return;
     }
-    setLoaded({ data: result.data, goal: initialGoal, version: 1 });
+    setLoaded({ data: result.data, version: 1 });
     setView(prev => prev === "home" ? "main" : prev);
   });
 
@@ -224,7 +207,6 @@ export default function GrowthPlanner({ link, night, preview }: {
     const params = new URLSearchParams(window.location.search);
     const target = params.get("name")?.trim() ?? "";
     const next = viewFrom(params.get("tool"), !!target);
-    setLook(readLook(params.get("look")));
     if (next === "infuse") setTool(prev => prev ?? { version: 1 });
     if (next === "polish") setPolish(prev => prev ?? {});
     if (!target) {
@@ -284,16 +266,16 @@ export default function GrowthPlanner({ link, night, preview }: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim() || busy || invalid) return;
+    if (!name.trim() || busy) return;
     setBusy(true);
     const result = await verify(true);
     setBusy(false);
-    if (result?.status !== "ready" || (!loaded && belowCurrent(goal, result.data.profile.power))) return;
+    if (result?.status !== "ready") return;
     if (loaded && loaded.data.profile.name !== result.data.profile.name) setRefining(initialRefining);
     const nextView = loaded || view === "grid" ? view : "main";
     setView(nextView);
     syncUrlWith(nextView, result.data.profile.name);
-    setLoaded(prev => ({ data: result.data, goal: prev ? initialGoal : goal, version: (prev?.version ?? 0) + 1 }));
+    setLoaded(prev => ({ data: result.data, version: (prev?.version ?? 0) + 1 }));
   }
 
   function compare(slot?: number, phase?: number) {
@@ -313,18 +295,17 @@ export default function GrowthPlanner({ link, night, preview }: {
   const pet = usePetCheck(loaded?.data.profile ?? (view==="polish" || view==="infuse" ? profile : undefined));
   const character = pet.profile ?? profile;
   const settled = loaded && !pet.checking ? pet.profile : undefined;
-  useEffect(() => { if (fresh && settled) remember(settled); }, [fresh, settled]);
+  useEffect(() => { if (settled) remember(settled); }, [settled]);
 
-  // The run on the first screen of E shows the number itself, so there this is only read aloud.
-  const found = profile && profile.name !== loaded?.data.profile.name && <span className={s.verified} data-quiet={(!loaded && look === "e") || undefined}>
+  // The run on the first screen shows the number itself, so there this is only read aloud.
+  const found = profile && profile.name !== loaded?.data.profile.name && <span className={s.verified} data-quiet={!loaded || undefined}>
     <CircleCheck size={16} />{profile.name} · 현재 전투력 {power(profile.power)}
   </span>;
   const feedback = (
     <div className={s.feedback} id="name-feedback" role="status" aria-live="polite">
-      {check?.status === "checking" && <span data-quiet={!!loaded || look === "e" || undefined}><LoaderCircle size={15} />캐릭터 확인 중</span>}
+      {check?.status === "checking" && <span data-quiet="true"><LoaderCircle size={15} />캐릭터 확인 중</span>}
       {check?.status === "error" && <span className={s.over}>{check.message}</span>}
       {!loaded && found}
-      {invalid && <span className={s.over} id="target-warning">현재 전투력 이상의 목표를 입력해 주세요.</span>}
     </div>
   );
 
@@ -337,16 +318,13 @@ export default function GrowthPlanner({ link, night, preview }: {
           onBlur={() => { if (!busy) void verify(); }}
           value={name} onChange={e => setName(e.target.value)} disabled={busy} />
       </label>
-      {!loaded && !fresh && <GoalAmount entry current={profile?.power} goal={goal} change={setGoal} disabled={busy} />}
-      <button className={s.primary} disabled={!name.trim() || busy || invalid} type="submit">
-        {busy ? "조회 중" : loaded || fresh || view === "grid" ? "조회" : "스펙업 조회"}
+      <button className={s.primary} disabled={!name.trim() || busy} type="submit">
+        {busy ? "조회 중" : "조회"}
       </button>
       {loaded && <div className={s.found} role="status">{found}</div>}
     </form>
   );
 
-  // E has one row on top instead of two, so more of the result fits on the screen.
-  const onTop = look === "e" && !!named;
   const menuStrip = (loaded || view !== "home") && <div className={s.toolbox} id="tools" ref={menu} data-dashboard={!!named}>
     {!named && <button type="button" className={s.backHome} onClick={goHome}>
       <ArrowLeft size={16} />검색으로
@@ -372,15 +350,14 @@ export default function GrowthPlanner({ link, night, preview }: {
   </div>;
 
   return (
-    <div className={fresh ? s.app + " " + themes[look] : s.app} data-night={dark}>
-      {look === "e" && <LookFont />}
-      <LookBar look={look ?? "now"} change={changeLook} />
+    <div className={s.app + " " + theme.site} data-night={dark}>
       <header className={s.header}>
         <div className={s.shell}>
           <button className={s.brand} onClick={goHome} aria-label="로테크 홈">
             로테크
           </button>
-          {onTop && menuStrip}
+          {/* One row on top instead of two, so more of the result fits on the screen. */}
+          {named && menuStrip}
           {loaded && searchForm}
           <nav>
             <button onClick={() => setNotice(true)} aria-label="공지" title="공지">
@@ -401,50 +378,17 @@ export default function GrowthPlanner({ link, night, preview }: {
         </div>
       </header>
       <main className={s.shell}>
-        {!loaded && view === "home" && fresh && <LookHome look={look} search={searchForm} feedback={feedback}
+        {!loaded && view === "home" && <Home search={searchForm} feedback={feedback}
           open={openCharacter} tool={openStandaloneTool} accuracy={() => setNotice(true)} typed={!!name.trim()} found={profile} checking={check?.status === "checking"} />}
-        {!loaded && view === "home" && !fresh && <>
-          <section className={s.lookup}>
-            <h1>로스트아크 스펙업 계산기</h1>
-            <p>전투력 상승량과 골드 효율을 한눈에 비교하세요.</p>
-            <GoalModes goal={goal} change={setGoal} disabled={busy} />
-            {searchForm}
-            {feedback}
-            <PowerSteps goal={goal} change={setGoal} current={profile?.power}
-              disabled={busy || (!!name.trim() && !profile)} />
-          </section>
-          <section className={s.toolHub} aria-label="단독 계산 도구">
-            <div className={s.toolHubHead}>
-              <h2>단독 계산 도구</h2>
-              <span>아크 그리드 외에는 조회 없이 바로 계산</span>
-            </div>
-            <div className={s.toolGrid}>
-              {toolList.map(({ id, label, desc, Icon }) => (
-                <button key={id} type="button" className={s.toolItem} onClick={() => openStandaloneTool(id)}>
-                  <span className={s.toolIcon}><Icon size={19} /></span>
-                  <span className={s.toolText}>
-                    <strong>{label}</strong>
-                    <small>{desc}</small>
-                  </span>
-                  <ChevronRight className={s.toolArrow} size={17} />
-                </button>
-              ))}
-            </div>
-            <div className={s.homeNote}>
-              <span>딜러 · 서포터 전투력 추정 · 2026.12.28</span>
-              <button type="button" onClick={() => setNotice(true)}>정확도 보기<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></button>
-            </div>
-          </section>
-        </>}
         {loaded && feedback}
-        {!onTop && menuStrip}
+        {!named && menuStrip}
         {view!=="craft" && pet.prompt}
         {view==="craft" && <Craft/>}
         {(loaded || view !== "home") && <div hidden={view !== "main" && view !== "gems" && view !== "grid"}>
-          {loaded ? <Dashboard key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} initialGoal={loaded.goal} compare={compare} checking={pet.checking} collection={pet.collection}
+          {loaded ? <Result key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} compare={compare} checking={pet.checking} collection={pet.collection}
             settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" || view === "grid" ? view : "main"}
-            showGrid={() => { setView("grid"); syncUrl("grid"); }} look={look} />
-            : opening ? look === "e" ? <StrategyOpening name={opening} /> : <Opening name={opening} />
+            showGrid={() => { setView("grid"); syncUrl("grid"); }} />
+            : opening ? <ResultOpening name={opening} />
             : view === "grid" ? <section className={s.lookup}>
               <h1>아크 그리드</h1>
               <p>보유 젬으로 전투력이 가장 높은 배치를 찾고, 젬 가공과 코어 활성화의 골드 효율을 비교합니다.</p>
