@@ -166,7 +166,7 @@ function Transmute({ targets, support, relic, phase, xp, retry, stock, change, r
 }
 
 function Info({ close }: { close: () => void }) {
-  return <Modal title="마력 주입 계산 기준" onClose={close}>
+  return <Modal title="마력 주입 계산 기준" size="wide" onClose={close}>
     <div className={s.basis}>
       <h3>보유분을 먼저 쓰는 경우</h3>
       <p>한 번에 마력핵 10개와 장신구 1,000 G 또는 보구 3,000 G가 듭니다. 보유분은 구매 비용을 0으로 보고 판매 가치는 제외합니다. 매 시도에 도달할 확률을 반영해 부족한 수량만 시세로 더합니다.</p>

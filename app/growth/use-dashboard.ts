@@ -66,7 +66,6 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   const [owned, setOwned] = useState(false);
   const [reuse, setReuse] = useState(false);
   const [replaceBound, setReplaceBound] = useState(false);
-  const [expanded, setExpanded] = useState("");
   // Keep finished gem simulations while the user visits another menu.
   const [gridSeen, setGridSeen] = useState(tab === "grid");
   if (tab === "grid" && !gridSeen) setGridSeen(true);
@@ -255,7 +254,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   return {
     p, market, model, goal, setTargets, prices, setPrices, pinned, setPinned, excluded, setExcluded, mode,
     setMode, setApplied, filter, setFilter, kind, setKind, sort, setSort, planFirst, setPlanFirst, asc, setAsc,
-    owned, setOwned, reuse, setReuse, replaceBound, setReplaceBound, expanded, setExpanded, gridSeen, swap,
+    owned, setOwned, reuse, setReuse, replaceBound, setReplaceBound, gridSeen, swap,
     setSwap, gridPrices, setGridPrices, affordable, setAffordable, chart, setChart, setEditing, focus, setFocus,
     budget, limit, target, optimizing, inverse, groups, manual, eligible, recommended, customized, allocation,
     chosen, selected, rows, coreRows, plan, unreachable, furthest, unpriced, changes, changeCount, previewStock, preview,

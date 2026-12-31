@@ -7,14 +7,21 @@ import { allTargets } from "../lib/growth/cost";
 import { candidates } from "../lib/growth/power";
 import { total } from "../lib/growth/plan";
 import { allocate, stockPlan } from "../lib/growth/resource-plan";
-import { initialRefining, supplies, compareStrategies, recipe, refineCost, expectedTries } from "../lib/growth/refine";
-import type { Profile } from "../lib/growth/types";
+import { attemptRows, initialRefining, supplies, recipe, refineCost, expectedTries, stageAttempts, type Refining } from "../lib/growth/refine";
+import type { Market, Profile } from "../lib/growth/types";
 
 const [red,blue,fusion,fire,needle] = supplies;
 const market = {...normalizeMarket(),prices:{[red]:57,[blue]:8,[fusion]:183,[fire]:490,[needle]:392}};
 const weapon = {index:0,from:0,to:1};
 const gear = {icon:"",grade:"전설",level:1770,polish:0,amplification:0,refine:0,
   phase:0,attack:0,main:0,extraMain:0};
+type Row = {index:number;from:number;to:number};
+function compareStrategies(row:Row, prices:Market, owned:boolean, settings:Refining) {
+  const none=refineCost(row,prices,owned,settings,"none");
+  const always=refineCost(row,prices,owned,settings,"always");
+  const mixed=refineCost(row,prices,owned,settings);
+  return {none,always,mixed,best:mixed.goods[2].amount===0?none:mixed};
+}
 const p:Profile = {name:"테스트",power:4500,level:1770,role:"dealer",portrait:"",job:"",style:"",server:"",
   gear:[{...gear,id:0,attack:100000},{...gear,id:1,main:100000},{...gear,id:36,main:100000}],
   engravings:[],gems:[{id:0,level:10,skill:"테스트",icon:"",tradable:true,source:"roster",socket:"피해"}]};
@@ -32,7 +39,7 @@ test("일반 및 완갑의 단계별 추가 재료와 기본 성공률",()=>{
       const cost=compareStrategies({index,from,to:from+1},market,false,initialRefining);
       assert.ok(Math.abs(cost.none.tries-expectedTries(recipe(index,from).chance))<1e-7);
       assert.ok(cost.best.gold!<=cost.none.gold! && cost.best.gold!<=cost.always.gold!);
-      assert.equal(cost.always.steps[0].runs.at(-1)?.boosted,false);
+      assert.equal(stageAttempts({index,from,to:from+1},market,false,initialRefining).always.attempts.at(-1)?.boosted,false);
     }
   }
 });
@@ -61,6 +68,43 @@ test("장기백에는 추가 재료 없이 한 번, 다음 단계 장인의 기�
   assert.equal(x.gold,2888+273*57+10*183);
   assert.ok(refineCost({...weapon,to:2},market,false,options).steps[1].tries>1);
 });
+test("시도별 표의 합계가 단계 비용, 평균 시도, 장기백과 같다",()=>{
+  for (const index of [0,34,36]) for (const from of [0,10,15,19,24]) for (const energy of [0,40]) {
+    const options={...initialRefining,energy:{[index]:energy},stock:{[red]:900,[fire]:30,[needle]:30}};
+    const row={index,from,to:from+1};
+    const shown=stageAttempts(row,market,false,options);
+    const whole=compareStrategies(row,market,false,options);
+    for (const [now,then] of [[shown.none,whole.none],[shown.always,whole.always],[shown.best,whole.mixed]] as const) {
+      const sum=(f:(a:typeof now.attempts[number])=>number)=>now.attempts.reduce((n,a)=>n+f(a),0);
+      assert.equal(now.attempts.length,then.guaranteed);
+      assert.ok(Math.abs(sum(a=>a.reach)-then.tries)<1e-7);
+      assert.ok(Math.abs(sum(a=>a.reach*a.cost)-now.gold!)<1e-3);
+      assert.ok(Math.abs(sum(a=>a.cost)-now.ceiling)<1e-3);
+      assert.equal(now.attempts[0].energy,energy);
+      assert.deepEqual([now.attempts.at(-1)!.chance,now.attempts.at(-1)!.energy,now.attempts.at(-1)!.done],[100,100,100]);
+    }
+  }
+});
+
+test("시도가 많으면 같은 방식의 이웃 시도만 묶고 빠지는 시도가 없다",()=>{
+  for (const from of [0,13,19,24]) {
+    const {best,none}=stageAttempts({index:0,from,to:from+1},market,false,initialRefining);
+    for (const {attempts} of [best,none]) for (const limit of [14,28]) {
+      const rows=attemptRows(attempts,limit);
+      assert.ok(rows.length<=limit);
+      let next=1;
+      for (const r of rows) {
+        assert.equal(r.start,next);
+        next=r.end+1;
+        assert.ok(attempts.slice(r.start-1,r.end).every(a=>a.boosted===r.boosted && a.chance===r.chance));
+        assert.equal(r.done,attempts[r.end-1].done);
+      }
+      assert.equal(next,attempts.length+1);
+      assert.ok(Math.abs(rows.reduce((n,r)=>n+r.cost,0)-attempts.reduce((n,a)=>n+a.cost,0))<1e-3);
+    }
+  }
+});
+
 test("시세를 모르는 불씨는 보유해도 자동 투입하지 않는다",()=>{
   const settings={...initialRefining,stock:{[fire]:20}};
   const result=compareStrategies(weapon,normalizeMarket(),true,settings);
@@ -80,7 +124,7 @@ test("보유분은 투입 순서나 1당 비용이 아닌 추가 지출만 바�
     for(const n of [1,100,10000000]) {
       const stock=Object.fromEntries(supplies.map(k=>[k,n]));
       const updated=refineCost(target,market,false,{...initialRefining,stock});
-      assert.deepEqual(updated.steps.map(s=>s.runs),base.steps.map(s=>s.runs));
+      assert.deepEqual(updated.steps.map(s=>s.goods.map(g=>g.amount)),base.steps.map(s=>s.goods.map(g=>g.amount)));
       assert.equal(updated.value,base.value);
       assert.ok(updated.gold! < base.gold!);
       for (const g of updated.goods) assert.ok(g.amount-g.buy<=n+1e-6);

@@ -56,7 +56,7 @@ function viewFrom(key: string | null, hasName: boolean): ViewId {
 function Notice({ hidden, dismiss }: { hidden: boolean; dismiss: (hide: boolean) => void }) {
   const [hide, setHide] = useState(hidden);
   const close = () => dismiss(hide);
-  return <Modal title="전투력 계산 정확도 안내" onClose={close}>
+  return <Modal title="전투력 계산 정확도 안내" size="wide" onClose={close}>
     <div className={s.notice}>
       <p><b>딜러와 서포터 모두 장비 변경 전후의 전투력을 다시 계산합니다.</b></p>
       <div className={s.noticeData}>
@@ -81,7 +81,7 @@ function Notice({ hidden, dismiss }: { hidden: boolean; dismiss: (hide: boolean)
 
 function Basis({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title="전투력과 비용 계산 기준" onClose={onClose}>
+    <Modal title="전투력과 비용 계산 기준" size="full" onClose={onClose}>
       <div className={s.basis}>
         <h3>현재 전투력과 변경 후 전투력</h3>
         <p>현재 전투력은 공식 전투정보실 수치입니다. 보상 전투력이나 LOPEC 점수가 아닙니다. 공식 기록이 보석·각인·아바타·보주를 바꾸기 전 값으로 확인되면 지금 장비로 계산한 값을 보여 주고 공식 기록을 함께 적습니다. 이전 보주는 화면에 남지 않아 추정으로 표시합니다.</p>
@@ -97,7 +97,7 @@ function Basis({ onClose }: { onClose: () => void }) {
         <p>아바타는 착용 중인 무기·머리·상의·하의 부위 중 주스탯 2% 미만인 부위만 골라 직업별 공식 거래소 최저가(영웅 1% · 전설 2%)를 불러와 비교합니다. 상하의 일체형 세트는 상의·하의로 절반씩 나눠 계산합니다.</p>
         <p>보유 젬 재배치는 장착 젬과 등록한 젬·코어로 만들 수 있는 배치 가운데 2부 전투력이 가장 높은 것을 찾습니다. 젬 목록은 화면 공유나 스크린샷에서 브라우저가 직접 읽으며 서버로 보내지 않습니다.</p>
         <p>아크 그리드 젬은 장착 젬 하나를 바꾸는 경우의 평균 가공비와 거래소 구매가를 비교합니다. 코어 등급 자체를 바꾸는 비용은 별도입니다.</p>
-        <p>재련은 미사용, 매번 사용, 시도별 선택의 평균 비용을 비교합니다. 성공률은 단계마다 고정하며 선택 재료를 넣으면 성공률과 장인의 기운 증가량이 두 배가 됩니다. 기본 증가량은 성공률 ÷ 2.15 소수 둘째 자리 버림입니다.</p>
+        <p>재련은 불씨·바늘을 최적으로 넣을 때, 안 넣을 때, 매번 넣을 때의 평균 비용을 비교합니다. 성공률은 단계마다 고정하며 선택 재료를 넣으면 성공률과 장인의 기운 증가량이 두 배가 됩니다. 기본 증가량은 성공률 ÷ 2.15 소수 둘째 자리 버림입니다.</p>
         <p>추가 골드는 보유 재료를 뺀 금액입니다. 효율(1당 골드)은 시세로 계산하며, 장인의 기운은 0%부터 시작합니다. 위 항목부터 보유 재료를 빼므로 실제 비용과 다를 수 있습니다.</p>
         <p>마력 주입은 경험치 0부터 계산합니다. 확인된 저장 옵션도 위상에 맞춰 올립니다. 서포터의 기존 추정식은 위상 기본 효과만 반영합니다.</p>
         <p>보석은 스킬에 실제 적용된 것만 비교합니다. 귀속 보석은 기본적으로 유지하고 합성 재료로 쓰지 않습니다. 원정대가 함께 쓰는 보석과 유물 각인서의 합산 효율은 보석 탭에서 따로 볼 수 있습니다.</p>

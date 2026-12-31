@@ -94,8 +94,8 @@ function Tools({ d, board }: { d: DashboardView; board: Board }) {
         <Words />
       </div>
     </div>
-    {inventory && <Modal title="가진 재료와 가격" onClose={() => setInventory(false)}>
-      <Inventory market={d.market} settings={d.settings} update={d.update} optional expanded />
+    {inventory && <Modal title="가진 재료와 가격" size="full" onClose={() => setInventory(false)}>
+      <Inventory market={d.market} settings={d.settings} update={d.update} />
     </Modal>}
     {!!typed && <div className={s.note} data-kind="typed">
       <span><Pencil size={14} />직접 넣은 가격 {typed}개로 계산하고 있어요.</span>

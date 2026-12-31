@@ -1,12 +1,12 @@
-import { Fragment, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import {
-   ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Gem, ExternalLink, Layers3, Plus, SlidersHorizontal
+   ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronRight, Gem, ExternalLink, Layers3, Plus, SlidersHorizontal
 } from "lucide-react";
 import { categories, isProgress, type Kind } from "@/lib/growth/types";
 import { total } from "@/lib/growth/plan";
 import { stageChanges } from "@/lib/growth/stages";
 import { type Line } from "@/lib/growth/gem-groups";
-import { Energy, Strategies, money } from "./refine-controls";
+import { money } from "./refine-controls";
 import f from "./refine.module.css";
 import { label, Mark, num, power } from "./shared";
 import { GemLine } from "./gem-line";
@@ -125,12 +125,11 @@ export function GemsView({ d }: { d: DashboardView }) {
 
 /** Every upgrade as a table or a graph. */
 export function Comparisons({ d }: { d: DashboardView }) {
-  const { p, market, setTargets, mode, setMode, setApplied, filter, setFilter, kind, setKind, sort, setSort,
-    planFirst, setPlanFirst, asc, setAsc, owned, setOwned, expanded, setExpanded, swap, affordable,
+  const { p, setTargets, mode, setMode, setApplied, filter, setFilter, kind, setKind, sort, setSort,
+    planFirst, setPlanFirst, asc, setAsc, owned, setOwned, swap, affordable,
     setAffordable, chart, focus, setFocus, budget, limit, target, optimizing, recommended,
-    customized, allocation, chosen, selected, plan, changes, changeCount, previewStock, preview, previewTotal,
-    list, lines, stageModes, modeIdx, gridVisible, category, stageLabel, edit, toggle, reveal, settings,
-    update, showGrid, checking, collection } = d;
+    customized, chosen, selected, plan, changes, changeCount, preview, previewTotal,
+    list, lines, stageModes, modeIdx, gridVisible, category, stageLabel, edit, toggle, reveal, showGrid, checking, collection } = d;
   function heading(key: Sort, text: string) {
     const active = sort === key && !(planFirst && optimizing && chosen.length > 0);
     const Icon = !active ? ArrowUpDown : asc ? ArrowUp : ArrowDown;
@@ -232,12 +231,9 @@ export function Comparisons({ d }: { d: DashboardView }) {
                 if (line.row.kind === "gem") return gemLineOf(d, line);
                 const r = line.row, picked = selected.has(r.id);
                 return (
-                  <Fragment key={r.id}><tr id={r.id} data-picked={picked} data-focus={focus === r.id}>
-                    <td><button className={s.item} onClick={() => r.kind==="refine" ?
-                      setExpanded(expanded===r.id?"":r.id) : edit(r)} title={r.detail}
-                      aria-expanded={r.kind==="refine" ? expanded===r.id : undefined}>
-                      <Mark row={r} /><span><b className={s.popTitle}>{r.name}{r.kind!=="refine" && <ExternalLink size={11} className={s.popIcon} aria-hidden="true" />}</b><small data-kind={r.kind}>{category(r)}
-                        {r.kind==="refine" && <span className={s.combinations}>조합 보기<ChevronDown size={13}/></span>}</small>
+                  <tr key={r.id} id={r.id} data-picked={picked} data-focus={focus === r.id}>
+                    <td><button className={s.item} onClick={() => edit(r)} title={r.detail}>
+                      <Mark row={r} /><span><b className={s.popTitle}>{r.name}<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></b><small data-kind={r.kind}>{category(r)}</small>
                       </span>
                     </button></td>
                     <td><div className={r.kind === "core" || (r.kind === "avatar" && p.avatarSlots?.length === 4) ? s.target + " " + s.targetCore : s.target} data-pending={!!changes[r.id]}>
@@ -270,12 +266,6 @@ export function Comparisons({ d }: { d: DashboardView }) {
                       {picked ? <Check size={16} /> : <Plus size={16} />}
                     </button></td>
                   </tr>
-                  {expanded===r.id && r.kind==="refine" && <tr className={s.combinationRow}><td colSpan={6}>
-                    <Energy index={r.index} settings={settings} update={update}/>
-                    {r.manual && <p className={f.helper}>직접 입력한 총액으로 계산 중입니다.</p>}
-                    {allocation && <p className={f.helper}>{picked ? "앞 부위에서 쓴 재료를 뺀 기준입니다." : "담기 전 단독 기준입니다."}</p>}
-                    <Strategies row={r} market={market} owned={owned} settings={previewStock?.before[r.id]??settings} expanded/>
-                  </td></tr>}</Fragment>
                 );
               })}</tbody>
             </table>

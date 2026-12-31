@@ -7,7 +7,7 @@ import type { Line } from "@/lib/growth/gem-groups";
 import { entries, rewardSteps } from "@/lib/growth/thresholds";
 import { CostDialog } from "./cost-dialog";
 import { NaesilPanel } from "./naesil-panel";
-import { Energy, Strategies } from "./refine-controls";
+import { RefineDialog } from "./refine-dialog";
 import { forget, togglePin, useRecent } from "./recent";
 import { label, Modal, num, power, symbols } from "./shared";
 import type { DashboardView } from "./use-dashboard";
@@ -64,7 +64,7 @@ export function Missed({ d, children, className }: { d: DashboardView; className
     <button type="button" className={className} onClick={() => setOpen(true)}>
       {children ? children(todo.length, todo.map(i => i.name)) : <><CircleAlert size={15} />놓친 것 <b>{todo.length}</b></>}
     </button>
-    {open && <Modal title="놓친 것 점검" onClose={() => setOpen(false)}>
+    {open && <Modal title="놓친 것 점검" size="full" onClose={() => setOpen(false)}>
       <div className={t.sheetBody}><NaesilPanel profile={d.p} collection={d.collection} checking={d.checking} /></div>
     </Modal>}
   </>;
@@ -74,7 +74,7 @@ export function Words({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   return <>
     <button type="button" className={className} onClick={() => setOpen(true)}><BookOpenText size={15} />처음 보는 말</button>
-    {open && <Modal title="처음 보는 말 풀이" onClose={() => setOpen(false)}>
+    {open && <Modal title="처음 보는 말 풀이" size="wide" onClose={() => setOpen(false)}>
       <dl className={t.words}>
         {kindOrder.map(k => <div key={k}><dt><KindIcon kind={k} />{words[k].name}</dt><dd>{words[k].what}</dd></div>)}
         <div><dt>점당 골드</dt><dd>전투력 1을 올리는 데 드는 골드입니다. 낮을수록 이득이고, 1위·2위·3위는 이 값이 낮은 순서입니다.</dd></div>
@@ -103,15 +103,10 @@ export function Details({ d }: { d: DashboardView }) {
   const { editingRow: r } = d;
   if (!r) return null;
   const close = () => d.setEditing("");
+  if (r.kind === "refine") return <RefineDialog key={r.id} d={d} row={r} close={close} />;
   return <CostDialog row={r} close={close} limit={d.limit} compare={d.compare} showPolish={d.showPolish}
     data={d.data} reuse={d.reuse} deepCraft={d.settings.deepCraft} paths={d.editingPaths}
-    apply={x => { d.applyPath(x); close(); }} change={n => { d.setPrice(r, n); close(); }}>
-    {r.kind === "refine" && <details className={t.combos}>
-      <summary>재료 조합별 비용과 장인의 기운</summary>
-      <Energy index={r.index} settings={d.settings} update={d.update} />
-      <Strategies row={r} market={d.market} owned={d.owned} settings={d.editSettings} expanded />
-    </details>}
-  </CostDialog>;
+    apply={x => { d.applyPath(x); close(); }} change={n => { d.setPrice(r, n); close(); }} />;
 }
 
 export function Recent({ open }: { open: (name: string) => void }) {

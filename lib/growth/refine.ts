@@ -70,11 +70,12 @@ export function expectedTries(percent: number) {
 }
 
 export type Strategy = "best" | "none" | "always";
-export type AttemptRun = { start: number; end: number; boosted: boolean };
 type Goods = { name: Supply; amount: number; buy: number; cost: number };
+/** One press of the button. energy and done are percentages: before the press, and the chance to have succeeded by then. */
+export type Attempt = { no: number; energy: number; boosted: boolean; chance: number; reach: number; done: number; cost: number };
 export type Step = ReturnType<typeof recipe> & {
   from: number; gold: number | null; value: number | null; fees: number; tries: number;
-  ceiling: number; runs: AttemptRun[]; goods: Goods[]; guaranteed: number;
+  ceiling: number; goods: Goods[]; guaranteed: number;
 };
 
 function priceOf(market: Market, key: Supply) {
@@ -85,12 +86,13 @@ function priceOf(market: Market, key: Supply) {
 // Choose the policy at replacement cost. Inventory only affects cash flow
 // when replaying that policy, never the decision to use a limited material.
 function solve(index: number, from: number, market: Market, stock: Stock, energy: number,
-  owned: boolean, strategy: Strategy): Step {
+  owned: boolean, strategy: Strategy, log?: Attempt[]): Step {
   const model = recipe(index, from);
   const { chance, stones, fusions, fee, boost, stone, aid } = model;
   const fusion = supplies[2];
   const p = chance / 100;
-  const units = Math.ceil(Math.max(0, 10000 - Math.round(energy * 100)) / Math.floor(chance * 100 / 2.15));
+  const gain = Math.floor(chance * 100 / 2.15);
+  const units = Math.ceil(Math.max(0, 10000 - Math.round(energy * 100)) / gain);
   const leftStone = owned ? Infinity : stock[stone] ?? 0;
   const leftFusion = owned ? Infinity : stock[fusion] ?? 0;
   const leftAid = stock[aid] ?? 0;
@@ -115,16 +117,16 @@ function solve(index: number, from: number, market: Market, stock: Stock, energy
     choices[u] = Number(use);
   }
 
-  const runs: AttemptRun[] = [];
   const goods = [stone, fusion, aid].map(name => ({ name, amount: 0, buy: 0, cost: 0 }));
   let u = 0, b = 0, t = 0, reach = 1, tries = 0, ceiling = 0;
   while (true) {
     const use = u < units && !!choices[u];
-    const last = runs.at(-1);
-    if (last?.boosted === use && u < units) last.end = t + 1;
-    else runs.push({ start: t+1, end: t+1, boosted: use });
+    const cost = fee + buy(0, t) + buy(1, t) + (use ? buy(2, b) : 0);
+    const odds = u >= units ? 1 : p * (use ? 2 : 1);
+    log?.push({ no: t + 1, energy: Math.min(100, energy + u * gain / 100), boosted: use, chance: odds * 100,
+      reach, done: (1 - reach * (1 - odds)) * 100, cost });
     tries += reach;
-    ceiling += fee + buy(0, t) + buy(1, t) + (use ? buy(2, b) : 0);
+    ceiling += cost;
     for (let i = 0; i < (use ? 3 : 2); i++) {
       const g = goods[i];
       g.amount += reach * amounts[i];
@@ -135,12 +137,12 @@ function solve(index: number, from: number, market: Market, stock: Stock, energy
     t++;
     b += Number(use);
     u += use ? 2 : 1;
-    reach *= 1 - p * (use ? 2 : 1);
+    reach *= 1 - odds;
   }
   const cash = goods.reduce((sum,g)=>sum+g.cost, tries * fee);
   const gold = Number.isFinite(cash) ? cash : null;
   const value = Number.isFinite(values[0]) ? values[0] : null;
-  return { ...model, from, gold, value, tries, fees: tries * fee, goods, ceiling, runs, guaranteed: t + 1 };
+  return { ...model, from, gold, value, tries, fees: tries * fee, goods, ceiling, guaranteed: t + 1 };
 }
 
 function summarize(steps: Step[], remaining: Stock) {
@@ -170,6 +172,8 @@ function summarize(steps: Step[], remaining: Stock) {
   };
 }
 
+const energyOf = (index: number, settings: Refining) => Math.min(100, Math.max(0, settings.energy[index] ?? 0));
+
 export type RefinementCost = ReturnType<typeof summarize>;
 export function refineCosts(row: Target, market: Market, owned: boolean,
   settings = initialRefining, strategy: Strategy = "best") {
@@ -178,7 +182,7 @@ export function refineCosts(row: Target, market: Market, owned: boolean,
   const priced = { ...market, prices: { ...market.prices, ...settings.prices } };
   const results: RefinementCost[] = [];
   for (let step = row.from; step < row.to; step++) {
-    const energy = step === row.from ? Math.min(100,Math.max(0,settings.energy[row.index] ?? 0)) : 0;
+    const energy = step === row.from ? energyOf(row.index, settings) : 0;
     const result = solve(row.index, step, priced, remaining, energy, owned, strategy);
     steps.push(result);
     for (const g of result.goods) {
@@ -194,11 +198,38 @@ export function refineCost(row: Target, market: Market, owned: boolean,
   return refineCosts(row, market, owned, settings, strategy).at(-1)!;
 }
 
-export function compareStrategies(row: Target, market: Market, owned: boolean, settings: Refining) {
-  const none = refineCost(row, market, owned, settings, "none");
-  const always = refineCost(row, market, owned, settings, "always");
-  const mixed = refineCost(row, market, owned, settings);
-  return { none, always, mixed, best: mixed.goods[2].amount===0 ? none : mixed };
+/** Every press of one stage. Stages before it are taken the recommended way, so all three start from the same materials. */
+export function stageAttempts(row: Target, market: Market, owned: boolean, settings: Refining) {
+  const step = row.to - 1;
+  const stock = step > row.from ? refineCost({ ...row, to: step }, market, owned, settings).remaining : settings.stock;
+  const priced = { ...market, prices: { ...market.prices, ...settings.prices } };
+  const energy = step === row.from ? energyOf(row.index, settings) : 0;
+  const play = (strategy: Strategy) => {
+    const attempts: Attempt[] = [];
+    const result = solve(row.index, step, priced, stock, energy, owned, strategy, attempts);
+    const boosted = attempts.filter(a => a.boosted).length;
+    return { ...result, attempts, most: [result.stones * attempts.length, result.fusions * attempts.length, result.boost * boosted] };
+  };
+  return { best: play("best"), none: play("none"), always: play("always") };
+}
+export type StageAttempts = ReturnType<typeof stageAttempts>["best"];
+
+export type AttemptRow = { start: number; end: number; boosted: boolean; energy: number; chance: number; done: number; cost: number };
+/** Attempts as at most `limit` rows. Neighbours share a row only when they are pressed the same way. */
+export function attemptRows(attempts: Attempt[], limit: number): AttemptRow[] {
+  const alike = (a: Attempt, b: Attempt) => a.boosted === b.boosted && a.chance === b.chance;
+  for (let size = 1; ; size++) {
+    const rows: AttemptRow[] = [];
+    for (const a of attempts) {
+      const last = rows.at(-1);
+      if (last && last.end - last.start + 1 < size && alike(attempts[last.end - 1], a)) {
+        last.end = a.no;
+        last.done = a.done;
+        last.cost += a.cost;
+      } else rows.push({ start: a.no, end: a.no, boosted: a.boosted, energy: a.energy, chance: a.chance, done: a.done, cost: a.cost });
+    }
+    if (rows.length <= limit || size >= attempts.length) return rows;
+  }
 }
 
 export function bestCosts(row: Target, market: Market, owned: boolean, settings: Refining) {

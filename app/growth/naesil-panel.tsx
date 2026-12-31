@@ -33,32 +33,36 @@ export function NaesilPanel({ profile, collection, checking }: { profile: Profil
         {!!unknown.length && <span data-status="unknown"><CircleHelp size={14} />확인 불가 <b>{unknown.length}</b></span>}
         {checking && <span role="status"><LoaderCircle size={14} />원정대 확인 중</span>}
       </div>
-      {groups.map(group => <div key={group} className={s.checkGroup}>
-        <h4>{group}</h4>
-        <ul>{todo.filter(i => i.group === group).map(i => <li key={i.id}>
-          <b>{i.name}</b><span>{i.now}</span>
-          <div><strong>{i.left}</strong>{!!i.places?.length && <Places names={i.places} />}</div>
-        </li>)}</ul>
-      </div>)}
-      {!todo.length && <p>확인할 수 있는 항목은 모두 채웠습니다.</p>}
-      {!!done.length && <ul className={s.checkDone} aria-label="완료한 항목">
-        {done.map(i => <li key={i.id}><Check size={13} aria-hidden="true" />{i.name}<small>{i.now}</small></li>)}
-      </ul>}
-      {!!unknown.length && <ul className={s.checkDone} data-status="unknown" aria-label="확인할 수 없는 항목">
-        {unknown.map(i => <li key={i.id}><CircleHelp size={13} aria-hidden="true" />{i.name}<small>{i.now} · {i.left}</small></li>)}
-      </ul>}
-      {!collection && !checking && <p>수집품 정보를 받지 못해 수집 항목은 뺐습니다.</p>}
-      <details className={s.checkBasis}>
-        <summary>동료 보너스와 읽는 방법</summary>
-        <p>동료와 펫 도감은 공격력에 합쳐져 나와서, 원정대 캐릭터들의 공격력으로 합계를 거꾸로 계산합니다. 어떤 동료가 빠졌는지는 전투정보실에 없습니다.</p>
-        <p>카드 대표 효과는 보유한 카드 중 가장 강한 하나가 원정대 전체에 적용됩니다. 전투정보실에 나오지 않아 공식 전투력에서 거꾸로 읽으며, 단계별 수치는
-          <a href="https://cdn-lostark.game.onstove.com/uploadfiles/35c15406db4047128a3b30f1a4d3d107.html" target="_blank" rel="noreferrer">공식 수치표</a>를 따릅니다.</p>
-        <table><thead><tr><th>등급</th><th>인원</th><th>1레벨</th><th>50</th><th>100</th><th>150</th></tr></thead>
-          <tbody>{companions.map(c => <tr key={c.grade}><td><Grade name={c.grade} /></td><td>{c.count}명</td>
-            {c.pct.map((n, i) => <td key={i}>+{n}%</td>)}</tr>)}</tbody></table>
-        <p>동료 한 명당 캐릭터 기본 공격력이며 가장 높은 단계 하나만 적용됩니다. 표는 <a href="https://loaup.com/information/companion" target="_blank" rel="noreferrer">로아업 동료 정보</a>,
-          수집 보상은 나무위키 표를 참고했고 업데이트로 바뀔 수 있습니다.</p>
-      </details>
+      <div className={s.checksTodo}>
+        {groups.map(group => <div key={group} className={s.checkGroup}>
+          <h4>{group}</h4>
+          <ul>{todo.filter(i => i.group === group).map(i => <li key={i.id}>
+            <b>{i.name}</b><span>{i.now}</span>
+            <div><strong>{i.left}</strong>{!!i.places?.length && <Places names={i.places} />}</div>
+          </li>)}</ul>
+        </div>)}
+        {!todo.length && <p>확인할 수 있는 항목은 모두 채웠습니다.</p>}
+      </div>
+      <div className={s.checksRest}>
+        {!!done.length && <ul className={s.checkDone} aria-label="완료한 항목">
+          {done.map(i => <li key={i.id}><Check size={13} aria-hidden="true" />{i.name}<small>{i.now}</small></li>)}
+        </ul>}
+        {!!unknown.length && <ul className={s.checkDone} data-status="unknown" aria-label="확인할 수 없는 항목">
+          {unknown.map(i => <li key={i.id}><CircleHelp size={13} aria-hidden="true" />{i.name}<small>{i.now} · {i.left}</small></li>)}
+        </ul>}
+        {!collection && !checking && <p>수집품 정보를 받지 못해 수집 항목은 뺐습니다.</p>}
+        <details className={s.checkBasis}>
+          <summary>동료 보너스와 읽는 방법</summary>
+          <p>동료와 펫 도감은 공격력에 합쳐져 나와서, 원정대 캐릭터들의 공격력으로 합계를 거꾸로 계산합니다. 어떤 동료가 빠졌는지는 전투정보실에 없습니다.</p>
+          <p>카드 대표 효과는 보유한 카드 중 가장 강한 하나가 원정대 전체에 적용됩니다. 전투정보실에 나오지 않아 공식 전투력에서 거꾸로 읽으며, 단계별 수치는
+            <a href="https://cdn-lostark.game.onstove.com/uploadfiles/35c15406db4047128a3b30f1a4d3d107.html" target="_blank" rel="noreferrer">공식 수치표</a>를 따릅니다.</p>
+          <table><thead><tr><th>등급</th><th>인원</th><th>1레벨</th><th>50</th><th>100</th><th>150</th></tr></thead>
+            <tbody>{companions.map(c => <tr key={c.grade}><td><Grade name={c.grade} /></td><td>{c.count}명</td>
+              {c.pct.map((n, i) => <td key={i}>+{n}%</td>)}</tr>)}</tbody></table>
+          <p>동료 한 명당 캐릭터 기본 공격력이며 가장 높은 단계 하나만 적용됩니다. 표는 <a href="https://loaup.com/information/companion" target="_blank" rel="noreferrer">로아업 동료 정보</a>,
+            수집 보상은 나무위키 표를 참고했고 업데이트로 바뀔 수 있습니다.</p>
+        </details>
+      </div>
     </section>
   );
 }

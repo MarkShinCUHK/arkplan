@@ -87,7 +87,7 @@ export function PowerSteps({ goal, change, current, disabled, brief }: Controls 
     <button type="button" className={s.allRaids} onClick={() => setOpen(true)}>
       {typeof brief === "string" ? brief : brief ? "레이드·보상 구간 전체" : "전체 구간"}<ExternalLink size={12} className={s.popIcon} aria-hidden="true" />
     </button>
-    {open && <Modal title="입장 전투력과 보상 구간" onClose={() => setOpen(false)}>
+    {open && <Modal title="입장 전투력과 보상 구간" size="wide" onClose={() => setOpen(false)}>
       <div className={s.raidList}>
         {current !== undefined && <p>현재 전투력 <b>{power(current)}</b> · 보상 {step}단계 예상</p>}
         <section>
@@ -106,16 +106,18 @@ export function PowerSteps({ goal, change, current, disabled, brief }: Controls 
             원정대에서 보상 단계가 가장 높은 캐릭터를 따릅니다. 구간별 전투력과 수량은 커뮤니티 집계값(2026-12-30)이라 업데이트로 바뀔 수 있습니다.</p>
           <p><a href={rewardRule} target="_blank" rel="noreferrer">공식 보상 전투력 안내 <ExternalLink size={13} /></a> {rewardSources.map(x => <a key={x.url} href={x.url} target="_blank" rel="noreferrer">{x.name} <ExternalLink size={13} /></a>)}</p>
         </section>
-        {raids.map(({name, cuts}) => <section key={name}>
-          <h3><Swords size={15} />{name}</h3>
-          <div>{cuts.map((cut, i) => <button key={cut} type="button"
-            aria-label={name + " " + difficulties[i] + " " + num(cut)}
-            disabled={locked(cut)} aria-pressed={cut === active} onClick={() => pick(cut)}>
-            {difficulties[i]}<b>{num(cut)}</b>
-          </button>)}</div>
-        </section>)}
-        <p>입장 전투력은 게임에서 정한 최소값입니다. 아이템 레벨 조건은 2026-12-30 업데이트로 없어졌습니다. 파티별 모집 기준은 별도입니다.</p>
-        <a href={entrySource} target="_blank" rel="noreferrer">공식 입장 조건표 <ExternalLink size={14} /></a>
+        <div className={s.entryList}>
+          {raids.map(({name, cuts}) => <section key={name}>
+            <h3><Swords size={15} />{name}</h3>
+            <div>{cuts.map((cut, i) => <button key={cut} type="button"
+              aria-label={name + " " + difficulties[i] + " " + num(cut)}
+              disabled={locked(cut)} aria-pressed={cut === active} onClick={() => pick(cut)}>
+              {difficulties[i]}<b>{num(cut)}</b>
+            </button>)}</div>
+          </section>)}
+          <p>입장 전투력은 게임에서 정한 최소값입니다. 아이템 레벨 조건은 2026-12-30 업데이트로 없어졌습니다. 파티별 모집 기준은 별도입니다.</p>
+          <a href={entrySource} target="_blank" rel="noreferrer">공식 입장 조건표 <ExternalLink size={14} /></a>
+        </div>
       </div>
     </Modal>}
   </div>;

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { BookOpenText, ExternalLink, Gem, Hammer, LayoutGrid, ScrollText, Shirt, Sparkles, WandSparkles, X } from "lucide-react";
 import { categories, type Upgrade } from "@/lib/growth/types";
@@ -11,8 +12,9 @@ export function ModelLink() {
   </a>;
 }
 
-export function Modal({ title, onClose, children }: {
-  title: string; onClose: () => void; children: React.ReactNode;
+/** Sizes are chosen so that what is inside fits one screen without scrolling. */
+export function Modal({ title, onClose, size, children }: {
+  title: string; onClose: () => void; size?: "wide" | "full"; children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null), leaving = useRef(0);
   useEffect(() => {
@@ -29,8 +31,9 @@ export function Modal({ title, onClose, children }: {
     ref.current!.dataset.closing = "true";
     leaving.current = window.setTimeout(onClose, 150);
   }
-  return (
-    <dialog ref={ref} className={s.modal} aria-label={title} onCancel={e => { e.preventDefault(); leave(); }}
+  // Hangs on the page itself: where the button stands, its own rules would shrink the buttons in here.
+  return createPortal(
+    <dialog ref={ref} className={s.modal} data-size={size} aria-label={title} onCancel={e => { e.preventDefault(); leave(); }}
       onClick={e => { if (e.target === ref.current) leave(); }}>
       <div>
         <div className={s.between}>
@@ -39,7 +42,8 @@ export function Modal({ title, onClose, children }: {
         </div>
         {children}
       </div>
-    </dialog>
+    </dialog>,
+    document.querySelector("[data-night]") ?? document.body
   );
 }
 
