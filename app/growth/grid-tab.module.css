@@ -12,7 +12,7 @@
 .card em { padding:0 6px; border-radius:4px; background:var(--mint); color:var(--paper); font-size:12px; font-weight:650; }
 .card strong { font-size:20px; line-height:1.35; color:var(--mint); }
 .card strong.wait { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:15px; min-height:27px; }
-.wait svg,.busy svg { animation:turn 1s linear infinite; }
+.wait svg,.busy svg { animation:turn .8s linear infinite; }
 @keyframes turn { to { transform:rotate(1turn); } }
 @media(prefers-reduced-motion:reduce) { .wait svg,.busy svg { animation:none; } }
 .verdict b { color:var(--ink); }

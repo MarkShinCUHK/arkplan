@@ -14,19 +14,28 @@ export function ModelLink() {
 export function Modal({ title, onClose, children }: {
   title: string; onClose: () => void; children: React.ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement>(null), leaving = useRef(0);
   useEffect(() => {
     const node = ref.current!;
     node.showModal();
-    return () => node.close();
+    return () => {
+      clearTimeout(leaving.current);
+      node.close();
+    };
   }, []);
+  /** Fades out first. What a button inside does closes at once, because its result is what to look at. */
+  function leave() {
+    if (leaving.current) return;
+    ref.current!.dataset.closing = "true";
+    leaving.current = window.setTimeout(onClose, 150);
+  }
   return (
-    <dialog ref={ref} className={s.modal} aria-label={title} onCancel={onClose}
-      onClick={e => { if (e.target === ref.current) onClose(); }}>
+    <dialog ref={ref} className={s.modal} aria-label={title} onCancel={e => { e.preventDefault(); leave(); }}
+      onClick={e => { if (e.target === ref.current) leave(); }}>
       <div>
         <div className={s.between}>
           <h2>{title}</h2>
-          <button className={s.icon} aria-label="닫기" onClick={onClose}><X size={19} /></button>
+          <button className={s.icon} aria-label="닫기" onClick={leave}><X size={19} /></button>
         </div>
         {children}
       </div>

@@ -18,6 +18,7 @@ import { Dashboard } from "./dashboard";
 import { Opening } from "./opening";
 import { LookHome } from "./look-home";
 import { LookBar, readLook, type Look } from "./look";
+import { StrategyOpening } from "./look-e";
 import { toolList, type ToolId } from "./tools";
 import { remember } from "./recent";
 import s from "./planner.module.css";
@@ -317,7 +318,7 @@ export default function GrowthPlanner({ link, night, preview }: {
 
   const feedback = (
     <div className={s.feedback} id="name-feedback" role="status" aria-live="polite">
-      {check?.status === "checking" && <span><LoaderCircle size={15} />캐릭터 확인 중</span>}
+      {check?.status === "checking" && <span data-quiet={!!loaded || undefined}><LoaderCircle size={15} />캐릭터 확인 중</span>}
       {check?.status === "error" && <span className={s.over}>{check.message}</span>}
       {profile && profile.name !== loaded?.data.profile.name && <span className={s.verified}>
         <CircleCheck size={16} />{profile.name} · 현재 전투력 {power(profile.power)}
@@ -361,6 +362,9 @@ export default function GrowthPlanner({ link, night, preview }: {
             </button>
             <button className={s.icon} title={dark ? "라이트 모드" : "다크 모드"}
               aria-label={dark ? "라이트 모드" : "다크 모드"} onClick={() => {
+                const root = document.documentElement;
+                root.dataset.switching = "true";
+                requestAnimationFrame(() => requestAnimationFrame(() => { delete root.dataset.switching; }));
                 setDark(!dark);
                 saveTheme(!dark);
               }}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button>
@@ -433,7 +437,7 @@ export default function GrowthPlanner({ link, night, preview }: {
           {loaded ? <Dashboard key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} initialGoal={loaded.goal} compare={compare} checking={pet.checking} collection={pet.collection}
             settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" || view === "grid" ? view : "main"}
             showGrid={() => { setView("grid"); syncUrl("grid"); }} look={look} />
-            : opening ? <Opening name={opening} />
+            : opening ? look === "e" ? <StrategyOpening name={opening} /> : <Opening name={opening} />
             : view === "grid" ? <section className={s.lookup}>
               <h1>아크 그리드</h1>
               <p>보유 젬으로 전투력이 가장 높은 배치를 찾고, 젬 가공과 코어 활성화의 골드 효율을 비교합니다.</p>

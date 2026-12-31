@@ -10,7 +10,11 @@
 
 .tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tools li button { width: 100%; height: auto; min-height: 68px; padding: 12px 14px; justify-content: flex-start; gap: 12px; text-align: left; color: var(--ink); background: var(--paper); border: 1px solid var(--line); }
+.tools li button { --press: .985; }
 .tools li button > span:first-child { width: 36px; height: 36px; }
+.tools button > svg { transition: translate 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .tools button:hover > svg { translate: 3px; } }
+@media (prefers-reduced-motion: reduce) { .tools button:hover > svg { translate: none; } }
 .tools li button > span + span { flex: 1; min-width: 0; }
 .tools b { display: block; font-size: 16px; }
 .tools small { font-size: 13px; font-weight: 500; color: var(--dim); }
@@ -69,6 +73,13 @@
 .three b { font-size: 15px; color: var(--ink); }
 .three span { font-size: 13px; color: var(--dim); }
 .scouter .pair .tools { grid-template-columns: 1fr 1fr; }
+/* The search box is there at once. Only the promises under it arrive one by one. */
+.three li { animation: arrive 320ms var(--ease-out) both; }
+.three li:nth-child(2) { animation-delay: 60ms; }
+.three li:nth-child(3) { animation-delay: 130ms; }
+@keyframes arrive { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .three li { animation-name: appear; } }
+@keyframes appear { from { opacity: 0; } }
 .word.word { height: 28px; padding: 0; font-size: 13px; color: var(--dim); }
 
 @media (max-width: 1060px) {

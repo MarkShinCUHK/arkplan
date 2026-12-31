@@ -5,24 +5,26 @@ import { bestValue, freeCost, openRaids, planRoute } from "@/lib/growth/route";
 import { isProgress } from "@/lib/growth/types";
 import { Comparisons, GemsView, GridView } from "./dashboard-parts";
 import { GoalAmount, GoalModes, PowerSteps, type Goal } from "./goal";
+import { Count, Gauge } from "./gauge";
 import { Equipment } from "./look-e-board";
 import { Details, goalOf, KindIcon, limitOf, Missed, NameLink, PendingStages, PlanBar, Portrait, PowerNote, StageModes, Words } from "./look-shared";
 import { Inventory } from "./refine-controls";
-import { Ruler } from "./ruler";
 import { label, Mark, Modal, num, power } from "./shared";
 import { useBoard, type Board } from "./use-board";
 import { type DashboardView, plainKind } from "./use-dashboard";
 import { shortGold, words } from "./words";
 import s from "./look-e.module.css";
+import o from "./planner.module.css";
 import t from "./look.module.css";
 
 const budgets = [10, 50, 100, 300];
 
 /** Who it is, how far the next stop is, and the one thing to press. */
-function Hero({ d }: { d: DashboardView }) {
+function Hero({ d, arriving, arrived }: { d: DashboardView; arriving: boolean; arrived: () => void }) {
   const { p, plan, goal, target, next } = d;
   const [typing, setTyping] = useState(false);
   const stop = goalOf(d), open = openRaids(p.power), asked = !!goal[goal.mode];
+  const reached = !!stop && plan.power > p.power && plan.power >= stop.cut;
   function change(value: Goal) {
     d.changeGoal(value);
     d.setAuto(true);
@@ -34,19 +36,18 @@ function Hero({ d }: { d: DashboardView }) {
       <div>
         <h1><NameLink p={p} /></h1>
         <p>{p.server} · {p.job} · {power(p.level)}</p>
-        <strong>{power(p.power)}</strong>
+        <strong><Count value={p.power} run={arriving} /></strong>
         <PowerNote d={d} />
       </div>
     </div>
     {d.tab === "main" && <>
-      <div className={s.goal}>
-        <div className={s.say}>
-          <h2>{stop ? <>{stop.label}까지 <mark>{num(Math.ceil(stop.cut - p.power))}</mark> 남았어요</> : "모든 구간을 넘었어요"}</h2>
-          <PowerSteps current={p.power} goal={goal} change={change} brief="전체 구간" />
-          <p>{open.length ? <>지금 갈 수 있는 곳 <b>{open.map(r => r.name + " " + r.difficulty).join(" · ")}</b></> : "아직 입장할 수 있는 2부 레이드가 없어요"}</p>
-        </div>
-        <div className={s.gauge}><Ruler now={p.power} plan={plan.power} target={target} pick={aim} /></div>
+      <div className={s.say}>
+        <h2>{!stop ? "모든 구간을 넘었어요" : reached ? <>{stop.label} <em>도달 예상</em></>
+          : <>{stop.label}까지 <mark>{num(Math.ceil(stop.cut - p.power))}</mark> 남았어요</>}</h2>
+        <PowerSteps current={p.power} goal={goal} change={change} brief="전체 구간" />
+        <p>{open.length ? <>지금 갈 수 있는 곳 <b>{open.map(r => r.name + " " + r.difficulty).join(" · ")}</b></> : "아직 입장할 수 있는 2부 레이드가 없어요"}</p>
       </div>
+      <div className={s.gauge}><Gauge now={p.power} plan={plan.power} target={target} pick={aim} arriving={arriving} arrived={arrived} /></div>
       <div className={s.entry} data-open={typing || asked}>
         <div className={s.typed}>
           <GoalModes goal={goal} change={change} />
@@ -66,6 +67,21 @@ function Hero({ d }: { d: DashboardView }) {
   </section>;
 }
 
+/** While the character is read: the same band with the bar still empty, so the result fills it in place. */
+export function StrategyOpening({ name }: { name: string }) {
+  return <div className={s.view} aria-busy="true">
+    <section className={t.band + " " + s.hero}>
+      <div className={s.profile}><div className={s.face} /><div>
+        <h1>{name}</h1><p>&nbsp;</p><strong>&nbsp;</strong><span role="status">전투정보실에서 장비와 시세를 불러오고 있어요</span></div></div>
+      <div className={s.say} aria-hidden="true"><h2>&nbsp;</h2><p>&nbsp;</p></div>
+      <div className={s.gauge}><Gauge /></div>
+      <div className={s.entry} data-empty="true" />
+    </section>
+    <div className={o.opening} aria-hidden="true"><div className={s.blank}>{[0, 1, 2].map(x =>
+      <div key={x} className={o.openingRows}>{Array.from({ length: 7 }, (_, i) => <div key={i}><i /><i /><i /><i /></div>)}</div>)}</div></div>
+  </div>;
+}
+
 /** Before a goal is set: the upgrades that give the most for their gold. */
 function Best({ d, best }: { d: DashboardView; best: Line[] }) {
   const top = best.map((line, i) => ({ line, place: i + 1 })).filter(x => !d.pickedOf(x.line).length).slice(0, 3);
@@ -75,7 +91,7 @@ function Best({ d, best }: { d: DashboardView; best: Line[] }) {
     <ol>{top.map(({ line: { row: r, members }, place }) => <li key={r.id}>
       <button type="button" onClick={() => d.edit(r)} title="누르면 단계별 비용">
         <strong>{place}위</strong><Mark row={r} />
-        <span><b>{label(r)}</b><small>{d.stageLabel(r, r.from)} → {d.stageLabel(r, r.to)}{members.length > 1 && " · " + members.length + "개 중 1개"} · {shortGold(r.gold!)} G</small></span>
+        <span><b>{label(r)}</b><small>{d.stageLabel(r, r.from)} → {d.stageLabel(r, r.to)}{members.length > 1 && <i> · {members.length}개 중 1개</i>} · {shortGold(r.gold!)} G</small></span>
         <span><em>+{power(r.gain)}</em><small>점당 {num(r.efficiency!)} G</small></span>
       </button>
     </li>)}</ol>
@@ -240,6 +256,8 @@ export function StrategyResult({ d: source }: { d: DashboardView }) {
   const { goal, tab, plan, excluded, settings, prices, p } = source;
   const best = useMemo(() => bestValue(board.all.filter(l => !(l.row.kind === "core" && p.grid?.cores.length))), [board.all, p]);
   const places = useMemo(() => new Map(best.slice(0, 3).map((l, i) => [l.row.id, i + 1])), [best]);
+  // The bar fills once per search. Coming back from another menu shows it filled.
+  const [arriving, setArriving] = useState(true);
   const [before, setBefore] = useState<{ gold: number; goal: Goal; settings: typeof settings; prices: typeof prices }>();
   function restore(ids: string[]) {
     source.setExcluded(prev => prev.filter(x => !ids.includes(x)));
@@ -254,8 +272,8 @@ export function StrategyResult({ d: source }: { d: DashboardView }) {
   } };
   const diff = before && !d.customized && before.goal === goal && before.settings === settings && before.prices === prices &&
     !plan.missing && !d.unreachable && d.inverse && plan.power >= d.target! ? Math.round(plan.gold - before.gold) : null;
-  return <div className={s.view}>
-    <Hero d={d} />
+  return <div className={s.view} data-arriving={arriving || undefined}>
+    <Hero d={d} arriving={arriving} arrived={() => setArriving(false)} />
     {d.gridSeen && <GridView d={d} />}
     {tab === "gems" && <GemsView d={d} />}
     {tab === "main" ? <>

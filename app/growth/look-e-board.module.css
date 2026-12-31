@@ -58,6 +58,7 @@
 .board .add { width: var(--add); height: auto; margin-left: 5px; padding: 0; border-radius: 0; color: var(--dim); }
 .board .add:hover:not(:disabled) { background: var(--solid-hover); color: var(--on-solid); }
 .board .add[aria-pressed=true] { background: var(--solid); color: var(--on-solid); }
+.board .open { --press: .99; }
 .row[data-picked=true] { background: var(--blue); box-shadow: inset 3px 0 var(--solid); }
 .row[data-focus=true] { outline: 2px solid var(--solid); }
 .row[data-excluded] { background: var(--line); }

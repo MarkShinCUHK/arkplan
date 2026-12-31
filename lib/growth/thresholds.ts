@@ -39,6 +39,24 @@ export const entries: Threshold[] = raids.flatMap(({ name, cuts }) => cuts.map((
 export const rewardSteps: Threshold[] = rewards.slice(1).map(({ cut }, i) =>
   ({ kind: "reward" as const, label: "보상 " + (i + 2) + "단계", cut }));
 
+/** Every cut of both kinds, lowest first. */
+export const allCuts: Threshold[] = [...entries, ...rewardSteps].sort((a, b) => a.cut - b.cut);
+
+/** One cell per cut and half a cell behind the last one. */
+export const barCells = allCuts.length + .5;
+
+/**
+ * Where a combat power sits on the bar, from 0 to 1. The cuts lie from 100 to 3,400 apart, so to scale
+ * the low ones would cover each other. Every cut ends a cell of the same width instead, and only
+ * the place inside a cell follows the points.
+ */
+export function barPlace(power: number) {
+  const passed = allCuts.filter(t => t.cut <= power).length, next = allCuts[passed];
+  if (!next) return 1;
+  const from = passed ? allCuts[passed - 1].cut : 0;
+  return (passed + Math.max(0, power - from) / (next.cut - from)) / barCells;
+}
+
 /** Reward step of a combat power, from 1. The profile does not give 보상 전투력, so with the current power this is an estimate. */
 export function rewardStep(power: number) {
   return rewards.filter(r => r.cut <= power).length;

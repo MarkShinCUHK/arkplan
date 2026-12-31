@@ -164,6 +164,9 @@
 .planLine em { font-style: normal; font-weight: 700; color: var(--mint); }
 .planLine.planLine button { margin-left: auto; }
 .planSheet { position: absolute; right: 0; bottom: 100%; width: min(420px, 100%); max-height: min(70vh, 640px); overflow-y: auto; background: var(--paper); border: 1px solid var(--border); box-shadow: 0 -8px 30px #00000033; }
+.planSheet { transition: opacity 220ms var(--ease-out), translate 220ms var(--ease-out); }
+@starting-style { .planSheet { opacity: 0; translate: 0 16px; } }
+@media (prefers-reduced-motion: reduce) { @starting-style { .planSheet { translate: none; } } }
 .planSheet > section { border: 0; border-radius: 0; display: block; padding: 16px; }
 .planSheet.planSheet .closeSheet { position: absolute; top: 12px; right: 12px; z-index: 1; width: 32px; height: 32px; padding: 0; }
 .planSheet > section > div:first-of-type { padding-right: 40px; }

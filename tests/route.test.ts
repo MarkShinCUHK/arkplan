@@ -5,6 +5,7 @@ import { normalizeMarket } from "../lib/growth/market";
 import { total } from "../lib/growth/plan";
 import { candidates } from "../lib/growth/power";
 import { bestValue, climb, cutsAround, freeCost, materialReach, nextStop, openRaids, planRoute, roomFor, valueRanks } from "../lib/growth/route";
+import { allCuts, barCells, barPlace, entries, rewardSteps } from "../lib/growth/thresholds";
 import type { Profile } from "../lib/growth/types";
 
 const item = {
@@ -35,6 +36,19 @@ test("눈금에는 지금 전투력 앞뒤의 컷이 순서대로 있고 끝에�
   assert.deepEqual(around, [4400, 4750, 5700, 6100, 6900, 7500]);
   assert.equal(cutsAround(20000).length, 6);
   assert.ok(cutsAround(500).every(t => t.cut > 500));
+});
+
+test("전투력 바에는 모든 입장 컷과 보상 구간이 낮은 순서로 한 번씩 있다", () => {
+  assert.equal(allCuts.length, entries.length + rewardSteps.length);
+  assert.ok(allCuts.every((t, i) => i === 0 || t.cut > allCuts[i - 1].cut));
+});
+
+test("바에서 컷은 같은 간격으로 놓이고 전투력이 오르면 뒤로 가지 않는다", () => {
+  allCuts.forEach((t, i) => assert.ok(Math.abs(barPlace(t.cut) * barCells - (i + 1)) < .51));
+  allCuts.slice(0, -1).forEach((t, i) => assert.ok(Math.abs(barPlace(t.cut) * barCells - (i + 1)) < 1e-9));
+  for (let n = 0; n < 17000; n += 25) assert.ok(barPlace(n + 25) >= barPlace(n));
+  assert.equal(barPlace(0), 0);
+  assert.equal(barPlace(20000), 1);
 });
 
 test("가성비 순위에는 재료로 올리는 항목이 들어가지 않는다", () => {

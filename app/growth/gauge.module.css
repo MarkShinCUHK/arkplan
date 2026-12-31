@@ -1,0 +1,89 @@
+/* The bar with every cut. Only transform and opacity move, so it stays smooth while the page is still calculating. */
+.gauge { --sweep-ease: cubic-bezier(.215, .61, .355, 1); container-type: inline-size; min-width: 0; }
+.row { overflow: clip; }
+.row + .row { display: none; }
+.bar { position: relative; padding-top: 16px; }
+.gauge i { font-style: normal; }
+.track { position: relative; height: 18px; overflow: hidden; border-radius: 4px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--border); }
+.track i { position: absolute; inset: 0; transform-origin: 0 50%; }
+.fill { background: var(--solid); }
+.plan { background: var(--mint); }
+.fill, .plan, .tip { transition: transform var(--correction) var(--ease-out); }
+/* A gap at every cut turns the bar into cells to clear. */
+.cells { background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--cells) - 2px), var(--bg) 0 calc(100% / var(--cells))); }
+
+/* As wide as the bar, so moving it by a share of itself puts its left edge at the same share. */
+.tip { position: absolute; inset: 0 0 auto; height: 38px; pointer-events: none; }
+.tip::before { content: ""; position: absolute; left: -2px; top: 13px; width: 4px; height: 24px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
+.tip::after { content: ""; position: absolute; right: 100%; top: 16px; width: 90px; height: 18px; background: linear-gradient(90deg, transparent, #ffffffb3); opacity: 0; }
+.tip b { position: absolute; left: 0; top: 0; translate: -50%; font-size: 11px; line-height: 13px; font-weight: 750; white-space: nowrap; color: var(--ink); }
+
+.tip[data-side=right] b { translate: -2px; }
+.tip[data-side=left] b { translate: calc(-100% + 2px); }
+
+.cuts { display: grid; grid-template-columns: .5fr repeat(19, minmax(0, 1fr)); padding: 4px 0 2px; }
+.cuts > :first-child { grid-column-start: 2; }
+.cuts .cut {
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 0; height: auto; min-width: 0; padding: 4px 0 3px; border-radius: 5px;
+  font-size: 11px; line-height: 1.25; font-weight: 500; letter-spacing: -.04em; white-space: nowrap; color: var(--dim);
+}
+.cut::before { content: ""; position: absolute; top: -4px; left: 50%; width: 1px; height: 6px; margin-left: -1px; background: var(--border); }
+.cut b { font-size: 14px; line-height: 1.2; font-weight: 750; letter-spacing: -.02em; color: var(--ink); }
+.cut span { display: inline-flex; align-items: center; gap: 2px; }
+.cut svg { color: var(--brand); }
+.cut[data-done] b { font-weight: 600; color: var(--dim); }
+.cut[data-done]::before { background: var(--solid); }
+.cuts .cut[data-next] { background: var(--paper); box-shadow: inset 0 0 0 1px var(--border); }
+.cut[data-next] b { color: var(--brand); }
+.cuts button.cut[aria-pressed=true] { background: var(--blue); box-shadow: inset 0 0 0 1px var(--solid); color: var(--ink); }
+.cut[aria-pressed=true] b { color: var(--brand); }
+
+@container (max-width: 1060px) { .cut b { font-size: 13px; } }
+/* Two rows, each a window on its own half. */
+@container (max-width: 929px) {
+  .row + .row { display: block; }
+  .row:first-child .bar { width: calc(100% * var(--cells) / var(--row)); }
+  .row + .row .bar { width: calc(100% * var(--cells) / (var(--cells) - var(--row))); translate: calc(-100% * var(--row) / var(--cells)); }
+  .row:first-child .cut:nth-child(n + 11), .row + .row .cut:nth-child(-n + 10) { visibility: hidden; }
+  .row:not([data-here]) .bar { padding-top: 4px; }
+  .row:not([data-here]) .tip { display: none; }
+}
+/* Too narrow for the names, so every other score hangs one line lower. The heading above names the one that is picked. */
+@container (max-width: 500px) {
+  .track { height: 16px; }
+  .cuts .cut { display: flex; flex-direction: row-reverse; justify-content: center; align-items: center; gap: 1px; padding: 4px 0 15px; }
+  .cuts .cut:nth-child(even) { padding: 18px 0 1px; }
+  .cut:nth-child(even)::before { height: 20px; }
+  .cut span i, .cut span:not(:has(svg)) { display: none; }
+  .row + .row .cut:nth-child(11) { justify-content: flex-end; }
+  .row:first-child .cut:nth-child(10), .row + .row .cut:last-child { justify-content: flex-start; }
+  /* The cells are narrower than the scores here, so a picked one is marked on the score itself. */
+  .cuts .cut.cut:is([data-next], [aria-pressed=true]) { background: none; box-shadow: none; z-index: 1; }
+  .cut:is([data-next], [aria-pressed=true]) b { padding: 0 3px; border-radius: 3px; background: var(--paper); box-shadow: 0 0 0 1px var(--border); }
+  .cut[aria-pressed=true] b { background: var(--blue); box-shadow: 0 0 0 1px var(--solid); }
+}
+
+/* ---------- After a search ---------- */
+/* The bar leads. What it passes lights up as it gets there, and the next stop answers when it settles. */
+.gauge[data-arriving] :is(.fill, .plan) { animation: fill var(--sweep) var(--sweep-ease) both; }
+.gauge[data-arriving] .tip { animation: travel var(--sweep) var(--sweep-ease) both; }
+.gauge[data-arriving] .tip::after { animation: streak var(--sweep) ease-out both; }
+.gauge[data-arriving] .cut[data-done] { animation: light 260ms var(--ease-out) both; }
+.gauge[data-arriving] .cut[data-next] { animation: answer 320ms var(--ease-out) calc(var(--sweep) - 330ms) both; }
+@keyframes fill { from { transform: scaleX(0); } }
+@keyframes travel { from { transform: translateX(0); } }
+@keyframes streak { 0%, 100% { opacity: 0; } 15%, 45% { opacity: 1; } }
+@keyframes light { from { opacity: .3; } }
+@keyframes answer { from { scale: 1; } 45% { scale: 1.08; } }
+
+/* While the character is being read a light runs along the empty bar. */
+.gauge[data-waiting] .fill { transform: none !important; width: 22%; background: linear-gradient(90deg, transparent, var(--solid), transparent); opacity: .7; animation: scan 1.1s cubic-bezier(.77, 0, .175, 1) infinite; }
+@keyframes scan { from { translate: -100%; } to { translate: 460%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fill, .plan, .tip { transition: none; }
+  .gauge[data-arriving] :is(.fill, .plan, .tip) { animation: appear 300ms ease both; }
+  .gauge[data-arriving] .cut:is([data-done], [data-next]), .gauge[data-arriving] .tip::after { animation: none; }
+  .gauge[data-waiting] .fill { width: auto; opacity: .3; animation: none; }
+}
+@keyframes appear { from { opacity: 0; } }
