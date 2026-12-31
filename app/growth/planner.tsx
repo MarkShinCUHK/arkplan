@@ -16,7 +16,6 @@ import { Polish } from "./polish";
 import type { Snapshot } from "@/lib/growth/types";
 import { Dashboard } from "./dashboard";
 import { Opening } from "./opening";
-import { Logo } from "./logo";
 import { LookHome } from "./look-home";
 import { LookBar, readLook, type Look } from "./look";
 import { StrategyOpening } from "./look-e";
@@ -352,7 +351,7 @@ export default function GrowthPlanner({ link, night, preview }: {
       <header className={s.header}>
         <div className={s.shell}>
           <button className={s.brand} onClick={goHome} aria-label="로테크 홈">
-            <Logo />로테크
+            로테크
           </button>
           {loaded && searchForm}
           <nav>
