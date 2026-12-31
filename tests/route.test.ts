@@ -4,7 +4,7 @@ import { allTargets, type Comparison } from "../lib/growth/cost";
 import { normalizeMarket } from "../lib/growth/market";
 import { total } from "../lib/growth/plan";
 import { candidates } from "../lib/growth/power";
-import { climb, cutsAround, materialReach, nextStop, openRaids, planRoute, roomFor, valueRanks } from "../lib/growth/route";
+import { bestValue, climb, cutsAround, freeCost, materialReach, nextStop, openRaids, planRoute, roomFor, valueRanks } from "../lib/growth/route";
 import type { Profile } from "../lib/growth/types";
 
 const item = {
@@ -85,4 +85,31 @@ test("공략판은 보석 개수와 누적 전투력을 반영하고 재료 배�
   assert.deepEqual(planRoute(p, lines, true).map(r => r.gold), [2000, 2700]);
   const missing = { ...gear, gold: null, efficiency: null };
   assert.equal(planRoute(p, [{ row: missing, members: [missing] }, lines[0]], true)[1].gold, null);
+});
+
+test("올리는 순서의 단계별 골드와 상승량을 더하면 계획 합계가 된다", () => {
+  const rows = groups.map(g => g[0]).filter(r => r.kind === "refine").map((r, i) => ({ ...r, gold: 1000 * (i + 1), value: 1000 * (i + 1), efficiency: 1000 * (i + 1) / r.gain }));
+  const lines = rows.map(row => ({ row, members: [row] }));
+  const steps = planRoute(profile, lines, false), sum = total(profile, rows);
+  assert.ok(steps.length > 1);
+  assert.equal(steps.reduce((n, s) => n + s.cost!, 0), sum.gold);
+  assert.equal(steps.at(-1)!.gold, sum.gold);
+  assert.ok(Math.abs(steps.reduce((n, s) => n + s.gain, 0) - (sum.power - profile.power)) < .005 * steps.length + 1e-6);
+});
+
+test("골드 대비 이득 목록은 재료로 올리는 항목과 시세를 모르는 항목을 빼고 1점당 골드가 적은 순이다", () => {
+  const line = (id: string, kind: Comparison["kind"], efficiency: number | null, gain = 1) => {
+    const row = { ...groups[0][0], id, kind, efficiency, gain };
+    return { row, members: [row] };
+  };
+  const best = bestValue([line("a", "refine", 300), line("b", "slot", 1), line("c", "gem", 200), line("d", "book", null), line("e", "refine", 5, 0), line("f", "polish", 2)]);
+  assert.deepEqual(best.map(l => l.row.id), ["c", "a"]);
+});
+
+test("고정한 것 없이 계산한 비용은 비싼 항목을 고정한 계획보다 크지 않고 닿지 못하면 없다", () => {
+  const rows = groups.map(g => g[0]).filter(r => r.kind === "refine").map((r, i) => ({ ...r, gold: 1000 * (i + 1), value: 1000 * (i + 1), efficiency: 1000 * (i + 1) / r.gain }));
+  const target = profile.power + .01, free = freeCost(profile, rows, target)!;
+  assert.equal(free, 1000);
+  assert.ok(free <= total(profile, [rows.at(-1)!]).gold);
+  assert.equal(freeCost(profile, rows, 99999), null);
 });

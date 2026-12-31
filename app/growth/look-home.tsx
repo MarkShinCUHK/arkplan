@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ChevronRight, CircleAlert, Coins, Flag } from "lucide-react";
 import type { Look } from "./look";
 import { KindIcon, Recent, Words } from "./look-shared";
-import { Ruler } from "./look-a";
+import { Ruler } from "./ruler";
 import { toolList, type ToolId } from "./tools";
 import { entries, raids, difficulties } from "@/lib/growth/thresholds";
 import { num } from "./shared";
@@ -55,6 +55,40 @@ function GuideHome({ search, feedback, open, tool, accuracy }: Props) {
   </div>;
 }
 
+const promises = [
+  { Icon: Flag, title: "지금 갈 수 있는 레이드", text: "다음 레이드까지 얼마나 남았는지" },
+  { Icon: Coins, title: "가장 싸게 올리는 순서", text: "무엇을 몇 단계까지, 골드는 얼마인지" },
+  { Icon: CircleAlert, title: "놓치고 있던 것", text: "원정대에서 아직 덜 채운 항목" }
+];
+
+function Cuts() {
+  return <table className={c.cuts}>
+    <thead><tr><th />{difficulties.map(x => <th key={x}>{x}</th>)}</tr></thead>
+    <tbody>{raids.map(r => <tr key={r.name}><th>{r.name}</th>{difficulties.map((x, i) =>
+      <td key={x} data-top={r.cuts[i] === entries[entries.length - 1].cut}>{r.cuts[i] ? num(r.cuts[i]) : "-"}</td>)}</tr>)}</tbody>
+  </table>;
+}
+
+/** The question first, then what the answer will hold, over the same scale the result opens with. */
+function StrategyHome({ search, feedback, open, tool, accuracy }: Props) {
+  return <div className={c.scouter}>
+    <section className={t.band + " " + c.stage + " " + c.strategy}>
+      <h1>내 전투력, 어디까지 갈 수 있을까</h1>
+      <div className={c.big}>{search}{feedback}</div>
+      <ul className={c.three}>{promises.map(({ Icon, title, text }) => <li key={title}><Icon size={19} /><b>{title}</b><span>{text}</span></li>)}</ul>
+    </section>
+    <Recent open={open} />
+    <div className={c.pair}>
+      <section>
+        <div className={c.titleRow}><h2>캐릭터 없이 쓰는 계산기</h2><Words className={c.word} /></div>
+        <Tools tool={tool} plain />
+      </section>
+      <section><h2>레이드 입장 전투력</h2><Cuts /></section>
+    </div>
+    <Accuracy accuracy={accuracy} />
+  </div>;
+}
+
 function BoardHome({ search, feedback, open, tool, accuracy }: Props) {
   return <div className={c.board}>
     <section className={c.field}>
@@ -66,11 +100,7 @@ function BoardHome({ search, feedback, open, tool, accuracy }: Props) {
       <section><h2>캐릭터 없이 쓰는 계산기</h2><Tools tool={tool} plain /></section>
       <section>
         <h2>레이드 입장 전투력</h2>
-        <table className={c.cuts}>
-          <thead><tr><th />{difficulties.map(x => <th key={x}>{x}</th>)}</tr></thead>
-          <tbody>{raids.map(r => <tr key={r.name}><th>{r.name}</th>{difficulties.map((x, i) =>
-            <td key={x} data-top={r.cuts[i] === entries[entries.length - 1].cut}>{r.cuts[i] ? num(r.cuts[i]) : "-"}</td>)}</tr>)}</tbody>
-        </table>
+        <Cuts />
         <div className={c.wordsRow}><Words /></div>
       </section>
     </div>
@@ -79,6 +109,7 @@ function BoardHome({ search, feedback, open, tool, accuracy }: Props) {
 }
 
 export function LookHome({ look, ...props }: Props & { look: Look }) {
-  if (look === "a" || look === "d" || look === "e") return <ScouterHome {...props} />;
+  if (look === "e") return <StrategyHome {...props} />;
+  if (look === "a" || look === "d") return <ScouterHome {...props} />;
   return look === "b" ? <GuideHome {...props} /> : <BoardHome {...props} />;
 }

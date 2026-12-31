@@ -157,7 +157,7 @@
 }
 .stepThumb {
   position: absolute; top: 2px; left: 2px; width: calc((100% - 4px) / 3); height: calc(100% - 4px);
-  border-radius: 999px; background: var(--solid);
+  border-radius: 999px; background: var(--thumb, var(--solid));
   transform: translateX(calc(var(--step-idx, 0) * 100%));
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
@@ -168,7 +168,7 @@
 }
 .app .stepSwitch button:hover:not(:disabled) { background: transparent; color: var(--ink); }
 .app .stepSwitch button[aria-pressed=true],
-.app .stepSwitch button[aria-pressed=true]:hover:not(:disabled) { color: var(--on-solid); background: transparent; }
+.app .stepSwitch button[aria-pressed=true]:hover:not(:disabled) { color: var(--on-thumb, var(--on-solid)); background: transparent; }
 .stageControls .primary { height: 34px; font-size: 13px; padding: 0 12px; gap: 4px; white-space: nowrap; border-radius: 999px; }
 .stageControls .primary:disabled {
   background: var(--soft); color: var(--dim); border: 1px solid var(--line); padding: 0 11px; opacity: 1;
@@ -612,6 +612,18 @@ footer.foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--l
 .plot .dot[data-kind=book] { background: #8254bb; }
 .plot .dot[data-kind=gem] { background: #008467; }
 .plot .dot[data-kind=phase] { background: #be6322; }
+.clearChart strong small { margin-left: 10px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.key { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.key li { display: inline-flex; align-items: center; gap: 6px; }
+.key i { width: 11px; height: 11px; border-radius: 50%; }
+:is(.key i, .clearChart .plot .dot)[data-kind=refine] { background: var(--k-refine); }
+:is(.key i, .clearChart .plot .dot)[data-kind=phase] { background: var(--k-phase); }
+:is(.key i, .clearChart .plot .dot)[data-kind=gem] { background: var(--k-gem); }
+:is(.key i, .clearChart .plot .dot)[data-kind=book] { background: var(--k-book); }
+:is(.key i, .clearChart .plot .dot)[data-kind=avatar] { background: var(--k-avatar); }
+:is(.key i, .clearChart .plot .dot)[data-kind=core] { background: var(--k-core); }
+.clearChart .plot .dot { color: var(--on-kind); }
+.clearChart .dot small { position: absolute; left: calc(100% + 5px); white-space: nowrap; font-size: 12px; font-weight: 650; color: var(--ink); pointer-events: none; }
 .plot .dot[aria-pressed=true] { outline: 2px solid var(--ink); z-index: 2; }
 .graphItems { border-top: 1px solid var(--line); padding-top: 8px; }
 .graphItems button { display: flex; width: 100%; gap: 12px; height: auto; min-height: 36px; text-align: left; }

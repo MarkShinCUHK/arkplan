@@ -1,0 +1,43 @@
+/* Ruler: raids above the line, rewards below it. */
+.ruler { container-type: inline-size; grid-column: 1 / -1; position: relative; height: 116px; margin-top: 8px; }
+.scale {
+  position: absolute; inset: 52px 0 auto; height: 14px; overflow: hidden; background: var(--soft);
+  border-block: 1px solid var(--border);
+}
+.scale::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px 1.25%); opacity: .55; }
+.filled { position: absolute; inset: 0 auto 0 0; width: var(--at); background: var(--solid); }
+.ruler .cut {
+  position: absolute; left: var(--at); transform: translateX(-50%); height: 44px; padding: 0 4px; display: grid; align-content: center; justify-items: center;
+  gap: 0; font-size: 12px; line-height: 1.35; color: var(--dim); font-weight: 500; white-space: nowrap;
+}
+/* A version can draw the cuts still ahead as buttons by giving these two colours. */
+.ruler button.cut { background: var(--cut-paper, transparent); box-shadow: inset 0 0 0 1px var(--cut-line, transparent); }
+.ruler .cut[data-kind=entry] { top: 0; }
+.ruler .cut[data-kind=reward] { top: 74px; }
+.cut::after { content: ""; position: absolute; left: 50%; width: 1px; height: 30px; background: var(--ink); opacity: .6; }
+.cut[data-kind=entry]::after { top: 38px; }
+.cut[data-kind=reward]::after { bottom: 38px; }
+.cut span { display: inline-flex; align-items: center; gap: 4px; }
+.cut b { font-size: 15px; color: var(--ink); }
+.cut[data-done=true] b { color: var(--dim); }
+@container (min-width: 1000.1px) {
+  .cut:not([data-room~=wide]) :is(span, b) { display: none; }
+  .ruler button.cut:not([data-room~=wide]) { background: none; box-shadow: none; }
+}
+@container (max-width: 1000px) and (min-width: 600.1px) {
+  .cut:not([data-room~=middle]) :is(span, b) { display: none; }
+  .ruler button.cut:not([data-room~=middle]) { background: none; box-shadow: none; }
+}
+@container (max-width: 600px) {
+  .cut:is(:not([data-room~=small]), [data-kind=reward]) :is(span, b) { display: none; }
+  .ruler button.cut:is(:not([data-room~=small]), [data-kind=reward]) { background: none; box-shadow: none; }
+  .cut span svg { display: none; }
+}
+.ruler button.cut:hover:not(:disabled), .ruler button.cut[aria-pressed=true] { background: var(--blue); color: var(--ink); }
+.ruler button.cut[aria-pressed=true] b { color: var(--brand); }
+.needle { position: absolute; left: var(--at); top: 46px; width: 4px; height: 26px; margin-left: -2px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
+.needle[data-plan=true] { background: var(--bg); outline: 2px solid var(--mint); box-shadow: none; }
+@container (max-width: 700px) { .cut span svg { display: none; } }
+@media (max-width: 640px) {
+  .ruler { height: 72px; margin-top: 2px; }
+}

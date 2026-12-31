@@ -1,6 +1,6 @@
 import type { Comparison } from "./cost";
 import type { Line } from "./gem-groups";
-import { total } from "./plan";
+import { powerPlanner, total } from "./plan";
 import { difficulties, entries, raids, rewardSteps, type Threshold } from "./thresholds";
 import { isProgress, type Profile } from "./types";
 
@@ -55,16 +55,32 @@ export function climb(p: Profile, rows: Comparison[]) {
   return rows.map((_, i) => total(p, rows.slice(0, i + 1)).power);
 }
 
-/** A grouped gem step spends every stone in that line. Preserve the allocation order
- * when two pieces may draw from the same inventory. */
+/** Upgrades with a gold price, the least gold per point first. A line of equal gems takes one place. */
+export function bestValue(lines: Line[]) {
+  return lines.filter(({ row }) => !isProgress(row.kind) && row.efficiency !== null && row.gain > 0)
+    .sort((a, b) => a.row.efficiency! - b.row.efficiency!);
+}
+
+/** The plan as steps to follow. A grouped gem step spends every stone in that line. Preserve the
+ * allocation order when two pieces may draw from the same inventory.
+ * cost and gain belong to the step, power and gold are the totals once it is done. */
 export function planRoute(p: Profile, lines: Line[], hasInventory: boolean) {
   const ordered = [...lines];
   const costPerPoint = (r: Comparison) => isProgress(r.kind) ? Infinity : r.efficiency ?? Infinity;
   if (!hasInventory) ordered.sort((a, b) => costPerPoint(a.row) - costPerPoint(b.row));
   const applied: Comparison[] = [];
+  let before = p.power;
   return ordered.map(line => {
     applied.push(...line.members);
-    const after = total(p, applied);
-    return { line, power: after.power, gold: after.missing ? null : after.gold };
+    const after = total(p, applied), gain = Math.round((after.power - before) * 100) / 100;
+    before = after.power;
+    return { line, gain, cost: line.row.gold === null ? null : line.row.gold * line.members.length,
+      power: after.power, gold: after.missing ? null : after.gold };
   });
+}
+
+/** What the target costs when nothing is fixed by hand. Compared with a plan built around picked items, it shows what they add. */
+export function freeCost(p: Profile, rows: Comparison[], target: number) {
+  const best = powerPlanner(p, rows, [])?.cheapest(target);
+  return best ? total(p, best).gold : null;
 }

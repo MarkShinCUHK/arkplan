@@ -82,8 +82,6 @@
   .bar.bar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 4px; gap: 0; }
   .bar.bar > span { display: none; }
   .bar.bar button { height: 40px; padding: 0 2px; min-width: 0; white-space: normal; font-size: 12px; line-height: 1.25; }
-  .e.e [id="tools"][data-dashboard=true] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .e.e [id="tools"][data-dashboard=true] button { padding: 0 2px; font-size: 13px; height: 36px; }
 }
 .a.a > header { background: #141210; border-color: #3a342e; }
 .a [id="tools"][data-dashboard=true] {

@@ -16,7 +16,7 @@ import { Scatter } from "./scatter";
 import { RosterGems } from "./roster-gems";
 import { ArkGridGemPanel, NaesilPanel } from "./naesil-panel";
 import { GridTab } from "./grid-tab";
-import { shortKind, type DashboardView, type Filter, type Sort } from "./use-dashboard";
+import { type DashboardView, type Filter, type Sort } from "./use-dashboard";
 import s from "./planner.module.css";
 
 const filters = { all: "전체", gold: "골드", progress: "내실" };
@@ -168,7 +168,7 @@ export function Comparisons({ d, separateViews }: { d: DashboardView; separateVi
             {stageModes.map(item => (
               <button key={item.id} type="button" title={item.title} aria-pressed={mode === item.id}
                 onClick={() => { setMode(item.id); setTargets({}); setFocus(""); }}>
-                {item.text}
+                {separateViews ? item.plain : item.text}
               </button>
             ))}
           </div>
@@ -182,7 +182,7 @@ export function Comparisons({ d, separateViews }: { d: DashboardView; separateVi
           <select aria-label="분류 선택" value={kind} onChange={e => setKind(e.target.value as Kind | "")}>
             <option value="">전체 분류</option>
             {(Object.keys(categories) as Kind[]).filter(k => filter === "all" || isProgress(k) === (filter === "progress"))
-              .map(k => <option key={k} value={k}>{shortKind[k]}</option>)}
+              .map(k => <option key={k} value={k}>{d.kinds[k]}</option>)}
           </select>
         </div>
         {filter !== "progress" &&
@@ -212,13 +212,13 @@ export function Comparisons({ d, separateViews }: { d: DashboardView; separateVi
       </div>
 
       {!list.length && !gridVisible ? <div className={s.empty}>조건에 맞는 항목이 없습니다.</div>
-        : chart ? <Scatter rows={lines.map(l => l.row)} reveal={reveal} />
+        : chart ? <Scatter rows={lines.map(l => l.row)} reveal={reveal} clear={separateViews} />
         : <>
           <div className={s.tableWrap}>
             <table className={s.table}>
               <thead><tr>
                 <th>항목</th><th>단계</th>
-                {heading("gain", "전투력 상승")}{heading("gold", "추가 골드")}{heading("efficiency", "1당 골드")}
+                {heading("gain", "전투력 상승")}{heading("gold", "추가 골드")}{heading("efficiency", separateViews ? "1점당 골드" : "1당 골드")}
                 <th>담기</th>
               </tr></thead>
               <tbody>

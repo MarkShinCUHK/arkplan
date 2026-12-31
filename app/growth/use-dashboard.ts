@@ -21,6 +21,8 @@ export const shortKind: Record<Kind, string> = {
   polish: "연마", slot: "각인 슬롯", core: "아크 그리드", avatar: "아바타",
   refine: "재련", phase: "마력 주입", book: "유각", gem: "보석"
 };
+/** Names for a reader who has not met the short ones. */
+export const plainKind: Record<Kind, string> = { ...shortKind, book: "각인서" };
 
 export function formatStage(p: Snapshot["profile"], row: Pick<Comparison, "kind" | "index">, stage: number) {
   if (row.kind === "core") {
@@ -69,9 +71,12 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
   // A and B group every upgrade themselves. C can still open the old table with its filter.
   const filter = look === "a" || look === "b" ? "all" : listFilter;
   const [kind, setKind] = useState<Kind | "">("");
-  const [sort, setSort] = useState<Sort>("gain");
+  // E opens the table by gold per point, cheapest first, until the reader sorts it.
+  const [sorted, setSort] = useState<Sort>();
+  const sort = sorted ?? (look === "e" ? "efficiency" : "gain");
   const [planFirst, setPlanFirst] = useState(true);
-  const [asc, setAsc] = useState(false);
+  const [ascending, setAsc] = useState<boolean>();
+  const asc = ascending ?? look === "e";
   const [owned, setOwned] = useState(false);
   const [reuse, setReuse] = useState(false);
   const [replaceBound, setReplaceBound] = useState(false);
@@ -156,10 +161,10 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
     .map(r => preview.find(item => item.id === r.id) ?? r)
     .sort((a, b) => b.gain - a.gain);
   const gemLines = groupGems(p, gemRows), chosenLines = groupGems(p, chosen);
-  const stageModes: { id: StageMode; text: string; title: string }[] = [
-    { id: "best", text: budget ? "예산" : "추천", title: budget ? "예산 기준 추천 단계" : "추천 단계" },
-    { id: "step", text: "+1단계", title: "현재보다 한 단계 위" },
-    { id: "max", text: "최대", title: "최대 단계" }
+  const stageModes: { id: StageMode; text: string; plain: string; title: string }[] = [
+    { id: "best", text: budget ? "예산" : "추천", plain: budget ? "예산 안에서" : "추천 단계", title: budget ? "예산 기준 추천 단계" : "추천 단계" },
+    { id: "step", text: "+1단계", plain: "한 단계만", title: "현재보다 한 단계 위" },
+    { id: "max", text: "최대", plain: "끝까지", title: "최대 단계" }
   ];
   const modeIdx = Math.max(0, stageModes.findIndex(m => m.id === mode));
   const gridVisible=!!p.grid?.cores.length && filter!=="progress" && (!kind || kind==="core") && !chart;
@@ -173,8 +178,9 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
   const bound = p.gems.filter(g=>g.source==="character");
   const free = p.rosterSlots?.filter(l=>l===0).length ?? 0;
   const shared = p.gems.length-bound.length;
+  const kinds = look === "e" ? plainKind : shortKind;
   function category(row: Comparison) {
-    if (row.kind!=="gem") return shortKind[row.kind];
+    if (row.kind!=="gem") return kinds[row.kind];
     return p.gems.find(g=>g.id===row.index)?.source==="character" ? "귀속 교체" : "원정대 보석";
   }
   function stageLabel(r: Comparison, stage: number) {
@@ -189,7 +195,8 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
     setTouched(true);
     setPlanFirst(true);
     if (auto || goal.mode !== next.mode) resetStages();
-    if (goal.mode !== next.mode) setAuto(true);
+    // Clearing the plan turns the search off. In the new looks a goal typed after that starts it again.
+    if (fresh || goal.mode !== next.mode) setAuto(true);
   }
 
   function resetStages() {
@@ -270,7 +277,7 @@ export function useDashboard({ data, initialGoal, compare, showPolish, settings,
     editSettings, editingPaths, bound, free, shared, category, stageLabel, best, top, changeGoal, resetStages,
     edit, clearStage, pin, toggle, pickedOf, aim, applyPath, setPrice, reset, reveal, data, settings, update, compare,
     showPolish, showGrid, tab, checking, collection, initialGoal,
-    fresh, next, ranks, look
+    fresh, next, ranks, look, kinds
   };
 }
 

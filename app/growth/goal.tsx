@@ -55,8 +55,8 @@ export function GoalAmount({ goal, change, disabled, entry, current }: Controls 
 
 const common = entries.filter(t => t.cut === 4400 || t.cut === 5700).concat(rewardSteps.filter(t => t.cut === 4750));
 
-/** brief leaves only the button for the full table, where the cuts themselves are already drawn. */
-export function PowerSteps({ goal, change, current, disabled, brief }: Controls & { current?: number; brief?: boolean }) {
+/** brief leaves only the button for the full table, where the cuts themselves are already drawn. A text names the button. */
+export function PowerSteps({ goal, change, current, disabled, brief }: Controls & { current?: number; brief?: boolean | string }) {
   const [open, setOpen] = useState(false);
   const active = goal.mode === "target" && !belowCurrent(goal, current) ? Number(goal.target) : 0;
   const locked = (cut: number) => disabled || (current !== undefined && cut < current);
@@ -85,7 +85,7 @@ export function PowerSteps({ goal, change, current, disabled, brief }: Controls 
         </button>)}
     </div>}
     <button type="button" className={s.allRaids} onClick={() => setOpen(true)}>
-      {brief ? "레이드·보상 구간 전체" : "전체 구간"}<ExternalLink size={12} className={s.popIcon} aria-hidden="true" />
+      {typeof brief === "string" ? brief : brief ? "레이드·보상 구간 전체" : "전체 구간"}<ExternalLink size={12} className={s.popIcon} aria-hidden="true" />
     </button>
     {open && <Modal title="입장 전투력과 보상 구간" onClose={() => setOpen(false)}>
       <div className={s.raidList}>
