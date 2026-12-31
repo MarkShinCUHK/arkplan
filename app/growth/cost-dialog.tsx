@@ -30,7 +30,7 @@ export function CostDialog({ row, close, change, paths, span, apply, limit, comp
       <div className={many ? s.beside : undefined}>
         <div>
           {many && <div className={s.ladder}>
-            <div><b>단계</b><b>오르는 전투력</b><b>드는 골드</b><b>여기까지</b><b>담기</b></div>
+            <div><b>단계</b><b>오르는 전투력</b><b>{row.kind === "phase" ? "평균 비용" : "비용"}</b><b>누적 비용</b><b>담기</b></div>
             {paths.map((path, i) => <button key={path.to} className={f.span} aria-label={label(path) + " " + formatStage(data.profile, path, path.to) + "까지 계획에 담기"}
               title={formatStage(data.profile, path, path.to) + "까지 계획에 담기"} aria-pressed={!span && (before(i) || i === 0) ? path.to <= row.to : path.to === row.to} data-span={inSpan(span, path.to) || undefined} onClick={() => apply(path)}>
               <span>{formatStage(data.profile, path, before(i)?.to ?? path.from)} → {formatStage(data.profile, path, path.to)}</span>

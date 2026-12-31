@@ -94,7 +94,7 @@ export function StageList({ rows, picked, span, pick, limit = Infinity }: {
   }, []);
   const gains = rows.some(r => r.gain !== undefined);
   return <div ref={list} className={f.stages} data-gains={gains} style={rowCount(rows.length)} role="group" aria-label="단계 고르기">
-    <div><span>단계</span>{gains && <span>전투력</span>}<span>드는 골드</span><span>여기까지</span></div>
+    <div><span>단계</span>{gains && <span>전투력</span>}<span>평균 비용</span><span>누적 비용</span></div>
     {rows.map(r => <button key={r.to} type="button" aria-pressed={r.to === picked} data-span={inSpan(span, r.to) || undefined} onClick={() => pick(r.to)}>
       <span>{r.to - 1} → {r.to}</span>
       {gains && <span className={f.up}>+{power(r.gain ?? 0)}</span>}

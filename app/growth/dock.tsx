@@ -61,7 +61,7 @@ function Steps({ d, steps, joined, drop, added }: { d: DashboardView; steps: Rou
     if (box && row && getComputedStyle(box).overflowY === "auto") box.scrollTop = Math.max(0, row.offsetTop + row.offsetHeight - box.clientHeight);
   }, [added, steps]);
   return <section ref={list} aria-label={d.optimizing ? "올리는 순서" : "담은 것"}>
-    <header aria-hidden="true"><span>{d.optimizing ? "올리는 순서" : "담은 것"} <small>{joined ? "이어지는 단계를 합쳐" : "한 단계씩"} {shown.length}번</small></span><span>드는 골드</span><span>오르는 전투력</span><span>여기까지 골드</span><span>여기까지 전투력</span></header>
+    <header aria-hidden="true"><span>{d.optimizing ? "올리는 순서" : "담은 것"} <small>{joined ? "이어지는 단계를 합쳐" : "한 단계씩"} {shown.length}번</small></span><span>평균 비용</span><span>오르는 전투력</span><span>누적 비용</span><span>여기까지 전투력</span></header>
     <ol>{shown.map(step => {
       const { line: { row, members }, power: after, gold, cost, gain, back } = step, name = label(row);
       return <li key={row.id + ":" + row.from} data-id={row.id}>
@@ -70,7 +70,7 @@ function Steps({ d, steps, joined, drop, added }: { d: DashboardView; steps: Rou
           <span><b>{name}{members.length > 1 && " × " + members.length}</b>
             <small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{d.optimizing && members.some(m => d.pinned[m.id] !== undefined) && " · 직접 담음"}</small></span>
           <strong>{costText(cost, row)}</strong><em>+{power(gain)}</em>
-          <span data-lead="여기까지 ">{gold === null ? "가격 미확인" : num(gold) + " G"}</span><span>{power(after)}</span>
+          <span data-lead="누적 ">{gold === null ? "가격 미확인" : num(gold) + " G"}</span><span>{power(after)}</span>
         </button>
         <button type="button" aria-label={name + " " + d.stageLabel(row, row.from) + "에서 " + d.stageLabel(row, row.to) + (back === undefined ? " 순서에서 빼기" : "부터 순서에서 빼기")} title={back === undefined ? "계획에서 빼기" : "여기부터 빼기"} onClick={() => drop(step)}><X size={16} /></button>
       </li>;
@@ -85,7 +85,7 @@ function Steps({ d, steps, joined, drop, added }: { d: DashboardView; steps: Rou
 function Ranking({ d, ahead, joined, open, planned, add }: { d: DashboardView; ahead: Line[]; joined: boolean; open: boolean; planned: boolean; add: (line: Line) => void }) {
   const lines = useMemo(() => joined ? joinAhead(ahead) : ahead, [joined, ahead]);
   return <section aria-label="골드 대비 이득 순위" data-pick="true">
-    <header aria-hidden="true"><span>{planned ? "더 올릴 수 있는 것" : "골드 대비 이득 순위"} <small>{planned ? "골드 대비 이득이 큰 순" : joined ? "이어지는 단계를 합쳐" : "한 단계씩"} {lines.length}가지</small></span><span>드는 골드</span><span>오르는 전투력</span><span>1점당</span><span /></header>
+    <header aria-hidden="true"><span>{planned ? "더 올릴 수 있는 것" : "골드 대비 이득 순위"} <small>{planned ? "골드 대비 이득이 큰 순" : joined ? "이어지는 단계를 합쳐" : "한 단계씩"} {lines.length}가지</small></span><span>평균 비용</span><span>오르는 전투력</span><span>1점당</span><span /></header>
     <ol>{(open ? lines : lines.slice(0, 30)).map(line => { const { row, members } = line; return <li key={row.id + ":" + row.to}>
       <button type="button" onClick={() => d.edit(row, d.selected.has(row.id), row)}>
         <Mark row={row} />
