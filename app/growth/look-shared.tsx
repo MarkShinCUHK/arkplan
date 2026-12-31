@@ -48,7 +48,7 @@ export function goalOf({ p, target, next, auto }: DashboardView) {
 
 /** Why a target is out of reach: items the reader took out of the plan lower the limit, not only gold. */
 export function limitOf({ excluded }: DashboardView) {
-  return excluded.length ? "뺀 항목 없이는" : "골드만으로는";
+  return excluded.length ? "뺀 항목을 빼고는" : "골드만으로는";
 }
 
 /** What the button beside the stop says once the plan for it was looked for. */
@@ -63,7 +63,7 @@ export function FoundPlan({ d }: { d: DashboardView }) {
 export function PowerNote({ d }: { d: DashboardView }) {
   const { p, model, checking } = d;
   return <span role="status">
-    {p.recorded ? <>지금 장비로 계산한 값 · {p.recorded.changed.join("·")} 바꾸기 전 공식 기록 {power(p.recorded.power)}{p.recorded.fitted && " (추정)"}</>
+    {p.recorded ? <>지금 장비로 계산한 값{p.recorded.fitted && " (추정)"} · 공식 기록 {power(p.recorded.power)}은 {p.recorded.changed.join("·")} 바꾸기 전</>
       : "공식 전투정보실 기록"}
     {!model && " · 상승량은 기존 추정식"}
     {checking && " · 원정대 확인 중"}
@@ -91,7 +91,7 @@ export function Words({ className }: { className?: string }) {
     {open && <Modal title="처음 보는 말 풀이" onClose={() => setOpen(false)}>
       <dl className={t.words}>
         {kindOrder.map(k => <div key={k}><dt><KindIcon kind={k} />{words[k].name}</dt><dd>{words[k].what}</dd></div>)}
-        <div><dt>1점당 골드</dt><dd>전투력 1을 올리는 데 드는 골드입니다. 낮을수록 이득이고, 1위·2위·3위는 이 값이 낮은 순서입니다.</dd></div>
+        <div><dt>점당 골드</dt><dd>전투력 1을 올리는 데 드는 골드입니다. 낮을수록 이득이고, 1위·2위·3위는 이 값이 낮은 순서입니다.</dd></div>
         <div><dt>위상</dt><dd>장신구·팔찌·인장·성물의 단계입니다. 마력 주입으로 올립니다.</dd></div>
         <div><dt>비법서·실링</dt><dd>각인 슬롯을 올릴 때 쓰는 재료입니다. 골드 시세가 없어 추천 조합에는 넣지 않습니다.</dd></div>
         <div><dt>보상 단계</dt><dd>모험가 의뢰와 지옥 보상이 달라지는 구간입니다. 현재 전투력으로 예상합니다.</dd></div>

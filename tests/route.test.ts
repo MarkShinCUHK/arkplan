@@ -77,12 +77,12 @@ test("공략판은 보석 개수와 누적 전투력을 반영하고 재료 배�
   const gem = { ...base, gold: 1000, efficiency: 300 };
   const other = { ...gem, id: "gem-1", index: 1 };
   const p = { ...profile, gems: [...profile.gems, { ...profile.gems[0], id: 1 }] };
-  const gear = { ...groups.flat().find(r => r.kind === "refine")!, gold: 700, efficiency: 200 };
+  const gear = { ...groups.flat().find(r => r.kind === "refine")!, gold: 10, efficiency: 200 };
   const lines = [{ row: gem, members: [gem, other] }, { row: gear, members: [gear] }];
   const result = planRoute(p, lines, false);
-  assert.deepEqual(result.map(r => r.gold), [700, 2700]);
+  assert.deepEqual(result.map(r => r.gold), [10, 2010]);
   assert.equal(result[1].power, total(p, [gear, gem, other]).power);
-  assert.deepEqual(planRoute(p, lines, true).map(r => r.gold), [2000, 2700]);
+  assert.deepEqual(planRoute(p, lines, true).map(r => r.gold), [2000, 2010]);
   const missing = { ...gear, gold: null, efficiency: null };
   assert.equal(planRoute(p, [{ row: missing, members: [missing] }, lines[0]], true)[1].gold, null);
 });
@@ -112,4 +112,19 @@ test("고정한 것 없이 계산한 비용은 비싼 항목을 고정한 계획
   assert.equal(free, 1000);
   assert.ok(free <= total(profile, [rows.at(-1)!]).gold);
   assert.equal(freeCost(profile, rows, 99999), null);
+});
+
+test("올리는 순서는 매번 남은 것 가운데 점당 골드가 가장 적은 것이고 재료로 올리는 것은 맨 뒤다", () => {
+  const gold = (id: string, n: number) => ({ ...groups.find(g => g[0].id === id)![0], gold: n, efficiency: 1 });
+  const rows = [groups.find(g => g[0].kind === "slot")![0], gold("refine-0", 9000), gold("refine-1", 100), gold("gem-0", 4000)]
+    .filter(r => r.kind !== "gem" || r.gain > 0);
+  const steps = planRoute(profile, rows.map(row => ({ row, members: [row] })), false);
+  assert.equal(steps.at(-1)!.line.row.kind, "slot");
+  const done: Comparison[] = [];
+  steps.slice(0, -1).forEach((step, i) => {
+    const before = total(profile, done).power;
+    const rate = (r: Comparison) => r.gold! / (total(profile, [...done, r]).power - before);
+    for (const later of steps.slice(i + 1, -1)) assert.ok(rate(step.line.row) <= rate(later.line.row) + 1e-9);
+    done.push(step.line.row);
+  });
 });

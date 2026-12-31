@@ -21,16 +21,13 @@
 .cut b { font-size: 15px; color: var(--ink); }
 .cut[data-done=true] b { color: var(--dim); }
 @container (min-width: 1000.1px) {
-  .cut:not([data-room~=wide]) :is(span, b) { display: none; }
-  .ruler button.cut:not([data-room~=wide]) { background: none; box-shadow: none; }
+  .ruler .cut:not([data-room~=wide]) { display: none; }
 }
 @container (max-width: 1000px) and (min-width: 600.1px) {
-  .cut:not([data-room~=middle]) :is(span, b) { display: none; }
-  .ruler button.cut:not([data-room~=middle]) { background: none; box-shadow: none; }
+  .ruler .cut:not([data-room~=middle]) { display: none; }
 }
 @container (max-width: 600px) {
-  .cut:is(:not([data-room~=small]), [data-kind=reward]) :is(span, b) { display: none; }
-  .ruler button.cut:is(:not([data-room~=small]), [data-kind=reward]) { background: none; box-shadow: none; }
+  .ruler .cut:is(:not([data-room~=small]), [data-kind=reward]) { display: none; }
   .cut span svg { display: none; }
 }
 .ruler button.cut:hover:not(:disabled), .ruler button.cut[aria-pressed=true] { background: var(--blue); color: var(--ink); }

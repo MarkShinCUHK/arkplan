@@ -1,6 +1,7 @@
 import type { Comparison } from "./cost";
 import type { Line } from "./gem-groups";
 import { powerPlanner, total } from "./plan";
+import { estimate } from "./power";
 import { difficulties, entries, raids, rewardSteps, type Threshold } from "./thresholds";
 import { isProgress, type Profile } from "./types";
 
@@ -61,21 +62,29 @@ export function bestValue(lines: Line[]) {
     .sort((a, b) => a.row.efficiency! - b.row.efficiency!);
 }
 
-/** The plan as steps to follow. A grouped gem step spends every stone in that line. Preserve the
- * allocation order when two pieces may draw from the same inventory.
+/** The plan as steps to follow. A grouped gem step spends every stone in that line. Each step is the best
+ * gain for its gold among what is left, measured after the steps before it, since upgrades strengthen each other.
+ * What takes materials or has no price comes last. Preserve the allocation order when two pieces may draw
+ * from the same inventory.
  * cost and gain belong to the step, power and gold are the totals once it is done. */
 export function planRoute(p: Profile, lines: Line[], hasInventory: boolean) {
-  const ordered = [...lines];
-  const costPerPoint = (r: Comparison) => isProgress(r.kind) ? Infinity : r.efficiency ?? Infinity;
-  if (!hasInventory) ordered.sort((a, b) => costPerPoint(a.row) - costPerPoint(b.row));
-  const applied: Comparison[] = [];
+  const left = [...lines], applied: Comparison[] = [];
+  const costOf = ({ row, members }: Line) => row.gold === null ? null : row.gold * members.length;
+  const byGold = (l: Line) => !isProgress(l.row.kind) && l.row.gold !== null;
   let before = p.power;
-  return ordered.map(line => {
+  function best() {
+    const priced = left.filter(byGold);
+    if (hasInventory || !priced.length) return left[0];
+    const rate = (l: Line) => costOf(l)! / Math.max(estimate(p, [...applied, ...l.members]).power - before, .001);
+    return priced.map(line => ({ line, rate: rate(line) })).reduce((a, b) => b.rate < a.rate ? b : a).line;
+  }
+  return lines.map(() => {
+    const line = best();
+    left.splice(left.indexOf(line), 1);
     applied.push(...line.members);
     const after = total(p, applied), gain = Math.round((after.power - before) * 100) / 100;
     before = after.power;
-    return { line, gain, cost: line.row.gold === null ? null : line.row.gold * line.members.length,
-      power: after.power, gold: after.missing ? null : after.gold };
+    return { line, gain, cost: costOf(line), power: after.power, gold: after.missing ? null : after.gold };
   });
 }
 

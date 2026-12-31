@@ -71,23 +71,23 @@ function Best({ d, best }: { d: DashboardView; best: Line[] }) {
   const top = best.map((line, i) => ({ line, place: i + 1 })).filter(x => !d.pickedOf(x.line).length).slice(0, 3);
   if (!top.length) return null;
   return <section className={s.best}>
-    <h2>골드 대비 이득 순위<small>전투력 1점을 가장 싸게 올리는 순서</small></h2>
+    <h2>골드 대비 이득 순위<small>하나만 올린다면 여기부터예요</small></h2>
     <ol>{top.map(({ line: { row: r, members }, place }) => <li key={r.id}>
       <button type="button" onClick={() => d.edit(r)} title="누르면 단계별 비용">
         <strong>{place}위</strong><Mark row={r} />
         <span><b>{label(r)}</b><small>{d.stageLabel(r, r.from)} → {d.stageLabel(r, r.to)}{members.length > 1 && " · " + members.length + "개 중 1개"} · {shortGold(r.gold!)} G</small></span>
-        <span><em>+{power(r.gain)}</em><small>1점당 {num(r.efficiency!)} G</small></span>
+        <span><em>+{power(r.gain)}</em><small>점당 {num(r.efficiency!)} G</small></span>
       </button>
     </li>)}</ol>
   </section>;
 }
 
 type Step = ReturnType<typeof planRoute>[number];
-const costText = (n: number | null, row: Line["row"]) => n !== null ? num(n) + " G" : isProgress(row.kind) ? row.kind === "slot" ? "비법서" : "같은 장비" : "가격 미확인";
+const costText = (n: number | null, row: Line["row"]) => n !== null ? (row.kind === "polish" ? "장비 " + (row.to - row.from) + "개 + " : "") + num(n) + " G" : isProgress(row.kind) ? row.kind === "slot" ? "비법서" : "같은 장비" : "가격 미확인";
 
 function Route({ d, steps, children }: { d: DashboardView; steps: Step[]; children?: React.ReactNode }) {
   return <section id="upgrade-route" className={s.route} aria-label="올리는 순서">
-    <p>{d.allocation ? "가진 재료를 위에서부터 먼저 씁니다. 그래서 이득이 큰 순서와 다를 수 있어요." : "골드 대비 이득이 큰 것부터예요. 위에서부터 차례로 올리세요."}
+    <p>{d.allocation ? "가진 재료를 위에서부터 먼저 씁니다. 그래서 이득이 큰 순서와 다를 수 있어요." : "남은 것 중 골드 대비 이득이 가장 큰 것부터예요. 위에서부터 차례로 올리세요."}
       {" "}오르는 전투력은 앞 순서를 끝낸 뒤의 값이라 장비창의 숫자와 조금 다릅니다.</p>
     <header aria-hidden="true"><span>올릴 것</span><span>드는 골드</span><span>오르는 전투력</span><span>여기까지 골드</span><span>여기까지 전투력</span></header>
     <ol>{steps.map(({ line, power: after, gold, cost, gain }) => {
@@ -135,6 +135,9 @@ function Plan({ d, diff, restore }: { d: DashboardView; diff: number | null; res
     d.changeGoal({ ...d.goal, [d.goal.mode]: "" });
     d.resetStages(); setOpen(false);
   }
+  // Only what was added by hand is left when nothing else fits the budget.
+  const found = d.optimizing && !customized && manual.length < d.chosen.length;
+  const over = d.budget && !plan.missing ? plan.gold - d.limit : 0;
   const excluded = <Excluded d={d} diff={diff} restore={restore} />;
   return <>
     {unreachable && <div className={s.note} data-kind="short" role="status">
@@ -147,12 +150,13 @@ function Plan({ d, diff, restore }: { d: DashboardView; diff: number | null; res
       <div className={s.anchor} ref={anchor} />
       <section className={s.summary}>
         <div className={s.total} aria-live="polite">
-          <span>{d.optimizing && !customized ? "추천 조합" : "내 계획"} <b>{chosenLines.length}가지</b>{!!gems && <small> (보석 {gems}개 포함)</small>}</span>
+          <span>{found ? "추천 조합" : "직접 담은 것"} <b>{chosenLines.length}가지</b>{!!gems && <small> (보석 {gems}개 포함)</small>}</span>
           <strong>{plan.missing ? "가격 확인 필요" : num(plan.gold) + " G"}</strong>
-          <span className={s.after}>하고 나면 <b>{power(plan.power)}</b> <em>+{power(plan.gain)}</em></span>
+          <span className={s.after}><i>하고 나면 </i><b>{power(plan.power)}</b> <em>+{power(plan.gain)}</em></span>
           {plan.value !== null && plan.value !== plan.gold && <span>가진 재료까지 치면 {num(plan.value)} G</span>}
-          {!unreachable && target !== null && (reached ? <em className={s.reached}><Check size={15} />목표에 닿아요</em>
+          {!unreachable && target !== null && (reached ? <em className={s.reached}><Check size={15} /><span>목표에 닿아요</span></em>
             : !plan.missing && <span>목표에 {power(target - plan.power)} 모자라요</span>)}
+          {over > 0 && <span className={s.over}>예산보다 {num(over)} G 많아요</span>}
         </div>
         <div className={s.actions}>
           <button type="button" onClick={clear} title="계획 비우기" aria-label="계획 비우기"><RotateCcw size={16} /></button>
@@ -226,6 +230,7 @@ function Tools({ d, board }: { d: DashboardView; board: Board }) {
           <KindIcon kind={kind} size={14} />{plainKind[kind]}<small>+{num(gain)}</small>
         </button>)}
       {!!d.p.grid?.cores.length && <button type="button" onClick={d.showGrid}><KindIcon kind="core" size={14} />아크 그리드<ArrowRight size={13} /></button>}
+      <span>숫자는 지금 보이는 단계까지 모두 올렸을 때의 합</span>
     </div>}
   </>;
 }

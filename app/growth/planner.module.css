@@ -623,7 +623,12 @@ footer.foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--l
 :is(.key i, .clearChart .plot .dot)[data-kind=avatar] { background: var(--k-avatar); }
 :is(.key i, .clearChart .plot .dot)[data-kind=core] { background: var(--k-core); }
 .clearChart .plot .dot { color: var(--on-kind); }
-.clearChart .dot small { position: absolute; left: calc(100% + 5px); white-space: nowrap; font-size: 12px; font-weight: 650; color: var(--ink); pointer-events: none; }
+.key b { color: var(--brand); }
+.clearChart .dot small { position: absolute; left: calc(100% + 4px); white-space: nowrap; font-size: 12px; font-weight: 650; color: var(--ink); pointer-events: none; }
+.clearChart .dot small[data-side=left] { left: auto; right: calc(100% + 4px); }
+.clearChart .dot small:is([data-side=top], [data-side=bottom]) { left: 50%; transform: translateX(-50%); }
+.clearChart .dot small[data-side=top] { bottom: calc(100% + 1px); }
+.clearChart .dot small[data-side=bottom] { top: calc(100% + 1px); }
 .plot .dot[aria-pressed=true] { outline: 2px solid var(--ink); z-index: 2; }
 .graphItems { border-top: 1px solid var(--line); padding-top: 8px; }
 .graphItems button { display: flex; width: 100%; gap: 12px; height: auto; min-height: 36px; text-align: left; }

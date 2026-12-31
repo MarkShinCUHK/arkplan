@@ -218,7 +218,7 @@ export function Comparisons({ d, separateViews }: { d: DashboardView; separateVi
             <table className={s.table}>
               <thead><tr>
                 <th>항목</th><th>단계</th>
-                {heading("gain", "전투력 상승")}{heading("gold", "추가 골드")}{heading("efficiency", separateViews ? "1점당 골드" : "1당 골드")}
+                {heading("gain", "전투력 상승")}{heading("gold", "추가 골드")}{heading("efficiency", separateViews ? "점당 골드" : "1당 골드")}
                 <th>담기</th>
               </tr></thead>
               <tbody>

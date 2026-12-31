@@ -14,7 +14,7 @@ import s from "./look-e-board.module.css";
 function costOf(d: DashboardView, { row: r, members }: Line) {
   const n = members.length;
   if (r.kind === "slot") return { main: "비법서", sub: "+ 실링" };
-  if (r.kind === "polish") return { main: "장비 " + (r.to - r.from) + "개", sub: "같은 부위" };
+  if (r.kind === "polish") return { main: "장비 " + (r.to - r.from) + "개", sub: r.gold === null ? "같은 부위" : "+ " + shortGold(r.gold) + " G" };
   if (r.gold === null) return { main: "가격 입력", sub: "시세 없음" };
   const rate = r.efficiency === null ? "" : "점당 " + shortGold(r.efficiency);
   return { gold: true, main: shortGold(r.gold * n) + " G", sub: (r.manual ? "직접 입력 · " : n > 1 ? "1개 " + shortGold(r.gold) + " · " : "") + rate };
@@ -28,7 +28,7 @@ function Row({ d, line, name, place }: { d: DashboardView; line: Line; name: str
   return <li id={r.id} className={s.row} data-kind={r.kind} data-picked={!!picked} data-many={n > 1 || undefined}
     data-focus={d.focus === r.id} data-excluded={excluded || undefined}>
     <button type="button" className={s.open} onClick={() => d.edit(r)}
-      title={label(r) + (r.efficiency !== null && cost.gold ? " · 전투력 1점당 " + num(r.efficiency) + " G" : "") + " · 누르면 단계별 비용"}>
+      title={label(r) + (r.kind === "polish" ? " · 같은 부위·등급 장비 " + (r.to - r.from) + "개와 " + num(r.gold ?? 0) + " G" : "") + (r.efficiency !== null && cost.gold ? " · 전투력 1점당 " + num(r.efficiency) + " G" : "") + " · 누르면 단계별 비용"}>
       <KindIcon kind={r.kind} size={12} />
       <b>{name}{n > 1 && <small>{n}개</small>}{!!place && <strong title={"골드 대비 이득 " + place + "위"}>{place}위</strong>}</b>
       <span className={s.stage}>{stage(r.from)}<ChevronRight size={12} aria-hidden="true" />{stage(r.to)}</span>

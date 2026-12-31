@@ -48,6 +48,15 @@ export function Scatter({ rows, reveal, clear }: { rows: Comparison[]; reveal: (
   const even = (max: number, step: number) => Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step / max);
   const ticksX = clear ? even(maxX, stepX) : minX === maxX ? [.5] : ticks, ticksY = clear ? even(maxY, stepY) : minY === maxY ? [.5] : ticks;
   const named = clear ? [...points].sort((a, b) => (a.row.efficiency ?? Infinity) - (b.row.efficiency ?? Infinity)).slice(0, 3).map(p => p.row.id) : [];
+  // A place goes beside its point, on the first side that no other point or place takes.
+  const spots = Array.from(groups.values()).map(g => ({ id: g[0].id, best: g.some(r => named.includes(r.id)), x: range(g[0][metric]!, minX, maxX), y: range(g[0].gain, minY, maxY) }));
+  const taken = spots.map(p => ({ x: p.x, y: p.y })), sides = new Map<string, string>();
+  for (const p of spots) {
+    if (!p.best) continue;
+    const at = ([["right", 5, 0], ["left", -5, 0], ["top", 0, 7], ["bottom", 0, -7]] as const).map(([side, x, y]) => ({ side, x: p.x + x, y: p.y + y }));
+    const place = at.find(a => a.x < 98 && a.x > 1 && a.y < 98 && a.y > 1 && !taken.some(o => Math.abs(o.x - a.x) < 4.5 && Math.abs(o.y - a.y) < 5.5)) ?? at[2];
+    taken.push(place); sides.set(p.id, place.side);
+  }
   const format = (x: number) => x < 10000 ? num(x) : +(x / 10000).toFixed(1) + "만";
   return (
     <div className={clear ? s.chart + " " + s.clearChart : s.chart}>
@@ -58,7 +67,8 @@ export function Scatter({ rows, reveal, clear }: { rows: Comparison[]; reveal: (
           <button aria-pressed={metric === "efficiency"} onClick={() => setMetric("efficiency")}>효율</button>
         </div>
       </div>
-      {clear && <ul className={s.key}>{[...new Set(points.map(p => p.row.kind))].map(kind => <li key={kind}><i data-kind={kind} />{plainKind[kind]}</li>)}</ul>}
+      {clear && <ul className={s.key}>{[...new Set(points.map(p => p.row.kind))].map(kind => <li key={kind}><i data-kind={kind} />{plainKind[kind]}</li>)}
+        {named.map((id, i) => <li key={id}><b>{i + 1}위</b>{label(points.find(p => p.row.id === id)!.row)}</li>)}</ul>}
       <div className={s.plot}>
         {ticksX.map(t =>
           <span className={s.xtick} key={t} style={{ left: 100*t + "%" }}><small>{format(minX+(maxX-minX)*t)}</small></span>)}
@@ -72,7 +82,7 @@ export function Scatter({ rows, reveal, clear }: { rows: Comparison[]; reveal: (
             onClick={() => { setActive(key); if (group.length === 1) reveal(r); }}
             aria-label={label(r) + " " + xTitle + " " + num(r[metric]!) + ", 전투력 +" + power(r.gain)}>
               {group.length > 1 ? group.length : ""}
-              {group.some(x => named.includes(x.id)) && <small>{named.indexOf(group.find(x => named.includes(x.id))!.id) + 1}위 {label(r)}</small>}
+              {sides.has(r.id) && <small data-side={sides.get(r.id)}>{named.flatMap((id, i) => group.some(x => x.id === id) ? [i + 1] : []).join("·")}위</small>}
           </button>;
         })}
       </div>
