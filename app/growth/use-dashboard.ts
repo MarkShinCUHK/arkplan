@@ -93,17 +93,25 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   const manual = useMemo(() => paths.filter(r => pinned[r.id] === r.to).concat(swap?[swap]:[]), [paths, pinned, swap]);
   const eligible = useMemo(() => paths.filter(r => !excluded.includes(r.id) &&
     !(r.kind==="core" && (swap?.gridSwap?.layout || r.index===swap?.index))), [paths, excluded, swap]);
-  const planner = useMemo(() => inverse ? powerPlanner(p, eligible, manual) : null,
-    [inverse, p, eligible, manual]);
+  // Made when it is first asked for: by a target, or by the bar when it is taken hold of.
+  const plannerOf = useMemo(() => {
+    let made: ReturnType<typeof powerPlanner> | undefined;
+    return () => made === undefined ? made = powerPlanner(p, eligible, manual) : made;
+  }, [p, eligible, manual]);
+  const planner = inverse ? plannerOf() : null;
+  /** The most that gold alone can reach. */
+  const furthest = () => Math.max(p.power, plannerOf()?.maximum ?? 0);
+  // A target out of reach is planned as far as it goes.
+  const aimed = target === null || !planner ? target : Math.min(target, planner.maximum);
   const recommendationStock = useMemo(()=>finiteStock(settings,owned) ?
-    stockPlan(p,market,eligible,manual,settings,owned,limit,target,optimizing) : null,
-    [p,market,eligible,manual,settings,owned,limit,target,optimizing]);
+    stockPlan(p,market,eligible,manual,settings,owned,limit,aimed,optimizing) : null,
+    [p,market,eligible,manual,settings,owned,limit,aimed,optimizing]);
   const recommended = useMemo(() => {
     if (recommendationStock) return recommendationStock.rows;
     if (!optimizing) return manual;
-    if (target !== null) return planner?.cheapest(target) ?? manual;
+    if (aimed !== null) return planner?.cheapest(aimed) ?? manual;
     return suggest(p, eligible, manual, limit);
-  }, [p, optimizing, target, planner, eligible, manual, limit, recommendationStock]);
+  }, [p, optimizing, aimed, planner, eligible, manual, limit, recommendationStock]);
 
   // Keep the optimizer result intact so changing the comparison cannot mutate the plan.
   const adjusted = useMemo(() => withStages(groups, recommended, applied), [groups, recommended, applied]);
@@ -115,7 +123,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   const rows = comparisonRows(groups, mode, targets);
   const coreRows = rows.filter(r=>r.kind==="core");
   const plan = total(p, chosen);
-  // How far gold alone gets when it cannot reach the target.
+  // How far gold alone gets when it cannot reach the target. The plan goes that far.
   const unreachable = !customized && planner && target !== null && target > planner.maximum
     ? { maximum: planner.maximum, short: target - planner.maximum } : null;
   const unpriced = !customized && inverse && eligible.some(r => !isProgress(r.kind) && r.gold == null && pinned[r.id] === undefined);
@@ -250,7 +258,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     owned, setOwned, reuse, setReuse, replaceBound, setReplaceBound, expanded, setExpanded, gridSeen, swap,
     setSwap, gridPrices, setGridPrices, affordable, setAffordable, chart, setChart, setEditing, focus, setFocus,
     budget, limit, target, optimizing, inverse, groups, manual, eligible, recommended, customized, allocation,
-    chosen, selected, rows, coreRows, plan, unreachable, unpriced, changes, changeCount, previewStock, preview,
+    chosen, selected, rows, coreRows, plan, unreachable, furthest, unpriced, changes, changeCount, previewStock, preview,
     previewTotal, list, lines, gemLines, chosenLines, stageModes, modeIdx, gridVisible, editingRow,
     editSettings, editingPaths, bound, free, shared, category, stageLabel, changeGoal, resetStages, edit, pin,
     toggle, pickedOf, plannedPast, pathsOf, aim, applyPath, setPrice, reveal, data, settings, update, compare, showPolish, showGrid,

@@ -55,10 +55,15 @@ export const symbols = {
 export function Mark({ row }: { row: Upgrade }) {
   const Icon = symbols[row.kind] ?? Sparkles;
   return (
-    <span className={s.mark} data-kind={row.kind}>
+    <span className={s.mark} data-kind={row.kind} data-grade={row.grade}>
       {row.icon ? <Image unoptimized src={row.icon} width={36} height={36} alt="" /> : <Icon size={20} />}
     </span>
   );
+}
+
+/** The name of a grade in the colours the game gives it. */
+export function Grade({ name, children }: { name: string; children?: React.ReactNode }) {
+  return <span className={s.grade} data-grade={name}>{children ?? name}</span>;
 }
 
 export function label(row: Upgrade) {

@@ -4,8 +4,8 @@ import { allTargets, type Comparison } from "../lib/growth/cost";
 import { normalizeMarket } from "../lib/growth/market";
 import { total } from "../lib/growth/plan";
 import { candidates } from "../lib/growth/power";
-import { bestValue, freeCost, nextStop, openRaids, planRoute, stagesTo } from "../lib/growth/route";
-import { allCuts, barCells, barPlace, entries, rewardSteps } from "../lib/growth/thresholds";
+import { bestValue, freeCost, joinSteps, nextStop, openRaids, planRoute, stagesTo, type RouteStep } from "../lib/growth/route";
+import { allCuts, barCells, barPlace, barPower, entries, rewardSteps } from "../lib/growth/thresholds";
 import type { Profile } from "../lib/growth/types";
 
 const item = {
@@ -42,6 +42,8 @@ test("바에서 컷은 같은 간격으로 놓이고 전투력이 오르면 뒤�
   for (let n = 0; n < 17000; n += 25) assert.ok(barPlace(n + 25) >= barPlace(n));
   assert.equal(barPlace(0), 0);
   assert.equal(barPlace(20000), 1);
+  for (let n = 0; n <= 16100; n += 25) assert.ok(Math.abs(barPower(barPlace(n)) - n) < 1e-6);
+  assert.equal(barPower(1), 16100);
 });
 
 test("공략판은 보석 개수와 누적 전투력을 반영하고 재료 배분 순서를 보존한다", () => {
@@ -152,4 +154,19 @@ test("가진 재료를 나눠 쓴 계획은 배분한 순서대로 한 항목씩
   const rows = all.map(g => g.at(-1)!);
   const steps = planRoute(profile, rows.map(row => ({ row, members: [row] })), true, stagesOf(all));
   assert.deepEqual(steps.map(s => s.line.row.id), ["refine-0", "refine-0", "refine-1", "refine-1"]);
+});
+
+test("같은 부위 모아보기는 이어진 단계만 합치고 다른 것 뒤에 다시 나오면 따로 둔다", () => {
+  const base = groups[0][0];
+  const step = (id: string, from: number, cost: number | null, back?: number): RouteStep => {
+    const row = { ...base, id, from, to: from + 1 };
+    return { line: { row, members: [row] }, back, gain: 1.1, cost, power: 5000 + from, gold: from * 10 };
+  };
+  const steps = [...Array.from({ length: 8 }, (_, i) => step("belt", i, 100, i || undefined)), step("gem", 7, 5), step("belt", 8, 1, 8), step("belt", 9, 2, 9)];
+  const joined = joinSteps(steps);
+  assert.deepEqual(joined.map(s => [s.line.row.id, s.line.row.from, s.line.row.to, s.cost, s.stages]), [["belt", 0, 8, 800, 8], ["gem", 7, 8, 5, 1], ["belt", 8, 10, 3, 2]]);
+  assert.deepEqual(joined.map(s => s.gain), [8.8, 1.1, 2.2]);
+  assert.deepEqual(joined.map(s => s.back), [undefined, undefined, 8]);
+  assert.equal(joined[2].power, 5009);
+  assert.equal(joinSteps([step("belt", 0, null), step("belt", 1, 3, 1)])[0].cost, null);
 });

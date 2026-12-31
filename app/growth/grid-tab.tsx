@@ -16,7 +16,7 @@ import type { Comparison } from "@/lib/growth/cost";
 import type { GridCore, Role, Snapshot } from "@/lib/growth/types";
 import { GridPanel, type BestCut } from "./grid-gems";
 import { GemInventory } from "./gem-inventory";
-import { num, power } from "./shared";
+import { Grade, num, power } from "./shared";
 import s from "./planner.module.css";
 import t from "./grid-tab.module.css";
 
@@ -61,7 +61,7 @@ function CoreOptions({core,role,owned,add,remove}:{
   const choices=types.map(type=>({type,grades:[...coreGrades].reverse().filter(grade=>(better(grade) || (!order && type!==now)) &&
     !mine.some(c=>c.type===type && c.grade===grade))})).filter(c=>c.grades.length);
   return <div className={t.coreOwned}>
-    {mine.map(c=><span key={c.type+c.grade}>{c.grade}{order?"":" "+c.type}
+    {mine.map(c=><span key={c.type+c.grade}><Grade name={c.grade} />{order?"":" "+c.type}
       <button aria-label={slot+" "+c.grade+" 후보 삭제"} onClick={()=>remove(c)}><X size={12}/></button></span>)}
     {!!choices.length && <select aria-label={slot+" 보유 코어 추가"} value="" onChange={e=>{
       const [type,grade]=e.target.value.split("|");
@@ -86,8 +86,8 @@ function GemLine({gem,role,tag}:{gem:GemPlace; role:Role; tag?:string}) {
 function CoreCard({item,cores,role}:{item:LayoutCore; cores:GridCore[]; role:Role}) {
   const {core,before,index}=item, up=core.point-before.point;
   return <article className={t.core} data-changed={item.changed || item.gems.some(g=>g.from?.core!==index)}>
-    <header><Image unoptimized src={coreIcon(slotName(core))} width={34} height={34} alt=""/>
-      <div><b>{slotName(core)}</b><small>{item.changed && <em>교체 </em>}{core.grade} · {coreTitle(core)}</small></div>
+    <header><Image unoptimized src={coreIcon(slotName(core))} width={34} height={34} alt="" className={s.graded} data-grade={core.grade}/>
+      <div><b>{slotName(core)}</b><small>{item.changed && <em>교체 </em>}<Grade name={core.grade} /> {coreTitle(core)}</small></div>
       <strong data-up={Math.sign(up)}>{up ? before.point+" → " : ""}{core.point}P</strong></header>
     <ul>{item.gems.map((g,i)=><GemLine key={i} gem={g} role={role} tag={g.from?.core===index ? undefined :
       g.from ? slotName(cores[g.from.core]).replace("의 "," ")+"에서" : "보유 젬"}/>)}
@@ -199,7 +199,7 @@ export function GridTab({data,active,plan,choose,prices,change,budget,children}:
         <p>바꿔 낄 수 있는 코어를 넣으면 함께 비교합니다. 꼭 켜 둬야 하는 코어 단계가 있으면 최소 포인트를 정하세요.</p>
         <div className={t.coreRows}>{cores.map(c=>{
           const slot=slotName(c), list=stages.filter(n=>n<=(supplies[c.grade as CoreGrade]<12 ? 10 : supplies[c.grade as CoreGrade]<15 ? 14 : 20));
-          return <div key={c.name}><b>{slot}<small>{c.grade}{family(c) ? " "+coreType(c) : ""} · {readCore(c).sum}P</small></b>
+          return <div key={c.name}><b>{slot}<small><Grade name={c.grade} />{family(c) ? " "+coreType(c) : ""} · {readCore(c).sum}P</small></b>
             <CoreOptions core={c} role={p.role} owned={mine}
               add={x=>save({cores:[...mine,x]})} remove={x=>save({cores:mine.filter(y=>y!==x)})}/>
             <label>최소<select aria-label={slot+" 최소 포인트"} value={minimum[slot]??0} onChange={e=>save({minimum:{...minimum,[slot]:+e.target.value}})}>

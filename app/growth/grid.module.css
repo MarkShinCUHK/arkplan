@@ -28,9 +28,7 @@
 .grade[data-active=true] { background:var(--blue); border-color:var(--brand); }
 .box .grade button { display:block; padding:0; height:auto; text-align:left; color:var(--ink); }
 .box .grade input:not([type=checkbox]) { height:26px; }
-.grade span[data-grade="0"],.good { color:var(--mint); }
-.grade span[data-grade="1"] { color:var(--brand); }
-.grade span[data-grade="2"] { color:var(--lav); }
+.good { color:var(--mint); }
 .totals { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-block:5px; text-align:center; color:var(--dim); }
 .totals span + span { border-left:1px solid var(--border); }
 .totals b { display:block; color:var(--ink); font-size:16px; }

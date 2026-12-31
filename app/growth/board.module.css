@@ -3,7 +3,7 @@
    One line per upgrade. The heads name the numbers once, and every column of rows shares their edges. */
 .board {
   --name: 104px; --stage: 48px; --gain: 58px; --cost: 58px; --rate: 66px; --add: 28px; --gap: 8px; --line-height: 22px;
-  flex: 1 0 auto; max-height: 640px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--gutter); font-variant-numeric: tabular-nums;
+  flex: 1 0 auto; max-height: 732px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--gutter); font-variant-numeric: tabular-nums;
 }
 .board :is(h2, h3, p), .filter { margin: 0; }
 .board em, .filter em { font-style: normal; font-weight: 750; color: var(--mint); }
@@ -21,12 +21,6 @@
 .tile header > div { min-width: 0; }
 .board .tile h3 { font-size: 13px; line-height: 17px; font-weight: 750; }
 .tile header p { font-size: 12px; line-height: 16px; color: var(--dim); }
-.tile header span { font-weight: 700; }
-.tile span[data-grade=영웅] { color: light-dark(#7b2fb5, #c993ff); }
-.tile span[data-grade=전설] { color: light-dark(#8f5400, #ffb23e); }
-.tile span[data-grade=유물] { color: light-dark(#b83a00, #ff8450); }
-.tile span[data-grade=고대] { color: light-dark(#75592a, #e3c9a0); }
-.tile span[data-grade=에스더] { color: light-dark(#00706e, #4fe6df); }
 .tile[data-units="1"] header p { display: none; }
 .tile ul { list-style: none; margin: 0; padding: 2px 0 3px; display: grid; grid-auto-rows: 1fr; min-width: 0; }
 /* Equal gems are counted under their name, no taller than the second line of any other tile. */

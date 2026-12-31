@@ -120,6 +120,8 @@ export type Upgrade = {
   index: number;
   name: string;
   icon: string;
+  /** The grade of the item it sits on, as the game names it. */
+  grade?: string;
   from: number;
   min: number;
   max: number;

@@ -4,11 +4,12 @@ import type { Line } from "@/lib/growth/gem-groups";
 import { total } from "@/lib/growth/plan";
 import { slots, type Kind } from "@/lib/growth/types";
 import { AddButton, KindIcon } from "./result-parts";
-import { label, num, power } from "./shared";
+import { Grade, label, num, power } from "./shared";
 import { leftSlots, rightSlots, type Board } from "./use-board";
 import { type DashboardView, plainKind } from "./use-dashboard";
 import { shortGold } from "./words";
 import s from "./board.module.css";
+import o from "./planner.module.css";
 
 /** What an upgrade costs in gold and what one point of combat power costs with it. Without a price the materials stand there instead. */
 function costOf({ row: r, members }: Line, tight?: boolean) {
@@ -23,13 +24,14 @@ function Row({ d, line, name, place, tight }: { d: DashboardView; line: Line; na
   const excluded = members.every(m => d.excluded.includes(m.id)), cost = costOf(line, tight), past = d.plannedPast(line);
   // The effect of an avatar grade is in its details; the row has room for the grade.
   const stage = (x: number) => r.kind === "avatar" ? d.stageLabel(r, x).replace(/ [\d.]+%$/, "") : d.stageLabel(r, x);
+  const staged = (x: number) => r.kind === "avatar" && /^(영웅|전설)$/.test(stage(x)) ? <Grade name={stage(x)} /> : stage(x);
   return <li id={r.id} className={s.row} data-kind={r.kind} data-picked={!!picked} data-many={n > 1 || undefined}
     data-focus={d.focus === r.id} data-excluded={excluded || undefined}>
     <button type="button" className={s.open} onClick={() => d.edit(r, !!picked)}
       title={label(r) + (r.kind === "polish" ? ", 같은 부위·등급 장비 " + (r.to - r.from) + "개와 " + num(r.gold ?? 0) + " G" : "") + (r.efficiency !== null && cost.rate ? ", 전투력 1점당 " + num(r.efficiency) + " G" : "") + (n > 1 ? ", 1개에 +" + power(r.gain) + (r.gold === null ? "" : "와 " + num(r.gold) + " G") : "") + (r.manual ? ", 직접 넣은 가격" : "") + ". 누르면 다음 단계들과 비용"}>
       <KindIcon kind={r.kind} size={12} />
       <b>{name}</b>
-      <span className={s.stage}><i>{stage(r.from)}<ChevronRight size={12} aria-hidden="true" /></i>{stage(r.to)}</span>
+      <span className={s.stage}><i>{staged(r.from)}<ChevronRight size={12} aria-hidden="true" /></i>{staged(r.to)}</span>
       <em>+{power(n > 1 ? total(d.p, members).gain : r.gain)}{n > 1 && <small>1개 +{power(r.gain)}</small>}</em>
       <span className={s.cost} data-gold={!!cost.rate}>{r.manual && <Pencil size={11} aria-label="직접 넣은 가격" />}{cost.main}{n > 1 && cost.rate && <small>{shortGold(r.gold!)}</small>}</span>
       {cost.rate && <span className={s.rate} data-top={!!place || undefined}>{!!place && <strong title={"골드 대비 이득 " + place + "위"}>{place}위</strong>}{cost.rate}</span>}
@@ -51,8 +53,8 @@ function Tile({ d, places, tight, title, sub, grade, icon, empty, lines, name, u
 }) {
   return <section className={s.tile} data-units={units} data-empty={!lines.length || undefined} style={{ "--units": units } as React.CSSProperties}>
     <header>
-      {icon && <Image unoptimized src={icon} width={32} height={32} alt="" />}
-      <div><h3>{title}</h3>{tool ?? ((sub || grade) && <p>{grade && <span data-grade={grade}>{grade}</span>} {sub}</p>)}</div>
+      {icon && <Image unoptimized src={icon} width={32} height={32} alt="" className={o.graded} data-grade={grade} />}
+      <div><h3>{title}</h3>{tool ?? ((sub || grade) && <p>{grade && <Grade name={grade} />} {sub}</p>)}</div>
     </header>
     {lines.length ? <ul>{lines.map(l => <Row key={l.row.id} d={d} line={l} tight={tight} place={places.get(l.row.id)} name={name?.(l) ?? (tight && l.row.kind === "slot" ? "슬롯" : plainKind[l.row.kind])} />)}</ul>
       : <p className={s.empty}>{empty}</p>}

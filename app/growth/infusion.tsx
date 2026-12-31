@@ -304,7 +304,7 @@ export function Infusion({ profile, initialSlot, initialPhase, settings, update 
       {(profile ? [6,7,8,9,10,26,35,37] : [6,7,9,26,35,37]).map(id => {
         const item = profile?.gear.find(g => g.id === id);
         return <button key={id} aria-pressed={id === slot} onClick={() => switchSlot(id)}>
-          {item?.icon && <Image unoptimized alt="" src={item.icon} width={30} height={30} />}
+          {item?.icon && <Image unoptimized alt="" src={item.icon} width={30} height={30} className={s.graded} data-grade={item.grade} />}
           <span>{profile || id>10 ? slots[id] : partOf(id)}{item && <small>{item.phase ? "위상 " + item.phase : "미주입"}</small>}</span>
         </button>;
       })}

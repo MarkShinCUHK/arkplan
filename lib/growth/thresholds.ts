@@ -57,6 +57,13 @@ export function barPlace(power: number) {
   return (passed + Math.max(0, power - from) / (next.cut - from)) / barCells;
 }
 
+/** The combat power at a place on the bar, the way back from barPlace. Behind the last cut the bar has no more points. */
+export function barPower(place: number) {
+  const cell = Math.min(1, Math.max(0, place)) * barCells, passed = Math.min(Math.floor(cell), allCuts.length);
+  const from = passed ? allCuts[passed - 1].cut : 0, next = allCuts[passed];
+  return next ? from + (cell - passed) * (next.cut - from) : from;
+}
+
 /** Reward step of a combat power, from 1. The profile does not give 보상 전투력, so with the current power this is an estimate. */
 export function rewardStep(power: number) {
   return rewards.filter(r => r.cut <= power).length;

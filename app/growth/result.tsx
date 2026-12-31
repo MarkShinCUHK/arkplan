@@ -1,25 +1,24 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, PackageOpen, Pencil, RotateCcw } from "lucide-react";
-import type { Line } from "@/lib/growth/gem-groups";
-import { bestValue, openRaids, planRoute, stagesTo } from "@/lib/growth/route";
+import { bestValue, openRaids, planRoute, stagesTo, type RouteStep } from "@/lib/growth/route";
 import { Comparisons, GemsView, GridView } from "./dashboard-parts";
 import { PowerSteps, type Goal } from "./goal";
 import { Count, Gauge } from "./gauge";
 import { Equipment } from "./board";
-import { aimAt, costText, Dock, DockOpening, type Change, type Step } from "./dock";
-import { Details, goalOf, KindIcon, Missed, NameLink, Portrait, PowerNote, Words } from "./result-parts";
+import { aimAt, Dock, DockOpening, type Change } from "./dock";
+import { Details, goalOf, KindIcon, limitOf, Missed, NameLink, Portrait, PowerNote, Words } from "./result-parts";
 import { Inventory } from "./refine-controls";
-import { label, Mark, Modal, num, power } from "./shared";
+import { Modal, num, power } from "./shared";
 import { useBoard, type Board } from "./use-board";
 import { type DashboardProps, type DashboardView, plainKind, useDashboard } from "./use-dashboard";
-import { shortGold, words } from "./words";
+import { words } from "./words";
 import s from "./result.module.css";
 import o from "./planner.module.css";
 import t from "./theme.module.css";
 
 /** Who it is and how far the next stop is. */
 function Hero({ d, change, arriving, arrived }: { d: DashboardView; change: Change; arriving: boolean; arrived: () => void }) {
-  const { p, plan, goal, target } = d;
+  const { p, plan, goal, target, unreachable } = d;
   const stop = goalOf(d), open = openRaids(p.power);
   const reached = !!stop && plan.power > p.power && plan.power >= stop.cut;
   return <section className={t.band + " " + s.hero} aria-label="캐릭터 전투력">
@@ -35,12 +34,14 @@ function Hero({ d, change, arriving, arrived }: { d: DashboardView; change: Chan
     {d.tab === "main" && <>
       <div className={s.say}>
         <h2>{!stop ? "모든 구간을 넘었어요" : reached ? <>{stop.label} <em>도달 예상</em></>
+          : unreachable ? <>{stop.label}까지 <mark data-short="true">{num(Math.ceil(unreachable.short))}</mark> 모자라요</>
           : <>{stop.label}까지 <mark>{num(Math.ceil(stop.cut - p.power))}</mark> 남았어요</>}</h2>
-        <p>{open.length ? <>지금 갈 수 있는 곳 <b>{open.map(r => r.name + " " + r.difficulty).join(", ")}</b></> : "아직 입장할 수 있는 2부 레이드가 없어요"}</p>
+        <p>{unreachable ? <>{limitOf(d)} <b>{power(unreachable.maximum)}</b>까지 올릴 수 있어요</>
+          : open.length ? <>지금 갈 수 있는 곳 <b>{open.map(r => r.name + " " + r.difficulty).join(", ")}</b></> : "아직 입장할 수 있는 2부 레이드가 없어요"}</p>
         <Missed d={d} />
         <PowerSteps current={p.power} goal={goal} change={change} brief="전체 구간" />
       </div>
-      <div className={s.gauge}><Gauge now={p.power} plan={plan.power} target={target} pick={cut => change(aimAt(goal, cut))} arriving={arriving} arrived={arrived} /></div>
+      <div className={s.gauge}><Gauge now={p.power} plan={plan.power} target={target} limit={d.furthest} aim={to => change(aimAt(goal, to))} arriving={arriving} arrived={arrived} /></div>
     </>}
   </section>;
 }
@@ -54,30 +55,10 @@ export function ResultOpening({ name }: { name: string }) {
       <div className={s.say} aria-hidden="true"><h2>&nbsp;</h2></div>
       <div className={s.gauge}><Gauge /></div>
     </section>
-    <div className={s.best} data-empty="true" aria-hidden="true" />
     <div className={o.opening + " " + s.blank} aria-hidden="true">{[0, 1, 2].map(x =>
       <div key={x} className={o.openingRows}>{Array.from({ length: 8 }, (_, i) => <div key={i}><i /><i /><i /><i /></div>)}</div>)}</div>
     <DockOpening />
   </div>;
-}
-
-/** The three to begin with, each over a column of the board: the best for their gold, or the first of the plan. */
-function Best({ d, best, steps }: { d: DashboardView; best: Line[]; steps: Step[] }) {
-  const planned = !!steps.length;
-  const top = planned ? steps.slice(0, 3).map(({ line, cost, gain }) => ({ line, gain, cost, rate: cost && gain > 0 ? cost / gain : null }))
-    : best.slice(0, 3).map(line => ({ line, gain: line.row.gain, cost: line.row.gold, rate: line.row.efficiency }));
-  return <section className={s.best}>
-    <h2>{planned ? "먼저 올릴 것" : "골드 대비 이득 순위"}<small>{!top.length ? "골드로 올릴 것이 남아 있지 않아요"
-      : planned ? "전체 순서는 아래 자세히 보기에 있어요" : "하나만 올린다면 여기부터예요"}</small></h2>
-    <ol>{top.map(({ line: { row: r, members }, gain, cost, rate }, i) => <li key={r.id + ":" + r.to}>
-      <button type="button" onClick={() => r.gridSwap ? d.showGrid() : d.edit(r, planned)} title="누르면 단계별 비용">
-        <strong aria-label={i + 1 + (planned ? "번째" : "위")}>{i + 1}</strong><Mark row={r} />
-        <span><b>{label(r)}{planned && members.length > 1 && " × " + members.length}</b><small>{d.stageLabel(r, r.from)} → {d.stageLabel(r, r.to)}{!planned && members.length > 1 && <i> ({members.length}개 중 1개)</i>}</small></span>
-        <span><em>+{power(gain)}</em><small>{cost !== null && r.kind !== "polish" ? shortGold(cost) + " G" : costText(cost, r)}</small></span>
-        <span><b>{rate === null ? "-" : num(rate) + " G"}</b><small>1점당</small></span>
-      </button>
-    </li>)}</ol>
-  </section>;
 }
 
 function Tools({ d, board }: { d: DashboardView; board: Board }) {
@@ -131,6 +112,7 @@ export function Result(props: DashboardProps) {
   const places = useMemo(() => new Map(best.slice(0, 3).map((l, i) => [l.row.id, i + 1])), [best]);
   // The bar fills once per search. Coming back from another menu shows it filled.
   const [arriving, setArriving] = useState(true);
+  const [joined, setJoined] = useState(false);
   const [before, setBefore] = useState<{ gold: number; goal: Goal; settings: typeof settings; prices: typeof prices }>();
   function restore(ids: string[]) {
     source.setExcluded(prev => prev.filter(x => !ids.includes(x)));
@@ -146,7 +128,7 @@ export function Result(props: DashboardProps) {
     source.toggle(row);
   } };
   /** Without a stage the ones after it go too, and the item stays where the stage before it left it. */
-  function drop({ line, back }: Step) {
+  function drop({ line, back }: RouteStep) {
     if (back === undefined) return line.members.forEach(d.toggle);
     compareWith(true);
     line.members.forEach(m => source.pin({ ...m, to: back }));
@@ -161,11 +143,10 @@ export function Result(props: DashboardProps) {
     {d.gridSeen && <GridView d={d} />}
     {tab === "gems" && <GemsView d={d} />}
     {tab === "main" && <>
-      <Best d={d} best={best} steps={steps} />
       <Tools d={d} board={board} />
       {board.table ? <Comparisons d={d} /> : <Equipment d={d} board={board} places={places} />}
     </>}
-    <Dock key={tab} d={d} change={d.changeGoal} best={best} steps={steps} diff={diff} drop={drop} restore={restore} />
+    <Dock key={tab} d={d} change={d.changeGoal} best={best} steps={steps} joined={joined} setJoined={setJoined} diff={diff} drop={drop} restore={restore} />
     <Details d={d} />
   </div>;
 }

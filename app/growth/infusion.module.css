@@ -25,10 +25,11 @@
 .labels { flex-wrap: wrap; gap: 3px 13px; }
 .labels span { gap: 4px; white-space: nowrap; font-size: 14px; }
 .root [data-grade="0"] { color: var(--dim); }
-.root [data-grade="1"] { color: var(--mint); }
-.root [data-grade="2"] { color: var(--brand); }
-.root [data-grade="3"] { color: var(--lav); }
-.root [data-grade="4"] { color: var(--gold); }
+/* The colours the game gives the options, darker on a white page. */
+.root [data-grade="1"] { color: light-dark(#4c8a00, #91fe02); }
+.root [data-grade="2"] { color: light-dark(#007fc4, #00b5ff); }
+.root [data-grade="3"] { color: light-dark(#a324cf, #d65bff); }
+.root [data-grade="4"] { color: light-dark(#ef7f00, #fe9600); }
 .body {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 30px; margin-bottom: 20px; align-items: start;

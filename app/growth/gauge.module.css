@@ -1,6 +1,6 @@
 /* The bar with every cut. Only transform and opacity move, so it stays smooth while the page is still calculating. */
-.gauge { --sweep-ease: cubic-bezier(.215, .61, .355, 1); container-type: inline-size; min-width: 0; }
-.row { overflow: clip; }
+.gauge { --deep: #e01e3c; --sweep-ease: cubic-bezier(.215, .61, .355, 1); container-type: inline-size; min-width: 0; }
+.row { overflow-x: clip; }
 .row + .row { display: none; }
 .bar { position: relative; padding-top: 6px; }
 .gauge i { font-style: normal; }
@@ -9,11 +9,40 @@
 .track i { position: absolute; inset: 0; transform-origin: 0 50%; }
 .fill { background: var(--solid); }
 .plan { background: var(--mint); }
-.fill, .plan, .tip { transition: transform var(--correction) var(--ease-out); }
+.short { background: var(--deep); }
+.fill, .plan, .short, .tip, .home { transition: transform var(--correction) var(--ease-out); }
+/* Under the pointer there is nothing to wait for. */
+.gauge[data-held] :is(.plan, .short, .tip) { transition: none; }
+.gauge[data-held], .gauge[data-held] * { cursor: grabbing; }
+/* A finger or a pointer does not have to hit the line itself. */
+.rail { position: absolute; inset: -4px 0 auto; height: 22px; cursor: pointer; touch-action: pan-y; }
 
 /* As wide as the bar, so moving it by a share of itself puts its left edge at the same share. */
 .tip { position: absolute; inset: 0 0 auto; height: 20px; z-index: 1; pointer-events: none; }
-.tip b { position: absolute; left: -9px; top: 1px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--solid) 60%, transparent); }
+.tip > b {
+  --ring: var(--solid); position: absolute; left: -11px; top: -1px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%;
+  color: #17191e; background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 65%, transparent); cursor: grab; pointer-events: auto; touch-action: none;
+  transition: box-shadow 160ms var(--ease-out);
+}
+/* At the very end it stays inside the bar instead of being cut in half. */
+.tip[data-end] > b { left: -22px; }
+.tip > b::before { content: ""; position: absolute; inset: -12px -13px -3px; border-radius: 12px; }
+.tip > b:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.gauge[data-state=plan] .tip > b { --ring: var(--mint); }
+.gauge[data-state=short] .tip > b { --ring: var(--deep); }
+.gauge[data-held] .tip > b { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ring) 75%, transparent); }
+/* Where the character stands stays marked once the circle has left. */
+.home { position: absolute; inset: 0 0 auto; height: 20px; pointer-events: none; }
+.home::before { content: ""; position: absolute; left: -1px; top: 4px; width: 3px; height: 12px; border-radius: 1px; background: #fff; opacity: 0; transition: opacity 160ms var(--ease-out); }
+.home[data-left]::before { opacity: 1; }
+/* What the circle stands on, above the finger. It leans towards the middle, so it never leaves the bar. */
+.says {
+  position: absolute; left: 0; bottom: calc(100% + 8px); display: flex; align-items: baseline; gap: 7px; padding: 4px 9px; border-radius: 5px;
+  font-size: 13px; line-height: 20px; white-space: nowrap; color: #17191e; background: #fff;
+}
+.says b { font-size: 16px; font-weight: 800; letter-spacing: -.02em; }
+.gauge .says em { font-weight: 750; color: #007655; }
+.gauge .says em[data-short] { color: #b3123a; }
 .tip::after { content: ""; position: absolute; right: 100%; top: 6px; width: 120px; height: 8px; background: linear-gradient(90deg, transparent, #fff); opacity: 0; }
 
 .cuts { display: grid; grid-template-columns: .5fr repeat(19, minmax(0, 1fr)); }
@@ -57,8 +86,8 @@
 
 /* ---------- After a search ---------- */
 /* The bar leads. What it passes lights up as it gets there, and the next stop answers when it settles. */
-.gauge[data-arriving] :is(.fill, .plan) { animation: fill var(--sweep) var(--sweep-ease) both; }
-.gauge[data-arriving] .tip { animation: travel var(--sweep) var(--sweep-ease) both; }
+.gauge[data-arriving] :is(.fill, .plan, .short) { animation: fill var(--sweep) var(--sweep-ease) both; }
+.gauge[data-arriving] :is(.tip, .home) { animation: travel var(--sweep) var(--sweep-ease) both; }
 .gauge[data-arriving] .tip::after { animation: streak var(--sweep) ease-out both; }
 .gauge[data-arriving] .cut[data-done] { animation: light 260ms var(--ease-out) both; }
 .gauge[data-arriving] .cut[data-next] { animation: answer 320ms var(--ease-out) calc(var(--sweep) - 330ms) both; }
@@ -73,8 +102,8 @@
 @keyframes scan { from { translate: -100%; } to { translate: 460%; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .fill, .plan, .tip { transition: none; }
-  .gauge[data-arriving] :is(.fill, .plan, .tip) { animation: appear 300ms ease both; }
+  .fill, .plan, .short, .tip, .home { transition: none; }
+  .gauge[data-arriving] :is(.fill, .plan, .short, .tip, .home) { animation: appear 300ms ease both; }
   .gauge[data-arriving] .cut:is([data-done], [data-next]), .gauge[data-arriving] .tip::after { animation: none; }
   .gauge[data-waiting] .fill { width: auto; opacity: .3; animation: none; }
 }

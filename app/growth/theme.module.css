@@ -21,6 +21,16 @@
 .site :is(input, select, [role=dialog]), .site button { border-radius: var(--radius); }
 .site.site > header { background: #17191e; border-color: #383e47; }
 
+/* The grades of the game. The names have the colours of the item tooltips, the backs are the ones behind an item icon
+   on the official profile page. Yellow and orange letters are too light for a white page, so a name brings its back along. */
+.site [data-grade=고급] { --grade-name: light-dark(#4c8a00, #91fe02); --grade-back: #18220b; --grade-end: #304911; }
+.site [data-grade=희귀] { --grade-name: light-dark(#007fc4, #00b5ff); --grade-back: #111f2c; --grade-end: #113d5d; }
+.site [data-grade=영웅] { --grade-name: light-dark(#a324cf, #d65bff); --grade-back: #261331; --grade-end: #480d5d; }
+.site [data-grade=전설] { --grade-name: light-dark(#ef7f00, #fe9600); --grade-back: #362003; --grade-end: #9e5f04; }
+.site [data-grade=유물] { --grade-name: light-dark(#dd4200, #ff6a1f); --grade-back: #341a09; --grade-end: #a24006; }
+.site [data-grade=고대] { --grade-name: light-dark(#c39a00, #ecd07c); --grade-back: #3d3325; --grade-end: #dcc999; }
+.site [data-grade=에스더] { --grade-name: light-dark(#008f88, #3cf2e6); --grade-back: #0c2e2c; --grade-end: #2faba8; }
+
 /* The result reaches from the header to the bottom of the screen, so its board can take the height that is left. */
 .site.site:has(> main [data-fill]) { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: 0; }
 .site.site:has(> main [data-fill]) > main, .site.site > main > div:not([hidden]):has(> [data-fill]) { flex: 1; display: flex; flex-direction: column; }

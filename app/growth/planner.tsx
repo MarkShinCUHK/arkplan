@@ -13,6 +13,7 @@ import { initialRefining } from "@/lib/growth/refine";
 import { Infusion } from "./infusion";
 import { Polish } from "./polish";
 import type { Snapshot } from "@/lib/growth/types";
+import { Logo } from "./logo";
 import { Home } from "./home";
 import { Result, ResultOpening } from "./result";
 import type { ToolId } from "./tools";
@@ -354,7 +355,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
       <header className={s.header}>
         <div className={s.shell}>
           <button className={s.brand} onClick={goHome} aria-label="로테크 홈">
-            로테크
+            <Logo size={22} />로테크
           </button>
           {/* One row on top instead of two, so more of the result fits on the screen. */}
           {named && menuStrip}

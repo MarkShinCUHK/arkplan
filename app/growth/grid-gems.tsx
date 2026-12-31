@@ -6,7 +6,7 @@ import { family, gridId, readCore, requirement, type GridSelection } from "@/lib
 import { cuts, gemKinds, trialCount, useful } from "@/lib/growth/grid-roll";
 import type { Comparison } from "@/lib/growth/cost";
 import type { GridCore, Profile, Snapshot } from "@/lib/growth/types";
-import { digits, num, power } from "./shared";
+import { digits, Grade, num, power } from "./shared";
 import { ArkGridGemPanel } from "./naesil-panel";
 import s from "./planner.module.css";
 import g from "./grid.module.css";
@@ -148,7 +148,7 @@ export function GridPanel({data,next,active,compute,onBest,toPlan,plan,choose,pr
           {title(cores[best.selection.core])} {best.selection.slot+1}번 · {best.name} <strong>{num(best.gold!)} G{best.scored?" · "+signed(best.gain!):""}</strong></button> :
           <p className={g.status}>{!slots.length?"모든 코어가 현재 등급의 마지막 단계입니다.":"추천 가능한 결과가 없습니다. 목표와 시세를 확인하세요."}</p>}
       {current && req && <div id={"grid-detail-"+next} className={g.focus}>
-        <div className={g.line}><strong>{current.c.name} · {current.slot+1}번</strong><span>{current.c.grade} · 의지력 {current.r.used}/{current.c.supply} · {current.r.sum}P</span></div>
+        <div className={g.line}><strong>{current.c.name} · {current.slot+1}번</strong><span><Grade name={current.c.grade} /> · 의지력 {current.r.used}/{current.c.supply} · {current.r.sum}P</span></div>
         <p>현재 {current.old ? current.old.name+" "+current.old.points+"P · "+current.old.effects.map(e=>e.name+" Lv."+e.level).join(" / ") : "빈 슬롯"}</p>
         {next && <p className={g.stage}>{current.r.next?.point}P 활성화 · {current.r.next?.text}</p>}
         <div className={g.bar}>
@@ -163,7 +163,7 @@ export function GridPanel({data,next,active,compute,onBest,toPlan,plan,choose,pr
           const {name,price,count:pe}=priceOf(p,market,prices,selection!,i);
           return <div className={g.grade} key={i} data-active={!!t && t===result}>
             <button aria-pressed={!!t && t===result} disabled={!t} onClick={()=>{setFocus(current.key);setKind(type);setGrade(i);}}>
-              <span data-grade={i}>{cut.grade}{t && t===current.best?" · 추천":""}</span><small>{cut.turns}회 · 갱신 {cut.rerolls}</small>
+              <span><Grade name={cut.grade} />{t && t===current.best?" · 추천":""}</span><small>{cut.turns}회 · 갱신 {cut.rerolls}</small>
             </button>
             <div><input aria-label={name+" 구매가"} inputMode="numeric" placeholder="시세 없음" value={price===null?"":num(price)}
               onChange={e=>{setFocus(current.key);setKind(type);change({...prices,manual:{...prices.manual,[name]:digits(e.target.value).slice(0,8)}});}}/>
@@ -203,10 +203,10 @@ export function GridPanel({data,next,active,compute,onBest,toPlan,plan,choose,pr
           const why=!r.valid?"장착 조건 확인 필요":next && r.next!.point-currentPoints>5?"한 개로 부족":
             c.supply-r.used+(old?.will??0)<3?"의지력 부족":!ready?"계산 중":"추천 없음";
           return <button className={g.slot} key={key} aria-pressed={key===current?.key} onClick={()=>selectSlot(key)}>
-            <span>{title(c)} {slot+1}번<small>{next?r.sum+" → "+r.next?.point+"P":r.sum+"P · "+c.grade}</small></span>
+            <span>{title(c)} {slot+1}번<small>{next?r.sum+" → "+r.next?.point+"P":<>{r.sum}P · <Grade name={c.grade} /></>}</small></span>
             <span>{old?old.name.split(": ")[1]+" "+old.points+"P · 의지력 "+old.will:"빈 슬롯"}
               <small>{old?.effects.map(e=><span key={e.name} className={useful(p.role,e.name)?g.good:""}>{e.name} {e.level} </span>)}</small></span>
-            {t ? <><span>{cuts[t.grade].grade} {gemKinds[t.selection.type].names[family(c)]}<small>{(t.chance*100).toFixed(2)}%</small></span>
+            {t ? <><span><Grade name={cuts[t.grade].grade} /> {gemKinds[t.selection.type].names[family(c)]}<small>{(t.chance*100).toFixed(2)}%</small></span>
               <span>{count(t.attempts!)}개</span><span className={s.gain}>{t.scored?signed(t.gain!):"—"}</span>
               <span>{num(t.gold!)}<small>{t.efficiency?num(t.efficiency)+" G/1":"골드"}</small></span></> :
               <span className={g.reason}>{why}</span>}

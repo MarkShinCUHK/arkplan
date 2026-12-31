@@ -41,19 +41,19 @@ export function engravingFactor({ name, slot, book }: Engraving, role: Role) {
 export function candidates(p: Profile, replaceBound = false): Upgrade[] {
   const rows: Upgrade[] = [];
   const current = scoreModel(p);
-  function add(kind: Kind, index: number, name: string, icon: string, from: number, max: number) {
+  function add(kind: Kind, index: number, name: string, icon: string, from: number, max: number, grade?: string) {
     const min = kind === "phase" ? Math.max(from + 1, 2) : from + 1;
     if (!Number.isInteger(from) || from < 0 || min > max) return;
-    rows.push({ id: kind + "-" + index, kind, index, name, icon, from, min, max, to: min });
+    rows.push({ id: kind + "-" + index, kind, index, name, icon, grade, from, min, max, to: min });
   }
   for (const g of p.gear) {
     const name = slots[g.id];
     if (g.grade === "에스더") continue;
-    add("polish", g.id, name, g.icon, g.polish, 5);
+    add("polish", g.id, name, g.icon, g.polish, 5, g.grade);
     if (g.id <= 5 || g.id === 34 || g.id === 36) {
-      add("refine", g.id, name, g.icon, g.refine, 25);
+      add("refine", g.id, name, g.icon, g.refine, 25, g.grade);
     } else {
-      add("phase", g.id, name, g.icon, g.phase, 11);
+      add("phase", g.id, name, g.icon, g.phase, 11, g.grade);
     }
   }
   p.engravings.forEach((e, i) => {
@@ -63,7 +63,7 @@ export function candidates(p: Profile, replaceBound = false): Upgrade[] {
           engravingFactor(next, p.role) > engravingFactor(e, p.role))) {
         const icon = kind === "slot" ? "15_86" : "9_25";
         add(kind, i, e.name, "https://cdn-lostark.game.onstove.com/efui_iconatlas/use/use_" + icon + ".png",
-          e[kind], kind === "slot" ? 7 : 4);
+          e[kind], kind === "slot" ? 7 : 4, kind === "book" ? "유물" : undefined);
       }
     }
   });

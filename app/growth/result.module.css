@@ -1,13 +1,11 @@
-/* Three grounds: black says where the character stands, white what to raise and what it takes, grey holds everything there is.
-   The outer edges come first: three columns of one width from the picks down to the bar, and the board from the tools to the bar.
+/* Three grounds: black says where the character stands, grey holds everything there is to raise, white what it takes.
+   The outer edges come first: three columns of one width from the board down to the bar, and the board from the tools to the bar.
    What is inside shares out the height it gets. Orange is kept for what to press and what is recommended. */
 .view {
   --thumb: var(--ink); --on-thumb: var(--paper); --peek: 64px; --gutter: 16px;
   display: flex; flex-direction: column; flex: 1; min-width: 0; padding-bottom: calc(var(--peek) + 12px); font-variant-numeric: tabular-nums;
 }
 .view > * { min-width: 0; }
-/* Rows as wide as a column give way less. */
-.view .best button { --press: .985; }
 .view :is(h1, h2, p) { margin: 0; }
 .view em { font-style: normal; font-weight: 750; color: var(--mint); }
 
@@ -28,27 +26,12 @@
 .say { grid-area: say; min-width: 0; display: flex; align-items: center; gap: 0 20px; }
 .view .say h2 { display: block; font-size: 20px; line-height: 1.4; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
 .say mark { color: var(--brand); background: none; }
+.say mark[data-short] { color: var(--red); }
 .say p { flex: 1; min-width: 0; font-size: 13px; color: var(--dim); }
 .say p b { font-weight: 650; color: var(--ink); }
 .view .say button { height: 30px; padding: 0 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
 .view .say button b { color: var(--brand); }
 .gauge { grid-area: bar; min-width: 0; }
-
-/* ---------- What to raise ---------- */
-.best { min-width: 0; padding: 10px 0 8px; background: var(--paper); box-shadow: 0 0 0 100vmax var(--paper); clip-path: inset(0 -100vmax -1px); border-bottom: 1px solid var(--line); }
-.best[data-empty] { min-height: 91px; }
-.view .best h2 { display: block; padding-left: 8px; font-size: 14px; line-height: 20px; font-weight: 750; }
-.best h2 small { margin-left: 10px; font-size: 13px; font-weight: 500; color: var(--dim); }
-.best ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--gutter); }
-.view .best button { display: grid; grid-template-columns: 14px 36px minmax(0, 1fr) auto 84px; align-items: center; justify-content: stretch; gap: 0 10px; width: 100%; height: 52px; padding: 0 8px; text-align: left; font-size: 14px; line-height: 1.35; color: var(--ink); }
-.best strong { font-size: 20px; font-weight: 800; color: var(--brand); }
-.best button > span { min-width: 0; }
-.best button > span:nth-of-type(n + 3) { text-align: right; }
-.best button :is(b, small) { display: block; white-space: nowrap; }
-.best button b { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
-.best button em { font-size: 16px; line-height: 19px; }
-.best button small { font-size: 12px; font-weight: 500; color: var(--dim); }
-.best button i { font-style: normal; }
 
 .view :is(li[data-kind], tr) { scroll-margin-block: 60px calc(var(--peek) + 12px); }
 .note { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 0 0 8px; font-size: 13px; }
@@ -74,17 +57,10 @@
 @media (min-width: 1061px) and (max-height: 800px) {
   .view { --peek: 56px; padding-bottom: calc(var(--peek) + 8px); }
   .view .hero { padding: 7px 0 5px; gap: 0 32px; }
-  .best { padding: 5px 0; }
-  .best[data-empty] { min-height: 55px; }
-  .view .best button { height: 44px; }
-  /* The numbers and the word under each price say it here. */
-  .view .best h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .tools { padding: 6px 0; }
 }
 @media (max-width: 1560px) {
   .view { --gutter: 12px; }
-  .view .best button { grid-template-columns: 14px 32px minmax(0, 1fr) auto 72px; gap: 0 8px; }
-  .best button i { display: none; }
   .tools { gap: 6px 8px; }
   .view .kinds button { padding: 0 6px; }
 }
@@ -93,11 +69,6 @@
   .say { flex-wrap: wrap; }
   .say p { order: 1; flex-basis: 100%; }
   .kinds { order: 1; flex-basis: 100%; }
-}
-@media (max-width: 1060px) {
-  .best ol { grid-template-columns: minmax(0, 1fr); }
-  .view .best button { height: 46px; }
-  .best button i { display: inline; }
 }
 @media (max-width: 860px) {
   .view .hero { grid-template: "who" auto "say" auto "bar" auto / minmax(0, 1fr); gap: 8px; }
@@ -113,9 +84,6 @@
   .view .say h2 { flex-basis: 100%; font-size: 17px; }
   .say p { display: none; }
   .view .say button { padding: 0 8px 0 0; }
-  .best h2 small { margin-left: 8px; font-size: 12px; }
-  .view .best button { grid-template-columns: 12px minmax(0, 1fr) auto 62px; }
-  .best button > span:nth-of-type(1) { display: none; }
   .tools { gap: 6px; padding: 10px 0 8px; }
   .view .links button { padding: 0 4px; }
   .view .views button { padding: 0 8px; }
@@ -123,21 +91,18 @@
   .view .kinds button { flex: none; }
 }
 /* ---------- Motion ---------- */
-/* The bar has the stage after a search, so what is under it only settles in, the three picks one by one. */
-.view[data-arriving] > :not(.hero, .best, :last-child) { animation: settle 280ms var(--ease-out) both; }
-.view[data-arriving] .best li { animation: settle 280ms var(--ease-out) both; }
-.view[data-arriving] .best li:nth-child(2) { animation-delay: 60ms; }
-.view[data-arriving] .best li:nth-child(3) { animation-delay: 130ms; }
+/* The bar has the stage after a search, so what is under it only settles in. */
+.view[data-arriving] > :not(.hero, :last-child) { animation: settle 280ms var(--ease-out) both; }
 @keyframes settle { from { opacity: 0; translate: 0 8px; } }
 .note { transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); }
 @starting-style { .note { opacity: 0; translate: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) {
-  .view[data-arriving] > :not(.hero, .best, :last-child), .view[data-arriving] .best li { animation-name: fade; }
+  .view[data-arriving] > :not(.hero, :last-child) { animation-name: fade; }
   @starting-style { .note { translate: none; } }
 }
 @keyframes fade { from { opacity: 0; } }
 
-.view .blank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); flex: 1; max-height: 643px; padding-top: 55px; }
+.view .blank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); flex: 1; max-height: 735px; padding-top: 55px; }
 .view .blank > div { display: grid; grid-auto-rows: 1fr; border-radius: 0; }
 .view .blank > div > div { height: auto; min-height: 0; padding-block: 0; }
 @media (min-width: 1061px) and (max-height: 800px) { .view .blank { min-height: 436px; padding-top: 48px; } }

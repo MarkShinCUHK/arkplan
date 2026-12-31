@@ -227,9 +227,11 @@
   display: inline-grid; place-items: center; overflow: hidden; background: #25272e;
   color: #ffe6b5; width: 34px; height: 34px; border-radius: 7px; flex: none;
 }
+.mark[data-grade], .graded[data-grade] { background: linear-gradient(135deg, var(--grade-back), var(--grade-end)); }
 .mark[data-kind=slot] { background: #192b44; }
-.mark[data-kind=book] { color: #ffebc4; background: #7c422d; }
+.mark[data-kind=book] { color: #ffebc4; }
 .mark[data-kind=gem] { color: #cde9ff; background: #123c55; }
+.grade { font-weight: 750; white-space: nowrap; color: var(--grade-name); }
 .table .target { display: inline-flex; vertical-align: middle; }
 .table .target > span { min-width: 35px; justify-content: flex-end; }
 .target { justify-content: center; color: var(--dim); gap: 5px; }
@@ -553,7 +555,6 @@
   .table .expand .popIcon { display: none; }
 }
 @media (max-width: 1060px) {
-  .budget { grid-column: 1; }
   .portrait { width: 54px; height: 54px; }
   .header .shell { gap: 20px; }
 }

@@ -78,6 +78,23 @@ export function planRoute(p: Profile, lines: Line[], hasInventory: boolean, stag
   return steps;
 }
 
+export type RouteStep = ReturnType<typeof planRoute>[number];
+
+/** Stages of one item that follow each other become one step. What comes back later, after something else, stays its own. */
+export function joinSteps(steps: RouteStep[]) {
+  const runs: (RouteStep & { stages: number })[] = [];
+  for (const step of steps) {
+    const last = runs.at(-1);
+    if (last?.line.row.id !== step.line.row.id) { runs.push({ ...step, stages: 1 }); continue; }
+    const { from, name } = last.line.row;
+    runs[runs.length - 1] = {
+      ...step, back: last.back, stages: last.stages + 1, line: { ...step.line, row: { ...step.line.row, from, name } },
+      gain: Math.round((last.gain + step.gain) * 100) / 100, cost: last.cost === null || step.cost === null ? null : last.cost + step.cost
+    };
+  }
+  return runs;
+}
+
 /** What the target costs when nothing is fixed by hand. Compared with a plan built around picked items, it shows what they add. */
 export function freeCost(p: Profile, rows: Comparison[], target: number) {
   const best = powerPlanner(p, rows, [])?.cheapest(target);

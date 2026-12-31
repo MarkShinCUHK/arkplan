@@ -6,7 +6,7 @@ import { evaluate } from "@/lib/growth/cost";
 import { tuners, withSupply, type Refining } from "@/lib/growth/refine";
 import { categories, slots, type Market, type Profile } from "@/lib/growth/types";
 import { amount, NumberField, percent } from "./infusion";
-import { num } from "./shared";
+import { Grade, num } from "./shared";
 import s from "./planner.module.css";
 import f from "./infusion.module.css";
 
@@ -95,7 +95,7 @@ export function Polish({profile, market, initialSlot, initialLine, settings, upd
             {[1,2,3,4,5].map(n=><option key={n} value={n}>{n}번째 줄 · {n===3||n===5?"특수":"일반"}</option>)}
           </select></label>
         </div>
-        <p className={f.meta}>{item ? "장착: " + item.grade + " " + item.polish + "단계 · " : ""}
+        <p className={f.meta}>{item && <>장착: <Grade name={item.grade} /> {item.polish}단계 · </>}
           {ready ? "현재 부위 기준" : "고대 장비 가정"}{special && " · " + pool[0].name + " 등장 가능"}</p>
         <div className={f.modes + " " + s.segment}>
           {["new","normal","flash"].map((v,i)=><button key={v} aria-pressed={state===v}
