@@ -3,6 +3,8 @@ import { scoreModel } from "@/lib/growth/projection";
 import { coreSteps } from "@/lib/growth/dealer";
 import { type Collected, isProgress, Kind, Snapshot } from "@/lib/growth/types";
 import { allTargets, Comparison } from "@/lib/growth/cost";
+import { optionLabel, optionsOf } from "@/lib/growth/options";
+import { lastPolish, polishAt } from "@/lib/growth/polish-stages";
 import { candidates } from "@/lib/growth/power";
 import { powerPlanner, suggest, total } from "@/lib/growth/plan";
 import { allocate, finiteStock, planStock } from "@/lib/growth/resource-plan";
@@ -19,7 +21,7 @@ export type Sort = "gain" | "gold" | "efficiency";
 export type Filter = "all" | "gold" | "progress";
 export const shortKind: Record<Kind, string> = {
   polish: "연마", slot: "각인 슬롯", core: "아크 그리드", avatar: "아바타",
-  refine: "재련", phase: "마력 주입", book: "유각", gem: "보석"
+  refine: "재련", phase: "마력 주입", option: "주입 옵션", tune: "연마 옵션", book: "유각", gem: "보석"
 };
 /** Names for a reader who has not met the short ones. */
 export const plainKind: Record<Kind, string> = { ...shortKind, book: "각인서" };
@@ -32,6 +34,12 @@ export function formatStage(p: Snapshot["profile"], row: Pick<Comparison, "kind"
   if (row.kind === "avatar") {
     if (p.avatarSlots?.length === 4) return stage === 0 ? "없음" : stage === 1 ? "영웅 1%" : "전설 2%";
     return "+" + stage + "%";
+  }
+  if (row.kind === "option") return stage === 0 ? "지금" : optionLabel(optionsOf(p, row.index)!.stages[stage - 1]);
+  if (row.kind === "tune") return stage === 0 ? "지금" : stage + "줄";
+  if (row.kind === "polish" && stage > lastPolish) {
+    const { grade, polish } = polishAt(p.gear.find(g => g.id === row.index)!, stage);
+    return grade + " " + polish;
   }
   return String(stage);
 }

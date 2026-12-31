@@ -7,6 +7,7 @@ import { belowCurrent, GoalAmount, GoalModes, type Goal } from "./goal";
 import { limitOf } from "./result-parts";
 import { label, Mark, num, power } from "./shared";
 import type { DashboardView } from "./use-dashboard";
+import { itemsText } from "./words";
 import { useSheet } from "./use-sheet";
 import s from "./dock.module.css";
 
@@ -14,7 +15,7 @@ const budgets = [10, 50, 100, 300];
 
 export type Change = (goal: Goal) => void;
 export const aimAt = (goal: Goal, to: number | null): Goal => ({ ...goal, mode: "target", target: to === null ? "" : String(to) });
-export const costText = (n: number | null, row: Line["row"]) => n !== null ? (row.kind === "polish" ? "장비 " + (row.to - row.from) + "개 + " : "") + num(n) + " G" : isProgress(row.kind) ? row.kind === "slot" ? "비법서" : "같은 장비" : "가격 미확인";
+export const costText = (n: number | null, row: Line["row"]) => n !== null ? (row.items ? itemsText(row) + (n ? " + " : "") : "") + (n || !row.items ? num(n) + " G" : "") : isProgress(row.kind) ? row.kind === "slot" ? "비법서" : itemsText(row) : "가격 미확인";
 
 /** What the plan comes to. Before there is one, the shortest way to it. */
 function Sum({ d, change }: { d: DashboardView; change: Change }) {

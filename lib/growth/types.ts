@@ -9,7 +9,7 @@ export const slots: Record<number, string> = {
 
 export const categories = {
   polish: "장비 연마", slot: "각인 슬롯", core: "아크 그리드", avatar: "아바타",
-  refine: "슬롯 재련", phase: "마력 주입", book: "유물 각인서", gem: "스킬 보석"
+  refine: "슬롯 재련", phase: "마력 주입", option: "주입 옵션", tune: "연마 옵션", book: "유물 각인서", gem: "스킬 보석"
 };
 export type Kind = keyof typeof categories;
 export type Role = "dealer" | "support";
@@ -132,12 +132,15 @@ export type Quote = {
   remaining?: Record<string, number>;
   gold: number | null;
   value?: number | null;
+  /** How many items or 조율석 it uses up besides the gold. */
+  items?: number;
   detail: string;
   manual?: boolean;
 };
 
+/** Takes materials that gold cannot buy: the same item, 비법서 or 조율석. */
 export function isProgress(kind: Kind) {
-  return kind === "polish" || kind === "slot";
+  return kind === "polish" || kind === "slot" || kind === "tune";
 }
 export function isWeapon(id: number) {
   return id === 0 || id === 34;

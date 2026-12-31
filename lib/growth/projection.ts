@@ -4,6 +4,7 @@ import { DEFAULT_COEFFICIENTS } from "../score";
 import { amplification, effectValue, phase } from "./gear-values";
 import { statsByItem } from "../score/gear";
 import type { Roll } from "./infusion";
+import type { Mix } from "./options";
 import {
   borrowedState, cardStats, evaluateBuild, exactState, healthEvidence, infusionBp, missingStatBonus, petEffect, petInactive, petStatAbsent, PET_STATS,
   profileVitality, recordedMoment, resolveRoster, splitBase, staleStats, stateFromPower, youngCards, type Build, type HiddenState, type Mate, type ProfileEvidence
@@ -16,7 +17,8 @@ function orbFlat(orb: CombatPowerInput["orbSpec"]) {
   return orb?.name === "뇌운의 보주" ? 4250 + Math.floor(37 * (orb.paradisePower ?? 0) / 100000) : 0;
 }
 
-function normalized(p: Profile, input: CombatPowerInput): Build {
+/** mixes: the average lines of items whose infusion is rolled again, by their place in the equipment. */
+function normalized(p: Profile, input: CombatPowerInput & {mixes?:Record<number,Mix>}): Build {
   const orb = input.orbSpec;
   const esther = p.gear.find(g=>g.grade==="에스더");
   const ella = esther && (esther.ella ?? (esther.baseEffectPct ? 4 : undefined));
@@ -48,10 +50,12 @@ function normalized(p: Profile, input: CombatPowerInput): Build {
     }
     const item=p.gear[i];
     phasePct += (item.phase===slot.magicPhaseLevel ? item.phasePct : undefined) ?? slot.magicPhaseBonusPct ?? 0;
+    const mix=input.mixes?.[i];
+    for (const kind of [0,1] as const) mix?.[kind].forEach((n,grade)=>infusion+=n*infusionBp(isRelic(item.id),slot.magicPhaseLevel!,grade,kind));
     for (const [j,line] of (slot.magicInfusions ?? []).entries()) {
       if (line.name === "기본 공격력") flat += line.value;
       if (line.name === "힘/민첩/지능") main += line.value;
-      if (line.name === "스킬 위력" || line.name === "스킬 피해") {
+      if (!mix && (line.name === "스킬 위력" || line.name === "스킬 피해")) {
         const grade = item.effects?.[j]?.grade;
         if (grade===undefined) throw new RangeError("Missing infusion grade");
         infusion += infusionBp(isRelic(item.id),slot.magicPhaseLevel!,grade,line.name === "스킬 위력" ? 0 : 1);

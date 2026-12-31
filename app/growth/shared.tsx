@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
-import { BookOpenText, ExternalLink, Gem, Hammer, LayoutGrid, ScrollText, Shirt, Sparkles, WandSparkles, X } from "lucide-react";
+import { BookOpenText, Dices, ExternalLink, Gem, Hammer, LayoutGrid, ScrollText, Shirt, Shuffle, Sparkles, WandSparkles, X } from "lucide-react";
 import { categories, type Upgrade } from "@/lib/growth/types";
 import s from "./planner.module.css";
 
@@ -53,7 +53,7 @@ export const digits = (value: string) => value.replace(/[^0-9]/g, "").slice(0, 1
 
 export const symbols = {
   slot: ScrollText, book: BookOpenText, gem: Gem, polish: Sparkles,
-  refine: Hammer, phase: WandSparkles, core: LayoutGrid, avatar: Shirt
+  refine: Hammer, phase: WandSparkles, option: Dices, tune: Shuffle, core: LayoutGrid, avatar: Shirt
 };
 
 export function Mark({ row }: { row: Upgrade }) {

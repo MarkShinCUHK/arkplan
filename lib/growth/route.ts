@@ -2,6 +2,7 @@ import type { Comparison } from "./cost";
 import { isBound, type Line } from "./gem-groups";
 import { powerPlanner, total } from "./plan";
 import { estimate } from "./power";
+import { atOnce } from "./stages";
 import { difficulties, entries, raids, rewardSteps, type Threshold } from "./thresholds";
 import { isProgress, type Profile } from "./types";
 
@@ -25,14 +26,23 @@ export function bestValue(lines: Line[]) {
 }
 
 /** The stages on the way to a planned row, each counted from where the character is now. The row itself is the last.
- * An avatar is bought at the grade wanted, not grade after grade. A stage that costs no less than a later one is skipped. */
+ * An avatar is bought at the grade wanted, not grade after grade, and lines are drawn until they are as good as wanted. A stage that costs no less than a later one is skipped. */
 export function stagesTo(group: Comparison[], row: Comparison) {
-  if (row.kind === "avatar" || row.gridSwap) return [row];
+  if (atOnce(row.kind) || row.gridSwap) return [row];
   const stages = [row], every = isProgress(row.kind) || row.gold === null;
   for (const r of group.filter(r => r.to < row.to).sort((a, b) => b.to - a.to)) {
     if (every || r.gold !== null && r.gold < stages[0].gold!) stages.unshift(r);
   }
   return stages;
+}
+
+/** Goals for the lines of an infusion that are worth telling apart: each takes at least three times the gold of the one before. */
+function apart(goals: Comparison[], gold: number) {
+  return goals.filter(r => {
+    if (r.gold! < 3 * gold) return false;
+    gold = r.gold!;
+    return true;
+  });
 }
 
 /** What gold can still raise once the plan is done, one stage a line and the most for its gold first. Gold, value, gain and
@@ -48,7 +58,7 @@ export function stagesAhead(p: Profile, groups: Comparison[][], chosen: Comparis
     const others = at ? chosen.filter(r => r !== at) : chosen;
     const rows: Comparison[] = [];
     let last = at, power = estimate(p, chosen).power;
-    for (const r of kind === "avatar" ? priced.slice(0, 1) : stagesTo(priced, priced.at(-1)!)) {
+    for (const r of kind === "avatar" ? priced.slice(0, 1) : kind === "option" ? apart(priced, at?.gold ?? 0) : stagesTo(priced, priced.at(-1)!)) {
       if (at && r.to <= at.to) continue;
       const after = estimate(p, [...others, r]).power, gain = Math.round((after - power) * 100) / 100;
       const gold = r.gold! - (last?.gold ?? 0), value = r.value! - (last?.value ?? 0);
@@ -122,7 +132,8 @@ export function planRoute(p: Profile, lines: Line[], hasInventory: boolean, stag
       const now = spent(item, item.done), after = total(p, items.flatMap(x => at(x, x.done)));
       const gain = Math.round((after.power - before) * 100) / 100, cost = now === null || prev === null ? null : now - prev;
       before = after.power;
-      const step = { ...stages[item.done - 1], from: back ?? row.from, name: row.kind === "gem" && back ? back + "레벨 보석" : row.name };
+      const used = stages[item.done - 1].items;
+      const step: Comparison = { ...stages[item.done - 1], items: used && used - (stages[item.done - 2]?.items ?? 0), from: back ?? row.from, name: row.kind === "gem" && back ? back + "레벨 보석" : row.name };
       steps.push({ line: { row: step, members }, back, gain, cost, power: after.power, gold: after.missing ? null : after.gold });
     }
   }
@@ -137,9 +148,9 @@ export function joinSteps(steps: RouteStep[]) {
   for (const step of steps) {
     const last = runs.at(-1);
     if (last?.line.row.id !== step.line.row.id) { runs.push({ ...step, stages: 1 }); continue; }
-    const { from, name } = last.line.row;
+    const { from, name, items } = last.line.row;
     runs[runs.length - 1] = {
-      ...step, back: last.back, stages: last.stages + 1, line: { ...step.line, row: { ...step.line.row, from, name } },
+      ...step, back: last.back, stages: last.stages + 1, line: { ...step.line, row: { ...step.line.row, from, name, items: items && items + step.line.row.items! } },
       gain: Math.round((last.gain + step.gain) * 100) / 100, cost: last.cost === null || step.cost === null ? null : last.cost + step.cost
     };
   }

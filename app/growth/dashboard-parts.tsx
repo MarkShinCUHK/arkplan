@@ -2,7 +2,8 @@ import type { CSSProperties } from "react";
 import {
    ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronRight, Gem, ExternalLink, Layers3, Plus, SlidersHorizontal
 } from "lucide-react";
-import { categories, isProgress, type Kind } from "@/lib/growth/types";
+import { lastPolish } from "@/lib/growth/polish-stages";
+import { categories, isProgress, type Kind, type Profile } from "@/lib/growth/types";
 import { total } from "@/lib/growth/plan";
 import { stageChanges } from "@/lib/growth/stages";
 import { type Line } from "@/lib/growth/gem-groups";
@@ -15,7 +16,12 @@ import { RosterGems } from "./roster-gems";
 import { ArkGridGemPanel, NaesilPanel } from "./naesil-panel";
 import { GridTab } from "./grid-tab";
 import { type DashboardView, type Filter, plainKind, type Sort } from "./use-dashboard";
+import { itemsText } from "./words";
 import s from "./planner.module.css";
+
+/** Whether the stages of a row are words instead of numbers. */
+const longStage = (p: Profile, { kind, max }: Line["row"]) => kind === "core" || kind === "option" || kind === "polish" && max > lastPolish
+  || kind === "avatar" && p.avatarSlots?.length === 4;
 
 const filters = { all: "전체", gold: "골드", progress: "내실" };
 
@@ -236,10 +242,10 @@ export function Comparisons({ d }: { d: DashboardView }) {
                       <Mark row={r} /><span><b className={s.popTitle}>{r.name}<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></b><small data-kind={r.kind}>{category(r)}</small>
                       </span>
                     </button></td>
-                    <td><div className={r.kind === "core" || (r.kind === "avatar" && p.avatarSlots?.length === 4) ? s.target + " " + s.targetCore : s.target} data-pending={!!changes[r.id]}>
+                    <td><div className={longStage(p, r) ? s.target + " " + s.targetCore : s.target} data-pending={!!changes[r.id]}>
                       <span>{stageLabel(r, r.from)}<ChevronRight size={13} /></span>
                       <select aria-label={label(r) + " 목표"} value={r.to}
-                        className={r.kind === "core" || (r.kind === "avatar" && p.avatarSlots?.length === 4) ? s.coreSelect : undefined}
+                        className={longStage(p, r) ? s.coreSelect : undefined}
                         onChange={e => {
                         const to = Number(e.target.value);
                         setTargets(prev => ({ ...prev, [r.id]: to }));
@@ -255,9 +261,9 @@ export function Comparisons({ d }: { d: DashboardView }) {
                     <td><b className={s.gain}>+{power(r.gain)}</b><small>{power(r.power)}</small></td>
                     <td><button className={s.price} onClick={() => edit(r)} title={r.detail}>
                       {r.gold !== null ? num(r.gold) : r.kind === "slot" ? "비법서" : isProgress(r.kind) ? "내실" : "가격 입력"}
-                      <small>{r.value!==r.gold ? "총 "+money(r.value) : r.manual ? "직접 입력" : r.kind === "slot" ? "실링" : r.kind === "polish" ? "동일 장비 필요"
+                      <small>{r.value!==r.gold ? "총 "+money(r.value) : r.manual ? "직접 입력" : r.kind === "slot" ? "실링" : r.items ? itemsText(r) : r.kind === "polish" ? "동일 장비 필요"
                         : r.kind === "core" ? "젬 비용 입력" : r.kind === "avatar" ? (r.gold !== null ? r.source ?? "거래소 최저가" : "아바타 시세 입력")
-                        : r.gold == null ? "시세 확인 필요" : r.source ?? (r.kind === "phase" || r.kind === "refine" ? "평균" : "최저가")}</small>
+                        : r.gold == null ? "시세 확인 필요" : r.source ?? (r.kind === "phase" || r.kind === "option" || r.kind === "refine" ? "평균" : "최저가")}</small>
                     </button></td>
                     <td>{isProgress(r.kind) ? <span className={s.play}>내실</span>
                       : r.efficiency !== null ? num(r.efficiency) : "-"}</td>

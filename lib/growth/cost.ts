@@ -5,6 +5,10 @@ import { coresPerTry, fee, infusionCost, infusionTime } from "./infusion";
 import { scoreModel } from "./projection";
 import { estimate } from "./power";
 import { coreSteps } from "./dealer";
+import { optionLabel, optionsOf } from "./options";
+import { polishItems } from "./polish-stages";
+import { polishGroup } from "./polish";
+import { tuningOf } from "./tune";
 import { isProgress, isRelic, isWeapon, Market, Profile, Quote, Upgrade } from "./types";
 
 // Tries depend on the two phases alone, and stock searches ask for them again and again.
@@ -39,18 +43,46 @@ function phaseCost(row: Upgrade, market: Market, owned: boolean, settings: Refin
   };
 }
 
+/** Rolls all three lines again until they are good enough. The phase and what it gains on the way stay out of it. */
+function optionCost(p: Profile, row: Upgrade, market: Market, owned: boolean, settings: Refining): Quote {
+  const special = isRelic(row.index), material = cores[Number(special)], charge = special ? 3000 : fee;
+  const { phase, stages } = optionsOf(p, row.index)!, goal = stages[row.to - 1];
+  const timing = infusionTime(phase, phase, 0, goal.chance), price = settings.prices[material] ?? market.prices[material];
+  const held = settings.stock[material] ?? 0, amount = timing.tries * coresPerTry;
+  const buy = owned ? 0 : infusionCost(timing, held, null, null, charge).missing;
+  const value = timing.tries * charge + amount * price, total = timing.tries * charge + (buy > 0 ? buy * price : 0);
+  return {
+    value: Number.isFinite(value) ? Math.round(value) : null,
+    gold: Number.isFinite(total) ? Math.round(total) : null,
+    remaining: { ...settings.stock, [material]: owned ? held : Math.max(0, held - (amount - buy)) },
+    detail: (goal.lines ? optionLabel(goal) + "만큼 좋은 옵션이" : "지금보다 좋은 옵션이") + " 나올 때까지 평균 " + timing.tries.toFixed(1) + "회 · " +
+      material + " " + Math.round(amount).toLocaleString("ko-KR") + "개" + (held && !owned ? " (구매 " + Math.round(buy).toLocaleString("ko-KR") + "개)" : "") + " · 변성 제외"
+  };
+}
+
 export function quote(p: Profile, market: Market, row: Upgrade, owned: boolean,
   settings = initialRefining, reuse = false, computed?: RefinementCost): Quote & { refinement?: RefinementCost; source?: string } {
   const steps = row.to - row.from;
   switch (row.kind) {
     case "polish": {
       const g = p.gear.find(g => g.id === row.index)!;
-      const fee = (isWeapon(g.id) ? 5000 : 1500) * (g.grade === "고대" ? 3 : 1);
+      const items = polishItems(g, row.to);
       return {
-        gold: fee * steps,
-        detail: g.grade + " " + g.level + " → " + (g.level + 5 * steps) + " · 동일 부위·등급 장비 " + steps + "개 소모"
+        gold: items.reduce((sum, x) => sum + (isWeapon(g.id) ? 5000 : 1500) * (x.grade === "고대" ? 3 : 1) * x.fed, 0),
+        items: items.reduce((sum, x) => sum + x.fed + x.worn, 0),
+        detail: items.map(x => (x.worn ? "갈아낄 " + x.grade + " 장비 1개" : "") + (x.worn && x.fed ? "와 " : "") +
+          (x.fed ? "연마 재료로 같은 부위 " + x.grade + " 장비 " + x.fed + "개" : "")).join(", ") +
+          (items.some(x => x.grade === "고대" && x.fed) ? " · 새로 열리는 효과는 평균으로 계산" : "")
       };
     }
+    case "tune": {
+      const lines = tuningOf(p, row.index).slice(0, row.to), stones = lines.reduce((sum, x) => sum + x.stones, 0);
+      return {
+        gold: Math.round(stones * (isWeapon(row.index) ? 1000 : 300)), items: stones,
+        detail: "고대 " + polishGroup(row.index) + " 조율석 평균 " + stones.toFixed(1) + "개 · " + lines.map(x => x.line + "번째 줄").join(", ") + " 효과를 지금보다 좋은 것으로 변환"
+      };
+    }
+    case "option": return optionCost(p, row, market, owned, settings);
     case "slot": return { gold: null, detail: "각인 비법서와 실링 소모 · " + steps + "단계 확정 성장" };
     case "core": {
       const core = p.combat?.arkGrid?.cores?.[row.index];

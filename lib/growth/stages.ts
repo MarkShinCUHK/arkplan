@@ -1,4 +1,5 @@
 import type { Comparison } from "./cost";
+import type { Kind } from "./types";
 
 export type StageMode = "step" | "max";
 type Stages = Record<string, number>;
@@ -7,9 +8,12 @@ type Stages = Record<string, number>;
 export type Span = { from: number; to: number };
 export const inSpan = (span: Span | undefined, to: number) => !!span && to > span.from && to <= span.to;
 
-/** Where a row opens: at the first stage it stands for, however far the plan goes on. An avatar is bought at its grade at once. */
+/** Bought or drawn at the one wanted, not stage after stage. */
+export const atOnce = (kind: Kind) => kind === "avatar" || kind === "option";
+
+/** Where a row opens: at the first stage it stands for, however far the plan goes on. */
 export function openingStage(paths: Comparison[], span: Span | undefined) {
-  return span && (paths.find(r => r.kind === "avatar" ? r.to === span.to : inSpan(span, r.to)));
+  return span && (paths.find(r => atOnce(r.kind) ? r.to === span.to : inSpan(span, r.to)));
 }
 
 /** One row per upgrade: its next stage or its last, unless the reader picked another. */

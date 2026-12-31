@@ -111,7 +111,7 @@ export function Result(props: DashboardProps) {
   const source = useDashboard(props);
   const board = useBoard(source);
   const { goal, tab, plan, excluded, settings, prices, p } = source;
-  const best = useMemo(() => bestValue(board.all.filter(l => !(l.row.kind === "core" && p.grid?.cores.length))), [board.all, p]);
+  const best = useMemo(() => bestValue(board.shown.filter(l => !(l.row.kind === "core" && p.grid?.cores.length))), [board.shown, p]);
   const places = useMemo(() => new Map(best.slice(0, 3).map((l, i) => [l.row.id, i + 1])), [best]);
   // The bar fills once per search. Coming back from another menu shows it filled.
   const [arriving, setArriving] = useState(true);

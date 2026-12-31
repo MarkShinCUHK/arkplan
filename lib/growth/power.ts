@@ -3,6 +3,9 @@ import { Engraving, isRelic, isWeapon, Kind, Profile, Role, slots, Upgrade } fro
 import { coreSteps, currentCoreStep, dealer as dealerEngine, engravingPercent } from "./dealer";
 import { projectPlan, scoreModel } from "./projection";
 import { amplification, phase } from "./gear-values";
+import { optionsOf } from "./options";
+import { polishAt, polishEnd } from "./polish-stages";
+import { tuningOf } from "./tune";
 
 // Kept for the legacy audit script and support model, not the live dealer calculation.
 export const gem = {
@@ -49,11 +52,14 @@ export function candidates(p: Profile, replaceBound = false): Upgrade[] {
   for (const g of p.gear) {
     const name = slots[g.id];
     if (g.grade === "에스더") continue;
-    add("polish", g.id, name, g.icon, g.polish, 5, g.grade);
+    add("polish", g.id, name, g.icon, g.polish, polishEnd(g), g.grade);
+    if (g.grade === "고대") add("tune", g.id, name, g.icon, 0, tuningOf(p, g.id).length, g.grade);
     if (g.id <= 5 || g.id === 34 || g.id === 36) {
       add("refine", g.id, name, g.icon, g.refine, 25, g.grade);
     } else {
       add("phase", g.id, name, g.icon, g.phase, 11, g.grade);
+      // The older estimate for supports knows nothing of the lines.
+      if (current || p.role === "dealer") add("option", g.id, name, g.icon, 0, optionsOf(p, g.id)?.stages.length ?? 0, g.grade);
     }
   }
   p.engravings.forEach((e, i) => {
@@ -159,7 +165,7 @@ export function estimate(p: Profile, plan: Upgrade[]) {
   for (const g of p.gear) {
     attack += g.attack;
     main += g.main;
-    const steps = (target.get("polish-" + g.id)?.to ?? g.polish) - g.polish;
+    const steps = (polishAt(g, target.get("polish-" + g.id)?.to ?? g.polish).level - g.level) / 5;
     // Observed T4 base stats scale by 15% per 25 item levels.
     const scale = 1.15 ** (steps / 5);
     addAttack += Math.round(g.attack * scale) - g.attack;

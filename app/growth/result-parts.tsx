@@ -2,14 +2,17 @@ import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Check, CircleAlert, ExternalLink, Minus, Pin, PinOff, Plus, X } from "lucide-react";
 import { checklist } from "@/lib/growth/checklist";
+import { optionsOf } from "@/lib/growth/options";
 import type { Kind, Profile } from "@/lib/growth/types";
 import type { Line } from "@/lib/growth/gem-groups";
 import { entries, rewardSteps } from "@/lib/growth/thresholds";
 import { CostDialog } from "./cost-dialog";
+import { InfusionDialog } from "./infusion-dialog";
 import { NaesilPanel } from "./naesil-panel";
 import { RefineDialog } from "./refine-dialog";
 import { forget, togglePin, useRecent } from "./recent";
 import { label, Modal, num, power, symbols } from "./shared";
+import { partner } from "./use-board";
 import type { DashboardView } from "./use-dashboard";
 import s from "./planner.module.css";
 import t from "./theme.module.css";
@@ -87,7 +90,10 @@ export function Details({ d }: { d: DashboardView }) {
   if (!r) return null;
   const close = () => d.setEditing("");
   if (r.kind === "refine") return <RefineDialog key={r.id} d={d} row={r} close={close} />;
-  return <CostDialog row={r} close={close} limit={d.limit} compare={d.compare} showPolish={d.showPolish}
+  const options = (r.kind === "phase" || r.kind === "option") && optionsOf(d.p, r.index);
+  if (options) return <InfusionDialog key={r.id} d={d} row={r} options={options} close={close} />;
+  const other = d.groups.find(g => (r.kind === "polish" || r.kind === "tune") && g[0].kind === partner[r.kind] && g[0].index === r.index);
+  return <CostDialog key={r.id} row={r} partner={other ? d.pathsOf(other[0]) : []} close={close} limit={d.limit} compare={d.compare} showPolish={d.showPolish}
     data={d.data} reuse={d.reuse} deepCraft={d.settings.deepCraft} paths={d.editingPaths} span={d.editSpan}
     apply={x => { d.applyPath(x); close(); }} change={n => { d.setPrice(r, n); close(); }} />;
 }

@@ -2,19 +2,20 @@ import Image from "next/image";
 import { Check, ChevronRight, Pencil, Plus, X } from "lucide-react";
 import type { Line } from "@/lib/growth/gem-groups";
 import { total } from "@/lib/growth/plan";
-import { slots, type Kind } from "@/lib/growth/types";
+import { lastPolish } from "@/lib/growth/polish-stages";
+import { isProgress, slots, type Kind } from "@/lib/growth/types";
 import { AddButton, KindIcon } from "./result-parts";
 import { Grade, label, num, power } from "./shared";
 import { leftSlots, rightSlots, type Board } from "./use-board";
 import { type DashboardView, plainKind } from "./use-dashboard";
-import { shortGold } from "./words";
+import { itemsText, shortGold } from "./words";
 import s from "./board.module.css";
 import o from "./planner.module.css";
 
 /** What an upgrade costs in gold and what one point of combat power costs with it. Without a price the materials stand there instead. */
 function costOf({ row: r, members }: Line, tight?: boolean) {
   if (r.kind === "slot") return { main: tight ? "비법서" : "비법서 + 실링" };
-  if (r.kind === "polish") return { main: "장비 " + (r.to - r.from) + "개" + (r.gold === null ? "" : " +\u00a0" + shortGold(r.gold)) };
+  if (r.kind === "polish" || r.kind === "tune") return { main: itemsText(r) + (!r.gold ? "" : " +\u00a0" + shortGold(r.gold)) };
   if (r.gold === null) return { main: "가격 입력" };
   return { main: shortGold(r.gold * members.length), rate: r.efficiency === null ? "-" : num(r.efficiency) };
 }
@@ -23,22 +24,23 @@ function Row({ d, line, name, place, tight }: { d: DashboardView; line: Line; na
   const { row: r, members } = line, n = members.length, picked = d.pickedOf(line).length;
   const excluded = members.every(m => d.excluded.includes(m.id)), cost = costOf(line, tight), past = d.plannedPast(line);
   // The effect of an avatar grade is in its details; the row has room for the grade.
+  const wide = r.kind === "polish" && r.to > lastPolish;
   const stage = (x: number) => r.kind === "avatar" ? d.stageLabel(r, x).replace(/ [\d.]+%$/, "") : d.stageLabel(r, x);
   const staged = (x: number) => r.kind === "avatar" && /^(영웅|전설)$/.test(stage(x)) ? <Grade name={stage(x)} /> : stage(x);
-  return <li id={r.id} className={s.row} data-kind={r.kind} data-picked={!!picked} data-many={n > 1 || undefined}
+  return <li id={r.id} className={s.row} data-kind={r.kind} data-picked={!!picked} data-many={n > 1 || undefined} data-wide={wide || undefined}
     data-focus={d.focus === r.id} data-excluded={excluded || undefined}>
     <button type="button" className={s.open} onClick={() => d.edit(r, !!picked, { from: r.from, to: past ?? r.to })}
-      title={label(r) + (r.kind === "polish" ? ", 같은 부위·등급 장비 " + (r.to - r.from) + "개와 " + num(r.gold ?? 0) + " G" : "") + (r.efficiency !== null && cost.rate ? ", 전투력 1점당 " + num(r.efficiency) + " G" : "") + (n > 1 ? ", 1개에 +" + power(r.gain) + (r.gold === null ? "" : "와 " + num(r.gold) + " G") : "") + (r.manual ? ", 직접 넣은 가격" : "") + ". 누르면 다음 단계들과 비용"}>
+      title={label(r) + (isProgress(r.kind) || r.kind === "option" ? ", " + r.detail : "") + (r.efficiency !== null && cost.rate ? ", 전투력 1점당 " + num(r.efficiency) + " G" : "") + (n > 1 ? ", 1개에 +" + power(r.gain) + (r.gold === null ? "" : "와 " + num(r.gold) + " G") : "") + (r.manual ? ", 직접 넣은 가격" : "") + ". 누르면 다음 단계들과 비용"}>
       <KindIcon kind={r.kind} size={12} />
       <b>{name}</b>
-      <span className={s.stage}><i>{staged(r.from)}<ChevronRight size={12} aria-hidden="true" /></i>{staged(r.to)}</span>
+      <span className={s.stage}>{r.from === 0 && (r.kind === "option" || r.kind === "tune") || <i>{staged(r.from)}<ChevronRight size={12} aria-hidden="true" /></i>}{staged(r.to)}</span>
       <em>+{power(n > 1 ? total(d.p, members).gain : r.gain)}{n > 1 && <small>1개 +{power(r.gain)}</small>}</em>
       <span className={s.cost} data-gold={!!cost.rate}>{r.manual && <Pencil size={11} aria-label="직접 넣은 가격" />}{cost.main}{n > 1 && cost.rate && <small>{shortGold(r.gold!)}</small>}</span>
       {cost.rate && <span className={s.rate} data-top={!!place || undefined}>{!!place && <strong title={"골드 대비 이득 " + place + "위"}>{place}위</strong>}{cost.rate}</span>}
     </button>
     {n === 1 && <button type="button" className={s.add} aria-pressed={!!picked} title={past ? "계획에는 " + d.stageLabel(r, past) + "까지 있어요. 누르면 빼기" : picked ? "계획에서 빼기" : excluded ? "추천에 다시 포함" : "계획에 추가"}
       aria-label={label(r) + (picked ? " 계획에서 빼기" : excluded ? " 추천에 다시 포함" : " 계획에 추가")}
-      onClick={() => d.toggle(r)}>{past ? "~" + stage(past) : picked ? <Check size={15} /> : <Plus size={15} />}</button>}
+      onClick={() => d.toggle(r)}>{past && stage(past).length < 3 ? "~" + stage(past) : picked ? <Check size={15} /> : <Plus size={15} />}</button>}
     {n > 1 && past && <span className={s.past} title={"계획에는 " + d.stageLabel(r, past) + "까지 있어요"}>~{stage(past)}</span>}
   </li>;
 }
@@ -68,7 +70,7 @@ function Gear({ id, all, ...shared }: Shared & { id: number; all: Line[] }) {
   if (!g) return null;
   return <Tile {...shared} title={slots[g.id]} grade={g.grade} icon={g.icon}
     sub={g.id <= 5 || g.id === 34 || g.id === 36 ? "+" + g.refine : g.phase ? "위상 " + g.phase : ""}
-    lines={all.filter(l => l.row.index === g.id && ["refine", "phase", "polish"].includes(l.row.kind))}
+    lines={all.filter(l => l.row.index === g.id && ["refine", "phase", "option", "polish", "tune"].includes(l.row.kind))}
     empty={g.grade === "에스더" ? "에스더 장비는 비교하지 않습니다" : finished} />;
 }
 
@@ -126,7 +128,7 @@ function Others({ all, split, ...rest }: Shared & { all: Line[]; split: boolean 
 /** Every upgrade where it sits in the equipment window of the game. */
 export function Equipment({ d, board, places }: Shared & { board: Board }) {
   const { mark, sums } = board;
-  const all = mark ? board.all.filter(l => l.row.kind === mark) : board.all;
+  const all = mark ? board.all.filter(l => l.row.kind === mark) : board.shown;
   const gear = (id: number) => <Gear key={id} id={id} d={d} all={all} places={places} />;
   const focus = sums.find(x => x.kind === mark);
   return <>

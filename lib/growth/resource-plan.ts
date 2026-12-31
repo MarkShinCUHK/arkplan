@@ -4,7 +4,7 @@ import { powerPlanner, suggest, total } from "./plan";
 import type { Market, Profile } from "./types";
 import { finish, type Work } from "./work";
 
-const spends = (row: Comparison) => row.kind === "refine" || row.kind === "phase";
+const spends = (row: Comparison) => row.kind === "refine" || row.kind === "phase" || row.kind === "option";
 
 // Reprice each selected slot once against the stock left by earlier slots.
 // Manually entered total costs replace a purchase and do not spend inventory.

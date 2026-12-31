@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { attemptRows, stageAttempts, typeStock, type AttemptRow, type Refining } from "@/lib/growth/refine";
+import type { Comparison } from "@/lib/growth/cost";
 import { inSpan, type Span } from "@/lib/growth/stages";
 import type { Market } from "@/lib/growth/types";
 import { Calculate, Energy, money, short, StockMissing, supplyIcon } from "./refine-controls";
@@ -82,6 +83,12 @@ export function StageView({ index, from, to, market, settings, draft, owned }: {
 }
 
 export type StageRow = { to: number; gain?: number; gold: number | null; sum: number | null };
+
+/** The stages of an upgrade, each with what it adds to the one before. */
+export const stageRows = (paths: Comparison[]): StageRow[] => paths.map((r, i) => {
+  const before = i ? paths[i - 1] : { gold: 0, gain: 0 };
+  return { to: r.to, gain: r.gain - before.gain, sum: r.gold, gold: r.gold === null || before.gold === null || r.gold < before.gold ? null : r.gold - before.gold };
+});
 
 /** Every stage still ahead. Choosing one shows how it is pressed. */
 export function StageList({ rows, picked, span, pick, limit = Infinity }: {
