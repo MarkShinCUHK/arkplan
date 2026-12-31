@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers2, Layers3, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleCheck, CircleQuestionMark, ExternalLink, Factory, Gem, Hammer, Layers3, LoaderCircle, Megaphone, Moon, Search, Sparkles, Sun, TrendingUp, WandSparkles } from "lucide-react";
 import { Modal, ModelLink, power } from "./shared";
 import { belowCurrent, type Goal, GoalAmount, GoalModes, initialGoal, PowerSteps } from "./goal";
 import { entrySource } from "@/lib/growth/thresholds";
@@ -16,6 +16,7 @@ import { Polish } from "./polish";
 import type { Snapshot } from "@/lib/growth/types";
 import { Dashboard } from "./dashboard";
 import { Opening } from "./opening";
+import { Logo } from "./logo";
 import { LookHome } from "./look-home";
 import { LookBar, readLook, type Look } from "./look";
 import { StrategyOpening } from "./look-e";
@@ -350,8 +351,8 @@ export default function GrowthPlanner({ link, night, preview }: {
       <LookBar look={look ?? "now"} change={changeLook} />
       <header className={s.header}>
         <div className={s.shell}>
-          <button className={s.brand} onClick={goHome} aria-label="아크플랜 홈">
-            <Layers2 strokeWidth={2.6} size={26} />아크플랜
+          <button className={s.brand} onClick={goHome} aria-label="로테크 홈">
+            <Logo />로테크
           </button>
           {loaded && searchForm}
           <nav>
