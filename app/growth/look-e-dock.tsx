@@ -1,0 +1,162 @@
+import { useMemo } from "react";
+import { Check, ChevronDown, ChevronUp, CircleAlert, Plus, RotateCcw, X } from "lucide-react";
+import { groupGems, type Line } from "@/lib/growth/gem-groups";
+import { freeCost, planRoute } from "@/lib/growth/route";
+import { isProgress } from "@/lib/growth/types";
+import { belowCurrent, GoalAmount, GoalModes, type Goal } from "./goal";
+import { limitOf } from "./look-shared";
+import { label, Mark, num, power } from "./shared";
+import type { DashboardView } from "./use-dashboard";
+import { useSheet } from "./use-sheet";
+import s from "./look-e-dock.module.css";
+
+const budgets = [10, 50, 100, 300];
+
+export type Change = (goal: Goal) => void;
+export type Step = ReturnType<typeof planRoute>[number];
+export const aimAt = (goal: Goal, cut: number): Goal => ({ ...goal, mode: "target", target: String(cut) });
+export const costText = (n: number | null, row: Line["row"]) => n !== null ? (row.kind === "polish" ? "장비 " + (row.to - row.from) + "개 + " : "") + num(n) + " G" : isProgress(row.kind) ? row.kind === "slot" ? "비법서" : "같은 장비" : "가격 미확인";
+
+/** What the plan comes to. Before there is one, the shortest way to it. */
+function Sum({ d, change }: { d: DashboardView; change: Change }) {
+  const { plan, chosenLines, goal, next, manual } = d;
+  if (chosenLines.length) {
+    // Only what was added by hand is left when nothing else fits the budget.
+    const found = d.optimizing && !d.customized && manual.length < d.chosen.length;
+    return <div className={s.sum} aria-live="polite">
+      <span>{found ? "추천" : "직접 담음"} {chosenLines.length}가지</span>
+      <strong>{plan.missing ? "가격 확인 필요" : num(plan.gold) + " G"}</strong>
+      <span><i>하고 나면 </i><b>{power(plan.power)}</b> <em>+{power(plan.gain)}</em></span>
+    </div>;
+  }
+  if (goal[goal.mode] || goal.mode === "gain") return <div className={s.sum}><span>{goal[goal.mode] ? "담은 것이 없어요" : "올리고 싶은 만큼 넣으면 가장 싼 조합을 찾아요"}</span></div>;
+  return <div className={s.sum} data-quick="true">{goal.mode === "budget"
+    ? budgets.map(n => <button type="button" key={n} onClick={() => change({ ...goal, budget: String(n * 10000) })}>{n}만 G</button>)
+    : next && <button type="button" className={s.find} onClick={() => change(aimAt(goal, next.cut))}>{num(next.cut)}까지 가장 싼 조합 찾기</button>}
+  </div>;
+}
+
+/** One line about how the plan stands to what was asked. The first that applies is the one that matters most. */
+function State({ d, diff, saved }: { d: DashboardView; diff: number | null; saved: number }) {
+  const { p, plan, goal, target, unreachable } = d;
+  const over = d.budget && !plan.missing ? plan.gold - d.limit : 0, asked = !!goal[goal.mode];
+  if (belowCurrent(goal, p.power)) return <p className={s.state} id="target-warning" data-warn="true">현재 전투력 {power(p.power)} 이상으로 입력하세요</p>;
+  if (unreachable) return <p className={s.state} data-warn="true">{limitOf(d)} {power(unreachable.maximum)}까지예요</p>;
+  if (over > 0) return <p className={s.state} data-warn="true">예산보다 {num(over)} G 많아요</p>;
+  if (d.chosen.length && plan.missing) return <p className={s.state} data-warn="true">입력하지 않은 가격이 있어요</p>;
+  if (diff !== null) return <p className={s.state}>빼기 전보다 {diff > 0 ? "+" : ""}{num(diff)} G</p>;
+  if (saved > 0) return <p className={s.state}>고정을 풀면 {num(saved)} G 덜 들어요</p>;
+  if (target !== null && asked) return target === p.power ? <p className={s.state}>이미 달성한 목표예요</p>
+    : plan.power >= target ? <p className={s.state} data-done="true"><Check size={15} />목표에 닿아요</p>
+    : d.chosen.length ? <p className={s.state}>목표에 {power(target - plan.power)} 모자라요</p> : <p className={s.state}>조건에 맞는 항목이 없어요</p>;
+  if (d.budget && asked) return <p className={s.state}>남은 예산 {num(d.limit - plan.gold)} G</p>;
+  return <p className={s.state}>{d.chosen.length ? "" : "장비창에서 +로 담아도 돼요"}</p>;
+}
+
+function Steps({ d, steps }: { d: DashboardView; steps: Step[] }) {
+  return <>
+    <header aria-hidden="true"><span>올리는 순서</span><span>드는 골드</span><span>오르는 전투력</span><span>여기까지 골드</span><span>여기까지 전투력</span></header>
+    <ol>{steps.map(({ line, power: after, gold, cost, gain }) => {
+      const { row, members } = line, name = label(row);
+      return <li key={row.id}>
+        <button type="button" onClick={() => row.gridSwap ? d.showGrid() : d.edit(row, true)}>
+          <Mark row={row} />
+          <span><b>{name}{members.length > 1 && " × " + members.length}</b>
+            <small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{members.some(m => d.pinned[m.id] !== undefined) && " · 직접 담음"}</small></span>
+          <strong>{costText(cost, row)}</strong><em>+{power(gain)}</em>
+          <span data-lead="여기까지 ">{gold === null ? "가격 미확인" : num(gold) + " G"}</span><span>{power(after)}</span>
+        </button>
+        <button type="button" aria-label={name + " 순서에서 빼기"} title="계획에서 빼기" onClick={() => members.forEach(d.toggle)}><X size={16} /></button>
+      </li>;
+    })}</ol>
+    <p>{d.allocation ? "가진 재료를 위에서부터 먼저 써서 이득이 큰 순서와 다를 수 있어요." : "남은 것 중 골드 대비 이득이 가장 큰 것부터예요."}
+      {" "}오르는 전투력은 앞 순서를 끝낸 뒤의 값이라 장비창의 숫자와 조금 달라요.{d.unpriced && " 시세를 모르는 항목은 뺐어요."}
+      {d.plan.value !== null && d.plan.value !== d.plan.gold && ` 가진 재료까지 치면 ${num(d.plan.value)} G예요.`}</p>
+  </>;
+}
+
+/** Nothing is planned yet, so the sheet holds the whole ranking to pick from. */
+function Ranking({ d, best }: { d: DashboardView; best: Line[] }) {
+  return <>
+    <header aria-hidden="true"><span>골드 대비 이득 순위</span><span>드는 골드</span><span>오르는 전투력</span><span>1점당</span><span /></header>
+    <ol>{best.map(({ row, members }) => <li key={row.id}>
+      <button type="button" onClick={() => d.edit(row)}>
+        <Mark row={row} />
+        <span><b>{label(row)}</b><small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{members.length > 1 && ` (${members.length}개 중 1개)`}</small></span>
+        <strong>{costText(row.gold, row)}</strong><em>+{power(row.gain)}</em>
+        <span data-lead="1점당 ">{num(row.efficiency!)} G</span><span />
+      </button>
+      <button type="button" aria-label={label(row) + " 담기"} title="계획에 추가" onClick={() => d.toggle(row)}><Plus size={16} /></button>
+    </li>)}</ol>
+    {!best.length && <p>골드로 올릴 것이 남아 있지 않아요.</p>}
+  </>;
+}
+
+/** What needs an answer from the reader, above the steps. */
+function Notes({ d, change, diff, saved, fixed, restore }: { d: DashboardView; change: Change; diff: number | null; saved: number; fixed: number; restore: (ids: string[]) => void }) {
+  const { unreachable } = d;
+  const excluded = groupGems(d.p, d.rows.filter(r => d.excluded.includes(r.id)));
+  return <>
+    {unreachable && <div className={s.note} role="status">
+      <span><CircleAlert size={16} />{limitOf(d)} <b>{power(unreachable.maximum)}</b>까지예요. 목표에 {power(unreachable.short)} 모자라요.</span>
+      <button type="button" onClick={() => change(aimAt(d.goal, unreachable.maximum))}>{power(unreachable.maximum)}까지 비용 보기</button>
+      <small>비법서나 같은 장비로 올리는 항목은 추천에 넣지 않아요. 장비창에서 직접 담으면 더 올라갑니다.</small>
+    </div>}
+    {saved > 0 && <div className={s.note} role="status">
+      <span>직접 담은 {fixed}가지의 단계를 그대로 둔 조합이에요. 고정을 풀면 <b>{num(saved)} G</b> 덜 들어요.</span>
+      <button type="button" onClick={() => d.setPinned({})}><RotateCcw size={14} />고정 풀기</button>
+    </div>}
+    {!!excluded.length && <div className={s.note}>
+      <span>추천에서 뺀 것 {excluded.length}가지{diff !== null && <> · 빼기 전보다 <b>{diff > 0 ? "+" : ""}{num(diff)} G</b></>}</span>
+      {excluded.map(({ row, members }) => <button key={row.id} type="button" onClick={() => restore(members.map(m => m.id))}>
+        <RotateCcw size={14} />{label(row)}{members.length > 1 && " " + members.length + "개"} 다시 넣기
+      </button>)}
+    </div>}
+  </>;
+}
+
+/** The bar at the bottom of the screen, like the cart of a shop: what to spend or reach, what it comes to, and the steps when it is pulled up. */
+export function Dock({ d, change, best, steps, diff, restore }: {
+  d: DashboardView; change: Change; best: Line[]; steps: Step[]; diff: number | null; restore: (ids: string[]) => void;
+}) {
+  const { open, setOpen, sheet, veil, hold } = useSheet();
+  const { p, plan, target, unreachable, allocation, eligible, manual, swap, customized, inverse } = d;
+  // Items added by hand keep their stage, so the search has to work around them.
+  const fixed = groupGems(p, manual).length, reached = !plan.missing && target !== null && plan.power >= target;
+  const free = useMemo(() => inverse && fixed && !customized && !allocation && !swap && reached ? freeCost(p, eligible, target!) : null,
+    [inverse, fixed, customized, allocation, swap, reached, p, eligible, target]);
+  const saved = free === null ? 0 : Math.round(plan.gold - free), planned = !!steps.length;
+  function clear() {
+    d.setPinned({}); d.setExcluded([]); d.setSwap(undefined);
+    d.changeGoal({ ...d.goal, [d.goal.mode]: "" });
+    d.resetStages();
+  }
+  return <div className={s.dock}>
+    <div className={s.veil} ref={veil} data-open={open} onClick={() => setOpen(false)} />
+    <section className={s.sheet} ref={sheet} data-open={open} aria-label="예산과 목표, 올리는 순서">
+      <div className={s.bar} onPointerDown={hold}>
+        <div className={s.ask}>
+          <GoalModes goal={d.goal} change={change} />
+          <GoalAmount goal={d.goal} change={change} current={p.power} />
+        </div>
+        <Sum d={d} change={change} />
+        <div className={s.end}>
+          <State d={d} diff={diff} saved={saved} />
+          {(planned || !!d.goal[d.goal.mode]) && <button type="button" className={s.clear} onClick={clear} title="계획 비우기" aria-label="계획 비우기"><RotateCcw size={16} /></button>}
+          <button type="button" className={s.show} data-planned={planned} aria-expanded={open} aria-controls="upgrade-route" onClick={() => setOpen(!open)}>
+            {planned ? "올리는 순서" : "이득 순위"}{open ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
+          </button>
+        </div>
+      </div>
+      <div className={s.body} id="upgrade-route" data-alert={!!unreachable}>
+        <div className={s.inner}>
+          <Notes d={d} change={change} diff={diff} saved={saved} fixed={fixed} restore={restore} />
+          {planned ? <Steps d={d} steps={steps} /> : <Ranking d={d} best={best} />}
+        </div>
+      </div>
+    </section>
+  </div>;
+}
+
+/** The place of the bar while the character is still read. */
+export const DockOpening = () => <div className={s.dock} aria-hidden="true"><div className={s.sheet} data-open="false" data-blank="true" /></div>;

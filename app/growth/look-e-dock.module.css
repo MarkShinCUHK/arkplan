@@ -1,0 +1,123 @@
+/* --peek is how much of the sheet stays on the screen. It is set where the page leaves room for it (look-e.module.css). */
+.dock { --ease-drawer: cubic-bezier(.32, .72, 0, 1); display: contents; }
+.veil { position: fixed; inset: 0; z-index: 15; background: #0b0d1199; opacity: 0; pointer-events: none; transition: opacity 420ms var(--ease-drawer); }
+.veil[data-open=true] { opacity: 1; pointer-events: auto; }
+.sheet {
+  position: fixed; inset: auto 0 0; z-index: 16; display: flex; flex-direction: column; max-height: calc(100dvh - 120px); min-height: var(--peek);
+  background: var(--paper); color: var(--ink); border-top: 1px solid var(--border); box-shadow: 0 -4px 18px #00000024;
+  transform: translateY(calc(100% - var(--peek))); transition: transform 420ms var(--ease-drawer); will-change: transform;
+}
+.sheet[data-open=true] { transform: none; }
+.sheet[data-held] { transition: none; user-select: none; }
+/* Pulled past its top, the sheet still reaches the edge of the screen. */
+.sheet::after { content: ""; position: absolute; inset: 100% 0 auto; height: 120px; background: var(--paper); }
+.dock em { font-style: normal; font-weight: 750; color: var(--mint); }
+.dock :is(p) { margin: 0; }
+
+/* The three parts of the bar stand under the three columns of the board. */
+.bar, .inner { width: min(1600px, 100% - 80px); margin-inline: auto; }
+.bar {
+  position: relative; flex: none; height: calc(var(--peek) - 1px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--gutter, 16px); align-items: center;
+  padding-top: 8px; touch-action: none; user-select: none; cursor: grab;
+}
+.sheet[data-held] .bar { cursor: grabbing; }
+.bar::before { content: ""; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--border); transition: background-color 150ms ease; }
+@media (hover: hover) { .bar:hover::before { background: var(--dim); } }
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px); gap: 8px; align-items: center; }
+.dock .ask > [role=group] { padding: 2px; background: var(--soft); border-radius: 5px; }
+.dock .ask > [role=group] button { flex: 1; height: 34px; padding: 0 4px; border-radius: 3px; font-size: 13px; color: var(--dim); white-space: nowrap; }
+.dock .ask > [role=group] button[aria-pressed=true] { background: var(--ink); color: var(--paper); box-shadow: none; }
+.ask label { display: flex; position: relative; align-items: center; min-width: 0; margin: 0; }
+.dock .ask input { user-select: text; width: 100%; min-width: 0; height: 38px; padding: 0 26px 0 36px; font-size: 14px; border-radius: 5px; }
+.sum { display: flex; align-items: baseline; justify-content: space-between; gap: 0 14px; min-width: 0; font-size: 13px; color: var(--dim); white-space: nowrap; }
+.sum strong { font-size: 22px; line-height: 38px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+.sum b { font-size: 17px; color: var(--ink); }
+.sum em { font-size: 14px; }
+.sum i { font-style: normal; }
+.sum[data-quick] { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.dock .sum button { height: 38px; padding: 0 6px; font-size: 13px; color: var(--ink); background: var(--soft); }
+.dock .sum .find { background: var(--solid); color: var(--on-solid); font-size: 14px; font-weight: 750; }
+.end { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.state { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--dim); }
+.state[data-warn] { font-weight: 650; color: var(--brand); }
+.state[data-done] { font-weight: 700; color: var(--mint); }
+.state svg { margin-right: 4px; vertical-align: -3px; }
+.dock .clear { flex: none; width: 38px; height: 38px; padding: 0; color: var(--dim); }
+.dock .show { flex: none; width: 132px; height: 38px; padding: 0; gap: 4px; font-size: 14px; font-weight: 750; color: var(--ink); border: 1px solid var(--border); }
+.dock .show[data-planned=true] { background: var(--solid); border-color: var(--solid); color: var(--on-solid); }
+@media (hover: hover) { .dock :is(.show[data-planned=true], .find):hover:not(:disabled) { background: var(--solid-hover); color: var(--on-solid); } }
+
+/* Out of reach while it is below the screen. */
+.body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); visibility: hidden; transition: visibility 0s 420ms; }
+.sheet:is([data-open=true], [data-held]) .body { visibility: visible; transition-delay: 0s; }
+.inner { padding-bottom: 14px; font-size: 13px; }
+.inner > p { padding: 12px 0 0; line-height: 1.5; color: var(--dim); }
+.note { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.note > span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 5px; font-size: 14px; }
+.note svg { flex: none; color: var(--brand); }
+.note > small { flex-basis: 100%; font-size: 13px; color: var(--dim); }
+.dock .note button { height: 32px; padding: 0 10px; font-size: 13px; color: var(--ink); border: 1px solid var(--border); }
+
+/* The steps keep the three columns of the bar: what to raise, what it costs and gives, what it comes to so far. */
+.inner { container-type: inline-size; }
+.inner :is(header, li) { --col: calc((100cqw - 2 * var(--gutter)) / 3); }
+.inner header, .dock .inner li > button:first-child { display: grid; grid-template-columns: var(--col) calc(var(--gutter) + var(--col) / 2) calc(var(--col) / 2) calc(var(--gutter) + var(--col) / 2) calc(var(--col) / 2 - 44px); align-items: center; justify-content: start; }
+.inner header { position: sticky; top: 0; z-index: 1; padding: 9px 0 7px; background: var(--paper); border-bottom: 1px solid var(--ink); color: var(--dim); text-align: right; }
+.inner header span:first-child { text-align: left; font-size: 14px; font-weight: 750; color: var(--ink); }
+.inner ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.inner li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.inner li::before { counter-increment: step; content: counter(step); width: 22px; font-size: 14px; font-weight: 800; color: var(--brand); }
+.dock .inner li > button:first-child { flex: 1; min-width: 0; gap: 0; grid-template-columns: 46px calc(var(--col) - 76px) calc(var(--gutter) + var(--col) / 2) calc(var(--col) / 2) calc(var(--gutter) + var(--col) / 2) calc(var(--col) / 2 - 44px); height: 52px; padding: 0; font-size: 14px; font-weight: 500; text-align: right; color: var(--ink); border-radius: 0; --press: .995; }
+.inner button > span:nth-child(2) { text-align: left; }
+.inner button > span:nth-child(n + 4) { color: var(--dim); }
+.inner small { display: block; margin-top: 1px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.dock .inner li > button:last-child { flex: none; width: 36px; height: 40px; padding: 0; color: var(--dim); }
+
+@media (max-width: 1420px) {
+  .ask { grid-template-columns: minmax(0, 1fr) minmax(0, 158px); gap: 6px; }
+  .dock .ask > [role=group] button { font-size: 12px; padding: 0 2px; }
+  .sum i, .sum > span:first-child:not(:only-child) { display: none; }
+  .dock .show { width: 118px; }
+}
+@media (max-width: 1060px) {
+  .bar { grid-template-columns: minmax(0, 340px) minmax(0, 1fr) auto; }
+  .state { display: none; }
+  .bar, .inner { width: calc(100% - 40px); }
+}
+/* A phone keeps the sum and the button. What to spend or reach comes with the pull. */
+@media (max-width: 860px) {
+  .bar { grid-template: "sum clear show" calc(var(--peek) - 13px) "ask ask ask" auto "state state state" auto / minmax(0, 1fr) auto auto; gap: 0 8px; height: auto; padding: 12px 0 10px; }
+  .end { display: contents; }
+  .ask { grid-area: ask; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); visibility: hidden; transition: visibility 0s 420ms; }
+  .sheet:is([data-open=true], [data-held]) .ask { visibility: visible; transition-delay: 0s; }
+  .state { grid-area: state; display: block; padding-top: 8px; }
+  .state:empty { display: none; }
+  .sum { grid-area: sum; justify-content: flex-start; }
+  .sum[data-quick] { gap: 6px; }
+  .clear { grid-area: clear; }
+  .show { grid-area: show; }
+  .dock :is(.show, .clear, .sum button) { height: 44px; }
+  .dock .ask input { height: 44px; font-size: 16px; }
+  .dock .ask > [role=group] button { height: 40px; font-size: 13px; }
+  .inner header { display: none; }
+  .dock .inner li > button:first-child { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 10px; height: auto; padding: 8px 0; }
+  .inner li > button:first-child > span:nth-child(-n + 2) { grid-row: 1 / 3; }
+  .inner li strong { grid-area: 1 / 3; }
+  .inner li em { grid-area: 2 / 3; }
+  .inner button > span:nth-child(5), .inner button > span:nth-child(6) { grid-row: 3; font-size: 12px; }
+  .inner button > span:nth-child(5) { grid-column: 1 / 3; text-align: left; }
+  .inner button > span:nth-child(5)::before { content: attr(data-lead); }
+  .inner button > span:nth-child(6):not(:empty)::before { content: "→ "; }
+}
+@media (max-width: 660px) {
+  .bar, .inner { width: calc(100% - 28px); }
+  .ask { grid-template-columns: minmax(0, 1fr); }
+  .dock .ask input { padding-left: 12px; }
+  .dock .sum[data-quick] button { padding: 0; }
+  .sum { flex-direction: column; align-items: flex-start; }
+  .sum strong { font-size: 18px; line-height: 22px; }
+  .sum b { font-size: 14px; }
+  .sum em { font-size: 13px; }
+  .dock .show { width: 112px; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet, .veil { transition-duration: 1ms; } .body { transition-delay: 0s; } }

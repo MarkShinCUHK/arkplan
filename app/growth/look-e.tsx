@@ -1,13 +1,13 @@
-import { useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, ChevronUp, CircleAlert, PackageOpen, Pencil, RotateCcw, SlidersHorizontal, X } from "lucide-react";
-import { groupGems, type Line } from "@/lib/growth/gem-groups";
-import { bestValue, freeCost, openRaids, planRoute } from "@/lib/growth/route";
-import { isProgress } from "@/lib/growth/types";
+import { useMemo, useState } from "react";
+import { ChevronRight, PackageOpen, Pencil, RotateCcw } from "lucide-react";
+import type { Line } from "@/lib/growth/gem-groups";
+import { bestValue, openRaids, planRoute } from "@/lib/growth/route";
 import { Comparisons, GemsView, GridView } from "./dashboard-parts";
-import { GoalAmount, GoalModes, PowerSteps, type Goal } from "./goal";
+import { PowerSteps, type Goal } from "./goal";
 import { Count, Gauge } from "./gauge";
 import { Equipment } from "./look-e-board";
-import { Details, goalOf, KindIcon, limitOf, Missed, NameLink, PendingStages, PlanBar, Portrait, PowerNote, StageModes, Words } from "./look-shared";
+import { aimAt, costText, Dock, DockOpening, type Change, type Step } from "./look-e-dock";
+import { Details, goalOf, KindIcon, Missed, NameLink, PendingStages, Portrait, PowerNote, StageModes, Words } from "./look-shared";
 import { Inventory } from "./refine-controls";
 import { label, Mark, Modal, num, power } from "./shared";
 import { useBoard, type Board } from "./use-board";
@@ -16,11 +16,6 @@ import { shortGold, words } from "./words";
 import s from "./look-e.module.css";
 import o from "./planner.module.css";
 import t from "./look.module.css";
-
-const budgets = [10, 50, 100, 300];
-
-type Change = (goal: Goal) => void;
-const aimAt = (goal: Goal, cut: number): Goal => ({ ...goal, mode: "target", target: String(cut) });
 
 /** Asta Sans (42dot, SIL OFL 1.1). Google serves it in small parts, so a page loads only the letters it shows. */
 export const LookFont = () => <>
@@ -57,163 +52,39 @@ function Hero({ d, change, arriving, arrived }: { d: DashboardView; change: Chan
   </section>;
 }
 
-/** What the reader wants to reach or spend. On a phone it is one button until they want to type an amount. */
-function Ask({ d, change }: { d: DashboardView; change: Change }) {
-  const { p, plan, goal, target, next } = d;
-  const [typing, setTyping] = useState(false);
-  const asked = !!goal[goal.mode];
-  return <section className={s.ask} aria-label="예산과 목표" data-open={typing || asked}>
-    <GoalModes goal={goal} change={change} />
-    <GoalAmount goal={goal} change={change} current={p.power} />
-    {d.invalid ? <p id="target-warning">현재 전투력 {power(p.power)} 이상으로 입력하세요.</p>
-      : asked ? <p>{[
-        d.budget ? plan.missing ? "입력하지 않은 가격이 있어요" : (plan.gold > d.limit ? "예산 초과 " : "남은 예산 ") + num(Math.abs(d.limit - plan.gold)) + " G"
-          : goal.mode === "gain" && "목표 전투력 " + power(target!),
-        d.unpriced && "시세를 모르는 항목은 뺐어요"].filter(Boolean).join(", ")}</p>
-      : goal.mode === "budget" ? <div className={s.budgets}>{budgets.map(n =>
-        <button type="button" key={n} onClick={() => change({ ...goal, budget: String(n * 10000) })}>{n}만</button>)}</div>
-      : next && <button type="button" className={s.find} onClick={() => change(aimAt(goal, next.cut))}>{num(next.cut)}까지 가장 싼 조합 찾기</button>}
-    {!asked && <button type="button" className={s.type} aria-expanded={typing} onClick={() => setTyping(!typing)}>
-      <SlidersHorizontal size={14} />{typing ? "접기" : "예산이나 목표 직접 정하기"}</button>}
-  </section>;
-}
-
 /** While the character is read: the same places, still empty, so the result fills them without a jump. */
 export function StrategyOpening({ name }: { name: string }) {
-  return <div className={s.view} aria-busy="true">
+  return <div className={s.view} data-fill="true" aria-busy="true">
     <section className={t.band + " " + s.hero}>
       <div className={s.profile}><div className={s.face} /><div>
         <h1>{name}</h1><p>&nbsp;</p><strong>&nbsp;</strong><span role="status">장비와 시세를 불러오고 있어요</span></div></div>
       <div className={s.say} aria-hidden="true"><h2>&nbsp;</h2></div>
       <div className={s.gauge}><Gauge /></div>
     </section>
-    <div className={s.deal} aria-hidden="true"><div className={s.ask} data-empty="true" /></div>
+    <div className={s.best} data-empty="true" aria-hidden="true" />
     <div className={o.opening + " " + s.blank} aria-hidden="true">{[0, 1, 2].map(x =>
       <div key={x} className={o.openingRows}>{Array.from({ length: 8 }, (_, i) => <div key={i}><i /><i /><i /><i /></div>)}</div>)}</div>
+    <DockOpening />
   </div>;
 }
 
-/** Before a goal is set: the upgrades that give the most for their gold. */
-function Best({ d, best }: { d: DashboardView; best: Line[] }) {
-  const top = best.map((line, i) => ({ line, place: i + 1 })).filter(x => !d.pickedOf(x.line).length).slice(0, 3);
+/** The three to begin with, each over a column of the board: the best for their gold, or the first of the plan. */
+function Best({ d, best, steps }: { d: DashboardView; best: Line[]; steps: Step[] }) {
+  const planned = !!steps.length;
+  const top = planned ? steps.slice(0, 3).map(({ line, cost, gain }) => ({ line, gain, cost, rate: cost && gain > 0 ? cost / gain : null }))
+    : best.slice(0, 3).map(line => ({ line, gain: line.row.gain, cost: line.row.gold, rate: line.row.efficiency }));
   return <section className={s.best}>
-    <h2>골드 대비 이득 순위<small>{top.length ? "하나만 올린다면 여기부터예요" : "골드로 올릴 것이 남아 있지 않아요"}</small></h2>
-    <ol>{top.map(({ line: { row: r, members }, place }) => <li key={r.id}>
-      <button type="button" onClick={() => d.edit(r)} title="누르면 단계별 비용">
-        <strong aria-label={place + "위"}>{place}</strong><Mark row={r} />
-        <span><b>{label(r)}</b><small>{d.stageLabel(r, r.from)} → {d.stageLabel(r, r.to)}{members.length > 1 && <i> ({members.length}개 중 1개)</i>}</small></span>
-        <span><em>+{power(r.gain)}</em><small>{shortGold(r.gold!)} G</small></span>
-        <span><b>{num(r.efficiency!)} G</b><small>1점당</small></span>
+    <h2>{planned ? "먼저 올릴 것" : "골드 대비 이득 순위"}<small>{!top.length ? "골드로 올릴 것이 남아 있지 않아요"
+      : planned ? "전체 순서는 아래 바를 끌어올리면 나와요" : "하나만 올린다면 여기부터예요"}</small></h2>
+    <ol>{top.map(({ line: { row: r, members }, gain, cost, rate }, i) => <li key={r.id}>
+      <button type="button" onClick={() => r.gridSwap ? d.showGrid() : d.edit(r, planned)} title="누르면 단계별 비용">
+        <strong aria-label={i + 1 + (planned ? "번째" : "위")}>{i + 1}</strong><Mark row={r} />
+        <span><b>{label(r)}{planned && members.length > 1 && " × " + members.length}</b><small>{d.stageLabel(r, r.from)} → {d.stageLabel(r, r.to)}{!planned && members.length > 1 && <i> ({members.length}개 중 1개)</i>}</small></span>
+        <span><em>+{power(gain)}</em><small>{cost !== null && r.kind !== "polish" ? shortGold(cost) + " G" : costText(cost, r)}</small></span>
+        <span><b>{rate === null ? "-" : num(rate) + " G"}</b><small>1점당</small></span>
       </button>
     </li>)}</ol>
   </section>;
-}
-
-type Step = ReturnType<typeof planRoute>[number];
-const costText = (n: number | null, row: Line["row"]) => n !== null ? (row.kind === "polish" ? "장비 " + (row.to - row.from) + "개 + " : "") + num(n) + " G" : isProgress(row.kind) ? row.kind === "slot" ? "비법서" : "같은 장비" : "가격 미확인";
-
-function Route({ d, steps, children }: { d: DashboardView; steps: Step[]; children?: React.ReactNode }) {
-  return <section id="upgrade-route" className={s.route} aria-label="올리는 순서">
-    <p>{d.allocation ? "가진 재료를 위에서부터 먼저 씁니다. 그래서 이득이 큰 순서와 다를 수 있어요." : "남은 것 중 골드 대비 이득이 가장 큰 것부터예요. 위에서부터 차례로 올리세요."}
-      {" "}오르는 전투력은 앞 순서를 끝낸 뒤의 값이라 장비창의 숫자와 조금 다릅니다.</p>
-    <header aria-hidden="true"><span>올릴 것</span><span>드는 골드</span><span>오르는 전투력</span><span>여기까지 골드</span><span>여기까지 전투력</span></header>
-    <ol>{steps.map(({ line, power: after, gold, cost, gain }) => {
-      const { row, members } = line, name = label(row);
-      return <li key={row.id}>
-        <button type="button" onClick={() => row.gridSwap ? d.showGrid() : d.edit(row, true)}>
-          <Mark row={row} />
-          <span><b>{name}{members.length > 1 && " × " + members.length}</b>
-            <small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{members.some(m => d.pinned[m.id] !== undefined) && " · 직접 담음"}</small></span>
-          <strong>{costText(cost, row)}</strong><em>+{power(gain)}</em>
-          <span>{gold === null ? "가격 미확인" : num(gold) + " G"}</span><span>{power(after)}</span>
-        </button>
-        <button type="button" aria-label={name + " 순서에서 빼기"} title="계획에서 빼기" onClick={() => members.forEach(d.toggle)}><X size={16} /></button>
-      </li>;
-    })}</ol>
-    {children}
-  </section>;
-}
-
-/** Items the reader took out of the recommendation. Equal gems come back together. */
-function Excluded({ d, diff, restore }: { d: DashboardView; diff: number | null; restore: (ids: string[]) => void }) {
-  const lines = groupGems(d.p, d.rows.filter(r => d.excluded.includes(r.id)));
-  if (!lines.length) return null;
-  return <div className={s.note} data-kind="excluded">
-    <span>추천에서 뺀 것 {lines.length}가지{diff !== null && <> · 빼기 전보다 <b>{diff > 0 ? "+" : ""}{num(diff)} G</b></>}</span>
-    {lines.map(({ row, members }) => <button key={row.id} type="button" onClick={() => restore(members.map(m => m.id))}>
-      <RotateCcw size={14} />{label(row)}{members.length > 1 && " " + members.length + "개"} 다시 넣기
-    </button>)}
-  </div>;
-}
-
-/** What to raise: the best three before anything is asked, the plan for it after. */
-function Deal({ d, change, best, diff, restore }: { d: DashboardView; change: Change; best: Line[]; diff: number | null; restore: (ids: string[]) => void }) {
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLDivElement>(null);
-  const { p, plan, chosenLines, target, unreachable, allocation, eligible, manual, swap, customized, inverse } = d;
-  const steps = useMemo(() => planRoute(p, chosenLines, !!allocation), [p, chosenLines, allocation]);
-  // Items added by hand keep their stage, so the search has to work around them.
-  const fixed = groupGems(p, manual).length, reached = !plan.missing && target !== null && plan.power >= target;
-  const free = useMemo(() => inverse && fixed && !customized && !allocation && !swap && reached ? freeCost(p, eligible, target!) : null,
-    [inverse, fixed, customized, allocation, swap, reached, p, eligible, target]);
-  const saved = free === null ? 0 : Math.round(plan.gold - free), planned = !!chosenLines.length;
-  const gems = chosenLines.length < d.chosen.length ? d.chosen.filter(r => r.kind === "gem").length : 0;
-  function clear() {
-    d.setPinned({}); d.setExcluded([]); d.setSwap(undefined);
-    d.changeGoal({ ...d.goal, [d.goal.mode]: "" });
-    d.resetStages(); setOpen(false);
-  }
-  function show() {
-    setOpen(!open);
-    // A sticky bar is already in view even when the steps are far above it.
-    if (!open) requestAnimationFrame(() => anchor.current?.scrollIntoView({ block: "start" }));
-  }
-  // Only what was added by hand is left when nothing else fits the budget.
-  const found = d.optimizing && !customized && manual.length < d.chosen.length;
-  const over = d.budget && !plan.missing ? plan.gold - d.limit : 0;
-  const excluded = <Excluded d={d} diff={diff} restore={restore} />;
-  const short = unreachable && <div className={s.note} data-kind="short" role="status">
-    <span><CircleAlert size={16} />{limitOf(d)} <b>{power(unreachable.maximum)}</b>까지예요. 목표에 {power(unreachable.short)} 모자라요.</span>
-    <button type="button" onClick={() => change(aimAt(d.goal, unreachable.maximum))}>{power(unreachable.maximum)}까지 비용 보기</button>
-    <small>비법서나 같은 장비로 올리는 항목은 추천에 넣지 않아요. 장비창에서 직접 담으면 더 올라갑니다.</small>
-  </div>;
-  return <>
-    <div className={s.anchor} ref={anchor} />
-    <div className={s.deal} data-planned={planned || undefined}>
-      <Ask d={d} change={change} />
-      {planned ? <section className={s.summary}>
-        <div className={s.total} aria-live="polite">
-          <span>{found ? "추천 조합" : "직접 담은 것"} <b>{chosenLines.length}가지</b>{!!gems && <small> (보석 {gems}개 포함)</small>}</span>
-          <strong>{plan.missing ? "가격 확인 필요" : num(plan.gold) + " G"}</strong>
-          <span className={s.after}><i>하고 나면 </i><b>{power(plan.power)}</b> <em>+{power(plan.gain)}</em></span>
-          {plan.value !== null && plan.value !== plan.gold && <span>가진 재료까지 치면 {num(plan.value)} G</span>}
-          {!unreachable && target !== null && (reached ? <em className={s.reached}><Check size={15} /><span>목표에 닿아요</span></em>
-            : !plan.missing && <span>목표에 {power(target - plan.power)} 모자라요</span>)}
-          {over > 0 && <span className={s.over}>예산보다 {num(over)} G 많아요</span>}
-        </div>
-        <ol className={s.peek} aria-label="먼저 올릴 것">
-          {steps.slice(0, 3).map(({ line: { row, members }, cost }, i) => <li key={row.id}>
-            <button type="button" onClick={() => row.gridSwap ? d.showGrid() : d.edit(row, true)}>
-              <strong>{i + 1}</strong><b>{label(row)}{members.length > 1 && " × " + members.length}</b>
-              <span>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}</span><small>{costText(cost, row)}</small>
-            </button></li>)}
-        </ol>
-        <div className={s.actions}>
-          <button type="button" className={s.show} aria-expanded={open} aria-controls="upgrade-route" onClick={show}>
-            올리는 순서{steps.length > 3 && " " + steps.length + "가지"} {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
-          <button type="button" onClick={clear} title="계획 비우기" aria-label="계획 비우기"><RotateCcw size={16} /></button>
-        </div>
-      </section> : !d.optimizing ? <Best d={d} best={best} /> : short || <p className={s.note} data-kind="none">
-        {target === p.power ? "현재 전투력으로 이미 달성한 목표예요." : "현재 조건에 맞는 골드 성장 항목이 없어요."}</p>}
-    </div>
-    {planned && short}
-    {saved > 0 && <div className={s.note} role="status">
-      <span>직접 담은 {fixed}가지의 단계를 그대로 둔 조합이에요. 고정을 풀면 <b>{num(saved)} G</b> 덜 들어요.</span>
-      <button type="button" onClick={() => d.setPinned({})}><RotateCcw size={14} />고정 풀기</button>
-    </div>}
-    {open && planned ? <Route d={d} steps={steps}>{excluded}</Route> : excluded}
-  </>;
 }
 
 function Tools({ d, board }: { d: DashboardView; board: Board }) {
@@ -285,16 +156,19 @@ export function StrategyResult({ d: source }: { d: DashboardView }) {
     d.changeGoal(value);
     d.setAuto(true);
   }
-  return <div className={s.view} data-arriving={arriving || undefined}>
+  const { chosenLines, allocation } = d;
+  const steps = useMemo(() => planRoute(p, chosenLines, !!allocation), [p, chosenLines, allocation]);
+  return <div className={s.view} data-fill={tab === "main" && !board.table || undefined} data-arriving={arriving || undefined}>
     <Hero d={d} change={change} arriving={arriving} arrived={() => setArriving(false)} />
     {d.gridSeen && <GridView d={d} />}
     {tab === "gems" && <GemsView d={d} />}
-    {tab === "main" ? <>
-      <Deal d={d} change={change} best={best} diff={diff} restore={restore} />
+    {tab === "main" && <>
+      <Best d={d} best={best} steps={steps} />
       <Tools d={d} board={board} />
       <PendingStages d={d} />
       {board.table ? <Comparisons d={d} separateViews /> : <Equipment d={d} board={board} places={places} />}
-    </> : <PlanBar d={d} always />}
+    </>}
+    <Dock key={tab} d={d} change={change} best={best} steps={steps} diff={diff} restore={restore} />
     <Details d={d} />
   </div>;
 }

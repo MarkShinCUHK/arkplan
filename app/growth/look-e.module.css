@@ -1,9 +1,13 @@
-/* Three grounds: black says where the character stands, white what to raise, grey holds everything there is. No boxes inside them.
-   Orange is kept for what to press and what is recommended, so the switches are black and white. */
-.view { --thumb: var(--ink); --on-thumb: var(--paper); display: flex; flex-direction: column; min-width: 0; font-variant-numeric: tabular-nums; }
+/* Three grounds: black says where the character stands, white what to raise and what it takes, grey holds everything there is.
+   The outer edges come first: three columns of one width from the picks down to the bar, and the board from the tools to the bar.
+   What is inside shares out the height it gets. Orange is kept for what to press and what is recommended. */
+.view {
+  --thumb: var(--ink); --on-thumb: var(--paper); --peek: 64px; --gutter: 16px;
+  display: flex; flex-direction: column; flex: 1; min-width: 0; padding-bottom: calc(var(--peek) + 12px); font-variant-numeric: tabular-nums;
+}
 .view > * { min-width: 0; }
 /* Rows as wide as a column give way less. */
-.view :is(.best, .route, .find, .peek) button { --press: .985; }
+.view .best button { --press: .985; }
 .view :is(h1, h2, p) { margin: 0; }
 .view em { font-style: normal; font-weight: 750; color: var(--mint); }
 
@@ -31,33 +35,12 @@
 .gauge { grid-area: bar; min-width: 0; }
 
 /* ---------- What to raise ---------- */
-.anchor { scroll-margin-top: 42px; height: 0; }
-.deal {
-  display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 0 40px; align-items: center; padding: 12px 0;
-  background: var(--paper); box-shadow: 0 0 0 100vmax var(--paper); clip-path: inset(0 -100vmax -1px); border-bottom: 1px solid var(--line);
-}
-.deal[data-planned] { position: sticky; top: 42px; z-index: 5; }
-.view :is(li[data-kind], tr, .route li) { scroll-margin-block: 160px 35px; }
-.ask { display: grid; grid-template-columns: minmax(0, 1fr) 218px; gap: 6px 8px; align-items: center; }
-.ask[data-empty] { min-height: 78px; }
-.view .ask > [role=group] { grid-column: 1 / -1; padding: 2px; background: var(--soft); border-radius: 5px; }
-.view .ask > [role=group] button { flex: 1; height: 28px; padding: 0 4px; border-radius: 3px; font-size: 13px; color: var(--dim); }
-.view .ask > [role=group] button[aria-pressed=true] { background: var(--ink); color: var(--paper); box-shadow: none; }
-.ask label { display: flex; position: relative; align-items: center; min-width: 0; }
-.view .ask input { width: 100%; min-width: 0; height: 40px; padding: 0 26px 0 36px; font-size: 14px; border-radius: 5px; }
-.ask p { font-size: 13px; line-height: 1.4; color: var(--dim); }
-.ask p[id] { color: var(--brand); }
-.view .find { height: 40px; padding: 0 10px; background: var(--solid); color: var(--on-solid); font-size: 14px; font-weight: 750; white-space: nowrap; }
-.view .find:hover:not(:disabled) { background: var(--solid-hover); color: var(--on-solid); }
-.budgets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.view .budgets button { height: 40px; padding: 0; font-size: 13px; color: var(--ink); background: var(--soft); }
-.view .type { display: none; }
-
-.best { min-width: 0; }
-.view .best h2 { display: block; font-size: 14px; line-height: 20px; font-weight: 750; }
+.best { min-width: 0; padding: 10px 0 8px; background: var(--paper); box-shadow: 0 0 0 100vmax var(--paper); clip-path: inset(0 -100vmax -1px); border-bottom: 1px solid var(--line); }
+.best[data-empty] { min-height: 91px; }
+.view .best h2 { display: block; padding-left: 8px; font-size: 14px; line-height: 20px; font-weight: 750; }
 .best h2 small { margin-left: 10px; font-size: 13px; font-weight: 500; color: var(--dim); }
-.best ol { list-style: none; margin: 0 -10px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
-.view .best button { display: grid; grid-template-columns: 14px 36px minmax(0, 1fr) auto auto; align-items: center; justify-content: stretch; gap: 0 10px; width: 100%; height: 54px; padding: 0 10px; text-align: left; font-size: 14px; line-height: 1.35; color: var(--ink); }
+.best ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--gutter); }
+.view .best button { display: grid; grid-template-columns: 14px 36px minmax(0, 1fr) auto 84px; align-items: center; justify-content: stretch; gap: 0 10px; width: 100%; height: 52px; padding: 0 8px; text-align: left; font-size: 14px; line-height: 1.35; color: var(--ink); }
 .best strong { font-size: 20px; font-weight: 800; color: var(--brand); }
 .best button > span { min-width: 0; }
 .best button > span:nth-of-type(n + 3) { text-align: right; }
@@ -67,46 +50,11 @@
 .best button small { font-size: 12px; font-weight: 500; color: var(--dim); }
 .best button i { font-style: normal; }
 
-.summary { display: grid; grid-template: "total do" auto "steps do" auto / minmax(0, 1fr) auto; gap: 2px 20px; align-items: center; min-width: 0; font-size: 13px; }
-.total { grid-area: total; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 20px; }
-.total span { color: var(--dim); }
-.total b { font-size: 15px; color: var(--ink); }
-.total strong { font-size: 24px; line-height: 34px; font-weight: 800; letter-spacing: -.02em; }
-.after i { font-style: normal; }
-.after b { font-size: 20px; }
-.reached { display: inline-flex; align-items: center; align-self: center; gap: 5px; }
-.view .reached span { color: inherit; }
-.view .total .over { color: var(--brand); font-weight: 650; }
-.actions { grid-area: do; display: flex; align-items: center; gap: 4px; }
-.actions button:last-child { width: 36px; padding: 0; }
-.view .show { height: 40px; padding-inline: 14px; background: var(--solid); color: var(--on-solid); font-weight: 750; white-space: nowrap; }
-.view .show:hover:not(:disabled) { background: var(--solid-hover); color: var(--on-solid); }
-.peek { grid-area: steps; list-style: none; margin: 0 0 0 -6px; padding: 0; display: flex; align-items: center; gap: 0 10px; overflow-x: auto; scrollbar-width: none; }
-.view .peek button { height: 34px; padding: 0 6px; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
-.peek strong { font-size: 14px; font-weight: 800; color: var(--brand); }
-.peek :is(span, small) { font-size: 13px; font-weight: 500; color: var(--dim); }
-
-.note { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 8px 0; font-size: 13px; }
+.view :is(li[data-kind], tr) { scroll-margin-block: 60px calc(var(--peek) + 12px); }
+.note { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 0 0 8px; font-size: 13px; }
 .note > span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 5px; }
 .note svg { flex: none; color: var(--brand); }
-.note > small { flex-basis: 100%; font-size: 13px; color: var(--dim); }
 .view .note button { height: 32px; padding: 0 10px; font-size: 13px; color: var(--ink); background: var(--paper); border: 1px solid var(--border); }
-.note[data-kind=short] > span { font-size: 14px; }
-.deal .note { padding: 0; }
-
-.route { background: var(--paper); padding: 0 14px 8px 18px; }
-.route > p { padding: 10px 0 4px; font-size: 13px; line-height: 1.5; color: var(--dim); }
-.route header, .view .route li > button:first-child { display: grid; grid-template-columns: minmax(200px, 1fr) repeat(4, minmax(96px, 150px)); gap: 0 12px; align-items: center; }
-.route header { padding: 6px 44px 6px 30px; font-size: 13px; color: var(--dim); text-align: right; }
-.route header span:first-child { text-align: left; }
-.route ol { margin: 0; padding: 0; list-style: none; counter-reset: route; }
-.route li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
-.route li::before { counter-increment: route; content: counter(route); width: 22px; font-weight: 800; color: var(--brand); }
-.view .route li > button:first-child { flex: 1; min-width: 0; grid-template-columns: 36px minmax(152px, 1fr) repeat(4, minmax(96px, 150px)); height: auto; padding: 7px 0; font-size: 14px; font-weight: 500; text-align: right; color: var(--ink); border-radius: 0; }
-.route button > span:nth-child(2) { text-align: left; }
-.route button > span:nth-child(n + 4) { color: var(--dim); }
-.route small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--dim); }
-.view .route li > button:last-child { width: 36px; padding: 0; color: var(--dim); }
 
 /* ---------- Everything there is ---------- */
 .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 0; }
@@ -124,54 +72,36 @@
 
 /* A browser on a laptop shows about 730 px. */
 @media (min-width: 1061px) and (max-height: 800px) {
+  .view { --peek: 56px; padding-bottom: calc(var(--peek) + 8px); }
   .view .hero { padding: 8px 0 6px; gap: 0 32px; }
-  .deal { padding: 8px 0; }
-  .tools { padding: 7px 0; }
+  .best { padding: 5px 0; }
+  .best[data-empty] { min-height: 55px; }
+  .view .best button { height: 44px; }
+  /* The numbers and the word under each price say it here. */
+  .view .best h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tools { padding: 6px 0; }
 }
 @media (max-width: 1560px) {
-  .deal { grid-template-columns: 372px minmax(0, 1fr); gap: 0 28px; }
-  .ask { grid-template-columns: minmax(0, 1fr) 206px; }
-  .view .find { padding: 0 6px; }
-  .best ol { gap: 0 4px; }
-  .view .best button { gap: 0 8px; }
+  .view { --gutter: 12px; }
+  .view .best button { grid-template-columns: 14px 32px minmax(0, 1fr) auto 72px; gap: 0 8px; }
   .best button i { display: none; }
   .tools { gap: 6px 8px; }
   .view .kinds button { padding: 0 6px; }
 }
-/* Too narrow for both side by side: the two become rows of their own, and only the plan stays in view. */
 @media (max-width: 1340px) {
   .view .hero { grid-template: "who say" auto "bar bar" auto / 300px minmax(0, 1fr); gap: 8px 24px; }
   .say { flex-wrap: wrap; }
   .say p { order: 1; flex-basis: 100%; }
-  .deal { display: contents; }
-  .ask, .best, .summary, .deal .note { background: var(--paper); box-shadow: 0 0 0 100vmax var(--paper); clip-path: inset(0 -100vmax); }
-  .ask { display: flex; padding: 12px 0 0; }
-  .view .ask > [role=group] { flex: none; width: 260px; }
-  .view .ask > [role=group] button { height: 36px; }
-  .ask label { flex: none; width: 210px; }
-  .budgets { width: 260px; }
-  .best { padding: 10px 0; }
-  .best button i { display: inline; }
-  .summary { position: sticky; top: 42px; z-index: 5; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .deal .note { padding: 10px 0; }
   .kinds { order: 1; flex-basis: 100%; }
+}
+@media (max-width: 1060px) {
+  .best ol { grid-template-columns: minmax(0, 1fr); }
+  .view .best button { height: 46px; }
+  .best button i { display: inline; }
 }
 @media (max-width: 860px) {
   .view .hero { grid-template: "who" auto "say" auto "bar" auto / minmax(0, 1fr); gap: 8px; }
   .kinds { flex-wrap: wrap; }
-  .best ol { grid-template-columns: minmax(0, 1fr); }
-  .view .best button { height: 46px; }
-  .route { padding-inline: 8px; }
-  .route header { display: none; }
-  .view .route li > button:first-child { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 10px; }
-  .route button > span:nth-child(2) { grid-row: 1 / 3; }
-  .route button > span:first-child { grid-row: 1 / 3; }
-  .route li strong { grid-area: 1 / 3; }
-  .route li em { grid-area: 2 / 3; }
-  .route button > span:nth-child(5), .route button > span:nth-child(6) { grid-row: 3; font-size: 12px; }
-  .route button > span:nth-child(5) { grid-column: 1 / 3; text-align: left; }
-  .route button > span:nth-child(5)::before { content: "여기까지 "; }
-  .route button > span:nth-child(6)::before { content: "→ "; }
 }
 @media (max-width: 660px) {
   .face { width: 64px; height: 64px; }
@@ -183,54 +113,32 @@
   .view .say h2 { flex-basis: 100%; font-size: 17px; }
   .say p { display: none; }
   .view .say button { padding: 0 8px 0 0; }
-  /* One button until the reader wants to type an amount. */
-  .ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .view .ask > [role=group], .ask label, .budgets { width: 100%; }
-  .view .ask input { padding-left: 12px; font-size: 16px; }
-  .view .find { height: 44px; font-size: 15px; }
-  .ask[data-open=false] > :is([role=group], label, .budgets) { display: none; }
-  .view .type { display: inline-flex; justify-self: center; height: 32px; font-size: 13px; color: var(--dim); }
-  .best { padding-top: 4px; }
   .best h2 small { margin-left: 8px; font-size: 12px; }
   .view .best button { grid-template-columns: 12px minmax(0, 1fr) auto 62px; }
   .best button > span:nth-of-type(1) { display: none; }
-  /* The bar follows the reader down the page, so it keeps to two short lines. The button opens the steps. */
-  .summary { padding: 6px 0; gap: 0 6px; }
-  .peek { display: none; }
-  .total { gap: 0 8px; }
-  .total > span:not(.after, .over), .reached span { display: none; }
-  .total strong { font-size: 18px; line-height: 26px; }
-  .after :is(i, em) { display: none; }
-  .total .after b { font-size: 15px; }
-  .after b::before { content: "→ "; color: var(--dim); }
-  .view .show { padding-inline: 10px; font-size: 13px; }
-  .actions button:last-child { width: 32px; }
   .tools { gap: 6px; padding: 10px 0 8px; }
   .view .links button { padding: 0 4px; }
   .view .views button { padding: 0 8px; }
   .kinds { flex-wrap: nowrap; margin-inline: -14px; padding-inline: 14px; overflow-x: auto; scrollbar-width: none; }
   .view .kinds button { flex: none; }
 }
-@media (max-width: 600px) {
-  .summary { top: 48px; }
-  .anchor { scroll-margin-top: 48px; }
-}
-
 /* ---------- Motion ---------- */
 /* The bar has the stage after a search, so what is under it only settles in, the three picks one by one. */
-.view[data-arriving] > :not(.hero, .deal) { animation: settle 280ms var(--ease-out) both; }
+.view[data-arriving] > :not(.hero, .best, :last-child) { animation: settle 280ms var(--ease-out) both; }
 .view[data-arriving] .best li { animation: settle 280ms var(--ease-out) both; }
 .view[data-arriving] .best li:nth-child(2) { animation-delay: 60ms; }
 .view[data-arriving] .best li:nth-child(3) { animation-delay: 130ms; }
 @keyframes settle { from { opacity: 0; translate: 0 8px; } }
-/* What a press opens comes from the side of the button that opened it. */
-:is(.summary, .route, .note) { transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); }
-@starting-style { :is(.summary, .route, .note) { opacity: 0; translate: 0 -6px; } }
+.note { transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); }
+@starting-style { .note { opacity: 0; translate: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) {
-  .view[data-arriving] > :not(.hero, .deal), .view[data-arriving] .best li { animation-name: fade; }
-  @starting-style { :is(.summary, .route, .note) { translate: none; } }
+  .view[data-arriving] > :not(.hero, .best, :last-child), .view[data-arriving] .best li { animation-name: fade; }
+  @starting-style { .note { translate: none; } }
 }
 @keyframes fade { from { opacity: 0; } }
 
-.view .blank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-top: 52px; }
+.view .blank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); flex: 1; max-height: 643px; padding-top: 55px; }
+.view .blank > div { display: grid; grid-auto-rows: 1fr; border-radius: 0; }
+.view .blank > div > div { height: auto; min-height: 0; padding-block: 0; }
+@media (min-width: 1061px) and (max-height: 800px) { .view .blank { min-height: 436px; padding-top: 48px; } }
 @media (max-width: 860px) { .view .blank { grid-template-columns: minmax(0, 1fr); } .blank > div + div { display: none; } }

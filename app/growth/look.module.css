@@ -70,6 +70,9 @@
   --line: #383e47; --border: #505660; --brand: #ff9c58; --blue: #442e21; --mint: #6ce2b1;
 }
 .e.e.e > header { background: #17191e; border-color: #383e47; }
+/* The result reaches from the header to the bottom of the screen, so its board can take the height that is left. */
+.e.e:has(> main [data-fill]) { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: 0; }
+.e.e:has(> main [data-fill]) > main, .e.e > main > div:not([hidden]):has(> [data-fill]) { flex: 1; display: flex; flex-direction: column; }
 /* One row on top: the name, the menus, the search. The result needs the height more than the header does. */
 .e.e > header > div, .e.e > main { max-width: 1600px; }
 .e.e > header > div { min-height: 56px; }
