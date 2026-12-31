@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isName, isUnfinished } from "@/lib/growth/character-name";
 import type { Snapshot } from "@/lib/growth/types";
+
+/** How long typing has to pause before the name is looked up. */
+const pause = 250;
+/** Half a name often belongs to nobody. That is said only after a longer pause, not in the middle of typing. */
+const patience = 1200;
 
 type Check =
   | { name: string; status: "checking" }
@@ -14,7 +20,7 @@ type Request = {
 };
 
 async function readCharacter(name: string, signal: AbortSignal): Promise<Check> {
-  if (!/^[가-힣A-Za-z0-9]{2,24}$/.test(name)) {
+  if (!isName(name)) {
     return { name, status: "error", message: "올바른 캐릭터명을 입력해 주세요." };
   }
   try {
@@ -28,13 +34,15 @@ async function readCharacter(name: string, signal: AbortSignal): Promise<Check> 
   }
 }
 
-export function useCharacterCheck(name: string, composing: boolean) {
+export function useCharacterCheck(name: string) {
   const [check, setCheck] = useState<Check>();
+  // The name whose error may be shown: the reader left the field, pressed search or stopped typing for long enough.
+  const [asked, setAsked] = useState("");
   const active = useRef<Request | null>(null);
 
   // Blur, idle typing and form submission can all fire for the same name.
-  const verify = useCallback(async (submit = false) => {
-    if (!name || composing) return;
+  const read = useCallback(async (submit = false) => {
+    if (!name) return;
     const prev = active.current;
     if (prev?.name === name && (!submit || prev.expires > Date.now())) return prev.result;
     prev?.controller.abort();
@@ -49,21 +57,28 @@ export function useCharacterCheck(name: string, composing: boolean) {
     request.expires = result.status === "ready" ? Date.now() + 60_000 : 0;
     setCheck(result);
     return result;
-  }, [name, composing]);
+  }, [name]);
 
-  if (check && (check.name !== name || composing)) setCheck(undefined);
+  const verify = useCallback((submit = false) => {
+    setAsked(name);
+    return read(submit);
+  }, [name, read]);
 
+  if (check && check.name !== name) setCheck(undefined);
+
+  // A Korean keyboard holds the last syllable open until the field is left, so waiting for it to close would wait forever.
   useEffect(() => {
-    if (!name || composing) return;
-    const timer = setTimeout(() => void verify(), 650);
+    const timers = isUnfinished(name) ? [] : [setTimeout(() => void read(), pause), setTimeout(() => setAsked(name), patience)];
     return () => {
-      clearTimeout(timer);
+      timers.forEach(clearTimeout);
       if (active.current?.name === name) {
         active.current.controller.abort();
         active.current = null;
       }
     };
-  }, [name, composing, verify]);
+  }, [name, read]);
 
-  return { check: !composing && check?.name === name ? check : undefined, verify };
+  const shown: Check | undefined = check?.name !== name ? undefined
+    : check.status === "error" && asked !== name ? { name, status: "checking" } : check;
+  return { check: shown, verify };
 }

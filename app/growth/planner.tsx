@@ -142,12 +142,11 @@ export default function GrowthPlanner({ link, night, preview }: {
   const [busy, setBusy] = useState(!!link.name);
   // The character the address names, until it has loaded.
   const [opening, setOpening] = useState(link.name);
-  const [composing, setComposing] = useState(false);
   const [view, setView] = useState<ViewId>(linked);
   const [polish, setPolish] = useState<{ slot?: number; line?: number } | undefined>(linked === "polish" ? {} : undefined);
   const [refining, setRefining] = useState(initialRefining);
   const [tool, setTool] = useState<{ slot?: number; phase?: number; version: number } | undefined>(linked === "infuse" ? { version: 1 } : undefined);
-  const { check, verify } = useCharacterCheck(name.trim(), composing);
+  const { check, verify } = useCharacterCheck(name.trim());
   const profile = check?.status === "ready" ? check.data.profile : undefined;
   const invalid = !loaded && belowCurrent(goal, profile?.power);
   const named = loaded?.data.profile.name ?? (opening || undefined);
@@ -285,7 +284,7 @@ export default function GrowthPlanner({ link, night, preview }: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim() || busy || composing || invalid) return;
+    if (!name.trim() || busy || invalid) return;
     setBusy(true);
     const result = await verify(true);
     setBusy(false);
@@ -316,13 +315,14 @@ export default function GrowthPlanner({ link, night, preview }: {
   const settled = loaded && !pet.checking ? pet.profile : undefined;
   useEffect(() => { if (fresh && settled) remember(settled); }, [fresh, settled]);
 
+  const found = profile && profile.name !== loaded?.data.profile.name && <span className={s.verified}>
+    <CircleCheck size={16} />{profile.name} · 현재 전투력 {power(profile.power)}
+  </span>;
   const feedback = (
     <div className={s.feedback} id="name-feedback" role="status" aria-live="polite">
       {check?.status === "checking" && <span data-quiet={!!loaded || undefined}><LoaderCircle size={15} />캐릭터 확인 중</span>}
       {check?.status === "error" && <span className={s.over}>{check.message}</span>}
-      {profile && profile.name !== loaded?.data.profile.name && <span className={s.verified}>
-        <CircleCheck size={16} />{profile.name} · 현재 전투력 {power(profile.power)}
-      </span>}
+      {!loaded && found}
       {invalid && <span className={s.over} id="target-warning">현재 전투력 이상의 목표를 입력해 주세요.</span>}
     </div>
   );
@@ -333,7 +333,6 @@ export default function GrowthPlanner({ link, night, preview }: {
         <input id={loaded ? "header-character-name" : "character-name"} name="characterName"
           aria-label="캐릭터명" placeholder="캐릭터명 입력" autoComplete="off" maxLength={24}
           aria-describedby="name-feedback" aria-invalid={check?.status === "error"}
-          onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
           onBlur={() => { if (!busy) void verify(); }}
           value={name} onChange={e => setName(e.target.value)} disabled={busy} />
       </label>
@@ -341,6 +340,7 @@ export default function GrowthPlanner({ link, night, preview }: {
       <button className={s.primary} disabled={!name.trim() || busy || invalid} type="submit">
         {busy ? "조회 중" : loaded || fresh || view === "grid" ? "조회" : "스펙업 조회"}
       </button>
+      {loaded && <div className={s.found} role="status">{found}</div>}
     </form>
   );
 
