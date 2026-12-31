@@ -6,7 +6,7 @@ import { allTargets, Comparison } from "@/lib/growth/cost";
 import { candidates } from "@/lib/growth/power";
 import { powerPlanner, suggest, total } from "@/lib/growth/plan";
 import { allocate, finiteStock, stockPlan } from "@/lib/growth/resource-plan";
-import { comparisonRows, stageChanges, withStages, type StageMode } from "@/lib/growth/stages";
+import { comparisonRows, openingStage, stageChanges, withStages, type Span, type StageMode } from "@/lib/growth/stages";
 import { groupGems, sameGems, type Line } from "@/lib/growth/gem-groups";
 import type { Refining } from "@/lib/growth/refine";
 import type { Prices } from "@/lib/growth/grid-compare";
@@ -77,7 +77,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   const [chart, setChart] = useState(false);
   const [editing, setEditing] = useState("");
   const [editPlan, setEditPlan] = useState(false);
-  const [editStage, setEditStage] = useState<number>();
+  const [editSpan, setEditSpan] = useState<Span>();
   const [focus, setFocus] = useState("");
   const budget = goal.mode === "budget" ? goal.budget : "";
   const limit = budget ? Number(budget) : Infinity;
@@ -173,7 +173,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     return before ? allTargets(p, market, row, owned, prices, before, reuse) : paths.filter(r => r.id === row.id);
   }
   const editingPaths = editingBase ? pathsOf(editingBase, editStock) : [];
-  const editingRow = editingPaths.find(r => r.to === editStage) ?? editingBase;
+  const editingRow = openingStage(editingPaths, editSpan) ?? editingBase;
   const bound = p.gems.filter(g=>g.source==="character");
   const free = p.rosterSlots?.filter(l=>l===0).length ?? 0;
   const shared = p.gems.length-bound.length;
@@ -196,10 +196,10 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     setApplied({});
   }
 
-  /** stage: the one to open at, when it is not the one its row shows. */
-  function edit(row: Comparison, fromPlan = false, stage?: number) {
+  /** span: the stages the pressed row stands for. It opens at the first of them. */
+  function edit(row: Comparison, fromPlan = false, span?: Span) {
     setEditPlan(fromPlan);
-    setEditStage(stage);
+    setEditSpan(span);
     setEditing(row.id);
   }
 
@@ -263,7 +263,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     budget, limit, target, optimizing, inverse, groups, manual, eligible, recommended, customized, allocation,
     chosen, selected, rows, coreRows, plan, unreachable, furthest, unpriced, changes, changeCount, previewStock, preview,
     previewTotal, list, lines, gemLines, chosenLines, stageModes, modeIdx, gridVisible, editingRow,
-    editSettings, editingPaths, bound, free, shared, category, stageLabel, changeGoal, resetStages, edit, pin,
+    editSettings, editingPaths, editSpan, bound, free, shared, category, stageLabel, changeGoal, resetStages, edit, pin,
     toggle, pickedOf, plannedPast, pathsOf, aim, applyPath, setPrice, reveal, data, settings, update, compare, showPolish, showGrid,
     tab, checking, collection, next
   };

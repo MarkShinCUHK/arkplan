@@ -27,7 +27,7 @@ function Row({ d, line, name, place, tight }: { d: DashboardView; line: Line; na
   const staged = (x: number) => r.kind === "avatar" && /^(영웅|전설)$/.test(stage(x)) ? <Grade name={stage(x)} /> : stage(x);
   return <li id={r.id} className={s.row} data-kind={r.kind} data-picked={!!picked} data-many={n > 1 || undefined}
     data-focus={d.focus === r.id} data-excluded={excluded || undefined}>
-    <button type="button" className={s.open} onClick={() => d.edit(r, !!picked)}
+    <button type="button" className={s.open} onClick={() => d.edit(r, !!picked, { from: r.from, to: past ?? r.to })}
       title={label(r) + (r.kind === "polish" ? ", 같은 부위·등급 장비 " + (r.to - r.from) + "개와 " + num(r.gold ?? 0) + " G" : "") + (r.efficiency !== null && cost.rate ? ", 전투력 1점당 " + num(r.efficiency) + " G" : "") + (n > 1 ? ", 1개에 +" + power(r.gain) + (r.gold === null ? "" : "와 " + num(r.gold) + " G") : "") + (r.manual ? ", 직접 넣은 가격" : "") + ". 누르면 다음 단계들과 비용"}>
       <KindIcon kind={r.kind} size={12} />
       <b>{name}</b>

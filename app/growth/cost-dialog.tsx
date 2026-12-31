@@ -5,16 +5,17 @@ import {
 import { isProgress, isRelic, type Snapshot } from "@/lib/growth/types";
 import { type Comparison } from "@/lib/growth/cost";
 import { gemCost } from "@/lib/growth/gems";
+import { inSpan, type Span } from "@/lib/growth/stages";
 import { money } from "./refine-controls";
 import f from "./refine.module.css";
 import { digits, label, Modal, num, power } from "./shared";
 import { formatStage } from "./use-dashboard";
 import s from "./planner.module.css";
 
-export function CostDialog({ row, close, change, paths, apply, limit, compare, showPolish, data, reuse, deepCraft }: {
+export function CostDialog({ row, close, change, paths, span, apply, limit, compare, showPolish, data, reuse, deepCraft }: {
   data: Snapshot; reuse: boolean; deepCraft?: boolean;
   row: Comparison; close: () => void; change: (n?: number) => void;
-  paths: Comparison[]; apply: (r: Comparison) => void; limit: number;
+  paths: Comparison[]; span?: Span; apply: (r: Comparison) => void; limit: number;
   compare: (slot: number, phase: number) => void;
   showPolish: (slot: number, line: number) => void;
 }) {
@@ -30,8 +31,8 @@ export function CostDialog({ row, close, change, paths, apply, limit, compare, s
         <div>
           {many && <div className={s.ladder}>
             <div><b>단계</b><b>오르는 전투력</b><b>드는 골드</b><b>여기까지</b><b>담기</b></div>
-            {paths.map((path, i) => <button key={path.to} aria-label={label(path) + " " + formatStage(data.profile, path, path.to) + "까지 계획에 담기"}
-              title={formatStage(data.profile, path, path.to) + "까지 계획에 담기"} aria-pressed={before(i) || i === 0 ? path.to <= row.to : path.to === row.to} onClick={() => apply(path)}>
+            {paths.map((path, i) => <button key={path.to} className={f.span} aria-label={label(path) + " " + formatStage(data.profile, path, path.to) + "까지 계획에 담기"}
+              title={formatStage(data.profile, path, path.to) + "까지 계획에 담기"} aria-pressed={!span && (before(i) || i === 0) ? path.to <= row.to : path.to === row.to} data-span={inSpan(span, path.to) || undefined} onClick={() => apply(path)}>
               <span>{formatStage(data.profile, path, before(i)?.to ?? path.from)} → {formatStage(data.profile, path, path.to)}</span>
               <span className={s.gain}>+{power(path.gain - (before(i)?.gain ?? 0))}</span>
               <span>{path.gold === null || before(i)?.gold === null || path.gold < (before(i)?.gold ?? 0) ? "-" : num(path.gold - (before(i)?.gold ?? 0))}</span>

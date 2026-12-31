@@ -14,6 +14,11 @@
 .stages > * > :first-child { text-align:left; }
 .stages.stages button[aria-pressed=true] { background:var(--blue); color:var(--brand); font-weight:700; }
 .stages [data-over=true] { color:var(--red); }
+/* The stages of the row that was pressed breathe, so the stretch stands out from the whole list. */
+.stages.stages button[data-span], .span.span[data-span] { position:relative; isolation:isolate; }
+.stages button[data-span]::before, .span[data-span]::before { content:""; position:absolute; inset:0; z-index:-1; background:color-mix(in srgb, var(--solid) 30%, transparent); animation:breathe 1100ms ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity:.2; } }
+@media (prefers-reduced-motion:reduce) { .stages button[data-span]::before, .span[data-span]::before { animation:none; opacity:.6; } }
 .up { color:var(--mint); }
 .stage { container-type:inline-size; min-width:0; display:flex; flex-direction:column; gap:10px; font-variant-numeric:tabular-nums; }
 .stage > p { color:var(--dim); font-size:.8125rem; }
@@ -120,7 +125,7 @@
 @media (max-width:860px) {
   .dialog, .toolBody { grid-template-columns:minmax(0, 1fr); }
   .dialog .stages, .toolBody .stages { --row:32px; max-height:calc(var(--row) * 5.5); overflow:auto; }
-  .stages > div { position:sticky; top:0; }
+  .stages > div { position:sticky; top:0; z-index:1; }
   .tables { --press:27px; min-height:0; gap:0; }
   .tables[data-split=true] { grid-template-columns:minmax(0, 1fr); }
   .tables table + table thead { display:none; }

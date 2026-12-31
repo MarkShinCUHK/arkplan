@@ -65,7 +65,7 @@ function Steps({ d, steps, joined, drop, added }: { d: DashboardView; steps: Rou
     <ol>{shown.map(step => {
       const { line: { row, members }, power: after, gold, cost, gain, back } = step, name = label(row);
       return <li key={row.id + ":" + row.from} data-id={row.id}>
-        <button type="button" onClick={() => row.gridSwap ? d.showGrid() : d.edit(row, true)}>
+        <button type="button" onClick={() => row.gridSwap ? d.showGrid() : d.edit(row, true, row)}>
           <Mark row={row} />
           <span><b>{name}{members.length > 1 && " × " + members.length}</b>
             <small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{d.optimizing && members.some(m => d.pinned[m.id] !== undefined) && " · 직접 담음"}</small></span>
@@ -87,7 +87,7 @@ function Ranking({ d, ahead, joined, open, planned, add }: { d: DashboardView; a
   return <section aria-label="골드 대비 이득 순위" data-pick="true">
     <header aria-hidden="true"><span>{planned ? "더 올릴 수 있는 것" : "골드 대비 이득 순위"} <small>{planned ? "골드 대비 이득이 큰 순" : joined ? "이어지는 단계를 합쳐" : "한 단계씩"} {lines.length}가지</small></span><span>드는 골드</span><span>오르는 전투력</span><span>1점당</span><span /></header>
     <ol>{(open ? lines : lines.slice(0, 30)).map(line => { const { row, members } = line; return <li key={row.id + ":" + row.to}>
-      <button type="button" onClick={() => d.edit(row, d.selected.has(row.id), row.to)}>
+      <button type="button" onClick={() => d.edit(row, d.selected.has(row.id), row)}>
         <Mark row={row} />
         <span><b>{label(row)}</b><small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{members.length > 1 && ` (${members.length}개 중 1개)`}</small></span>
         <strong>{costText(row.gold, row)}</strong><em>+{power(row.gain)}</em>

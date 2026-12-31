@@ -6,6 +6,7 @@ import { total } from "../lib/growth/plan";
 import { candidates } from "../lib/growth/power";
 import { bestValue, freeCost, joinAhead, joinSteps, nextStop, openRaids, planRoute, stagesAhead, stagesTo, type RouteStep } from "../lib/growth/route";
 import { allCuts, barCells, barPlace, barPower, entries, rewardSteps } from "../lib/growth/thresholds";
+import { inSpan, openingStage } from "../lib/growth/stages";
 import type { Profile } from "../lib/growth/types";
 
 const item = {
@@ -203,4 +204,15 @@ test("더 올릴 수 있는 것에 재료로만 올리는 것과 시세 없는 �
   const left = stagesAhead(low, gems, [gems[0][0]]);
   assert.deepEqual(left.filter(l => l.row.to === 10).map(l => l.members.length), [1]);
   assert.deepEqual(stagesAhead(low, [gems[0].map(r => ({ ...r, gold: null, value: null }))], []), []);
+});
+
+test("여러 단계를 합친 줄은 첫 단계에서 열리고 그 구간만 표시한다", () => {
+  const group = groups.find(g => g[0].id === "refine-0")!, from = group[0].from;
+  const span = { from: from + 7, to: from + 11 };
+  assert.equal(openingStage(group, span)?.to, span.from + 1);
+  assert.deepEqual(group.filter(r => inSpan(span, r.to)).map(r => r.to), [8, 9, 10, 11].map(n => from + n));
+  assert.equal(openingStage(group, undefined), undefined);
+  // An avatar is bought at the grade itself, not at the one before it.
+  const avatar = group.map(r => ({ ...r, kind: "avatar" as const }));
+  assert.equal(openingStage(avatar, { from, to: from + 2 })?.to, from + 2);
 });

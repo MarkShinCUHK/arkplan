@@ -105,7 +105,7 @@ export function Details({ d }: { d: DashboardView }) {
   const close = () => d.setEditing("");
   if (r.kind === "refine") return <RefineDialog key={r.id} d={d} row={r} close={close} />;
   return <CostDialog row={r} close={close} limit={d.limit} compare={d.compare} showPolish={d.showPolish}
-    data={d.data} reuse={d.reuse} deepCraft={d.settings.deepCraft} paths={d.editingPaths}
+    data={d.data} reuse={d.reuse} deepCraft={d.settings.deepCraft} paths={d.editingPaths} span={d.editSpan}
     apply={x => { d.applyPath(x); close(); }} change={n => { d.setPrice(r, n); close(); }} />;
 }
 

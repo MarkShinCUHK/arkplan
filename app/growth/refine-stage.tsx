@@ -1,6 +1,7 @@
 import Image from "next/image";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { attemptRows, stageAttempts, withSupply, type AttemptRow } from "@/lib/growth/refine";
+import { inSpan, type Span } from "@/lib/growth/stages";
 import { Energy, money, short, supplyIcon, type Controls } from "./refine-controls";
 import { digits, num, power } from "./shared";
 import f from "./refine.module.css";
@@ -79,13 +80,22 @@ export function StageView({ index, from, to, market, settings, held = settings, 
 export type StageRow = { to: number; gain?: number; gold: number | null; sum: number | null };
 
 /** Every stage still ahead. Choosing one shows how it is pressed. */
-export function StageList({ rows, picked, pick, limit = Infinity }: {
-  rows: StageRow[]; picked: number; pick: (to: number) => void; limit?: number;
+export function StageList({ rows, picked, span, pick, limit = Infinity }: {
+  rows: StageRow[]; picked: number; span?: Span; pick: (to: number) => void; limit?: number;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  // On a phone the list scrolls, so bring the stage it opens at under the header. The popup has a size only once it is shown.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const box = list.current!, open = box.querySelector("[aria-pressed=true]"), head = box.firstElementChild!;
+      if (open) box.scrollTop += open.getBoundingClientRect().top - head.getBoundingClientRect().bottom;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const gains = rows.some(r => r.gain !== undefined);
-  return <div className={f.stages} data-gains={gains} style={rowCount(rows.length)} role="group" aria-label="단계 고르기">
+  return <div ref={list} className={f.stages} data-gains={gains} style={rowCount(rows.length)} role="group" aria-label="단계 고르기">
     <div><span>단계</span>{gains && <span>전투력</span>}<span>드는 골드</span><span>여기까지</span></div>
-    {rows.map(r => <button key={r.to} type="button" aria-pressed={r.to === picked} onClick={() => pick(r.to)}>
+    {rows.map(r => <button key={r.to} type="button" aria-pressed={r.to === picked} data-span={inSpan(span, r.to) || undefined} onClick={() => pick(r.to)}>
       <span>{r.to - 1} → {r.to}</span>
       {gains && <span className={f.up}>+{power(r.gain ?? 0)}</span>}
       <span>{r.gold === null ? "-" : num(r.gold)}</span>
