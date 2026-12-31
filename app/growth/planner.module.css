@@ -236,9 +236,13 @@
 .table .target > span { min-width: 35px; justify-content: flex-end; }
 .target { justify-content: center; color: var(--dim); gap: 5px; }
 .target span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-.targetCore { flex-direction: column; gap: 3px; }
 .target select { width: 53px; padding: 0 18px 0 6px; height: 34px; border-radius: 6px; color: var(--ink); font-weight: 600; cursor: pointer; }
-.target select.coreSelect { width: 88px; height: 30px; font-size: 12px; padding: 0 18px 0 6px; }
+.target select.coreSelect { width: 160px; text-overflow: ellipsis; }
+/* A long stage name goes under the one now where the table is narrow. */
+@media (max-width: 860px) {
+  .targetCore { flex-direction: column; gap: 3px; }
+  .target select.coreSelect { width: 88px; height: 30px; font-size: 12px; }
+}
 .naesilBox {
   display: grid; gap: 12px; padding: 14px 16px; margin: 4px 0 12px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--paper);
@@ -533,13 +537,13 @@
 }
 .plot .dot[data-kind=book] { background: #8254bb; }
 .plot .dot[data-kind=gem] { background: #008467; }
-.plot .dot:is([data-kind=phase], [data-kind=option]) { background: #be6322; }
+.plot .dot[data-kind=phase] { background: #be6322; }
 .chart strong small { margin-left: 10px; font-size: 13px; font-weight: 500; color: var(--dim); }
 .key { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
 .key li { display: inline-flex; align-items: center; gap: 6px; }
 .key i { width: 11px; height: 11px; border-radius: 50%; }
 :is(.key i, .chart .plot .dot)[data-kind=refine] { background: var(--k-refine); }
-:is(.key i, .chart .plot .dot):is([data-kind=phase], [data-kind=option]) { background: var(--k-phase); }
+:is(.key i, .chart .plot .dot)[data-kind=phase] { background: var(--k-phase); }
 :is(.key i, .chart .plot .dot)[data-kind=gem] { background: var(--k-gem); }
 :is(.key i, .chart .plot .dot)[data-kind=book] { background: var(--k-book); }
 :is(.key i, .chart .plot .dot)[data-kind=avatar] { background: var(--k-avatar); }

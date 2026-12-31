@@ -1,11 +1,10 @@
-import { useState } from "react";
-import { Calculator, Check } from "lucide-react";
-import type { Comparison } from "@/lib/growth/cost";
-import { effectName, grades, infusionTime, type Effect } from "@/lib/growth/infusion";
-import { goalGrades, optionLabel, valued, type OptionGoal, type Options } from "@/lib/growth/options";
+import { useMemo, useState } from "react";
+import { Calculator, X } from "lucide-react";
+import { evaluate, type Comparison } from "@/lib/growth/cost";
+import { coresPerTry, effectName, grades, jointTries, type Effect } from "@/lib/growth/infusion";
+import { lastPhase, shortGrade, valued, type Options } from "@/lib/growth/options";
+import { infusionStage, infusionTo, type Span } from "@/lib/growth/stages";
 import { isRelic, slots } from "@/lib/growth/types";
-import { percent } from "./infusion";
-import { StageList, stageRows } from "./refine-stage";
 import { Grade, Modal, num, power } from "./shared";
 import { StageForm } from "./stage-form";
 import type { DashboardView } from "./use-dashboard";
@@ -15,84 +14,87 @@ import o from "./options.module.css";
 
 /** The grades of the lines have the colours of the item grades. */
 const colours = ["", "고급", "희귀", "영웅", "전설"];
-const short = (grade: number) => grades[grade].replace("급", "");
 const one = (n: number) => n.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const Level = ({ grade }: { grade: number }) => <Grade name={colours[grade]}>{short(grade)}</Grade>;
+const Level = ({ grade }: { grade: number }) => <Grade name={colours[grade]}>{shortGrade(grade)}</Grade>;
+/** Two digits that matter, so a chance of one in thousands is not 0%. */
+const odds = (n: number) => (100 * n).toLocaleString("ko-KR", { maximumSignificantDigits: 2 }) + "%";
 
-/** What the item has now, and what a line of each kind and grade is worth on it. */
-function Worth({ options: { worth, now, phase }, effects, support }: { options: Options; effects: Effect[]; support: boolean }) {
-  const worn = (kind: number, grade: number) => effects.filter(e => e.kind === kind && e.grade === grade).length;
-  const idle = effects.filter(e => !valued.includes(e.kind));
-  return <section>
-    <h3>옵션 한 줄의 전투력 <small>위상 {phase} 기준</small></h3>
-    <table className={o.worth}>
-      <thead><tr><th />{grades.map((g, i) => <th key={g}><Level grade={i} /></th>)}</tr></thead>
+/** Up to three lines, picked where their worth stands. The fourth takes the place of the first. */
+function Wanted({ options, worn, support, lines, change }: {
+  options: Options; worn: Effect[]; support: boolean; lines: Effect[]; change: (lines: Effect[]) => void;
+}) {
+  const { worth, now, phase } = options, rank = options.rankOf(lines), goal = rank ? options.goalOf(rank) : undefined;
+  const count = (all: Effect[], kind: number, grade: number) => all.filter(x => x.kind === kind && x.grade === grade).length;
+  const sum = lines.reduce((n, x) => n + worth[x.kind][x.grade], 0);
+  const idle = worn.filter(e => !valued.includes(e.kind));
+  return <section className={o.wanted}>
+    <h3>원하는 옵션 <small>표에서 누르면 채워져요 (위상 {phase} 기준)</small></h3>
+    <div className={o.choice}><div className={o.slots}>{[0, 1, 2].map(i => { const x = lines[i];
+      return x ? <button key={i} type="button" aria-label={effectName(x.kind, support) + " " + shortGrade(x.grade) + " 빼기"} onClick={() => change(lines.filter((_, j) => j !== i))}>
+        {effectName(x.kind, support)} <Level grade={x.grade} /><X size={14} /></button> : <span key={i}>아무거나</span>; })}</div>
+    <table>
+      <thead><tr><th>한 줄의 전투력</th>{grades.map((g, i) => <th key={g}><Level grade={i} /></th>)}</tr></thead>
       <tbody>{valued.map(kind => <tr key={kind}>
         <th scope="row">{effectName(kind, support)}</th>
-        {worth[kind].map((n, grade) => { const count = worn(kind, grade); return <td key={grade} data-worn={!!count || undefined}>{one(n)}{count > 1 && <small> ×{count}</small>}</td>; })}
+        {worth[kind].map((n, grade) => { const wanted = count(lines, kind, grade), has = count(worn, kind, grade);
+          return <td key={grade} data-worn={!!has || undefined}><button type="button" aria-pressed={!!wanted} onClick={() => change([...lines, { kind, grade }].slice(-3))}
+            aria-label={`${effectName(kind, support)} ${shortGrade(grade)}, 전투력 ${one(n)}${has ? ", 지금 옵션" + (has > 1 ? " " + has + "줄" : "") : ""}`}>
+            {one(n)}{wanted > 1 && <small>×{wanted}</small>}</button></td>; })}
       </tr>)}</tbody>
-    </table>
-    <p>{!effects.length ? "아직 주입하지 않은 장비예요." : <><i className={o.worn} /> 지금 옵션, 합계 <b>{one(now)}</b>
+    </table></div>
+    <div><p>{!worn.length ? "아직 주입하지 않은 장비예요." : <><i className={o.worn} />지금 옵션, 합계 <b>{one(now)}</b>
       {!!idle.length && <> · {[...new Set(idle.map(e => effectName(e.kind, support)))].join("·")}{idle.length > 1 && " " + idle.length + "줄"}은 전투력에 영향이 없어요</>}</>}</p>
+    <p aria-live="polite">{!lines.length ? "옵션을 고르지 않으면 지금 옵션을 둔 채 위상만 계산해요."
+      : goal ? <>고른 옵션은 합계 <b>{one(sum)}</b>. 다른 조합이라도 이만큼 좋으면 성공이에요. 한 번에 <b>{odds(goal.chance)}</b></>
+      : <>고른 옵션은 합계 <b>{one(sum)}</b>라서 지금 옵션이 더 좋아요. 위상만 계산했어요.</>}</p></div>
   </section>;
 }
 
-/** Twelve goals: how many lines of 스킬 위력 or 스킬 피해, and how good. */
-function Goals({ options, paths, picked, pick }: { options: Options; paths: Comparison[]; picked: number; pick: (stage: number) => void }) {
-  const cost = (r: Comparison) => r.gold === null ? "시세 없음" : shortGold(r.gold) + " G";
-  const better = options.stages[0]?.lines === 0 ? paths[0] : undefined;
-  function cell(goal: OptionGoal) {
-    const path = paths.find(r => r.to === goal.stage);
-    if (path) return <button type="button" aria-pressed={path.to === picked} onClick={() => pick(path.to)}
-      aria-label={optionLabel(goal) + ", 전투력 +" + power(path.gain) + ", 평균 " + cost(path)}><b>+{one(path.gain)}</b><span>{cost(path)}</span></button>;
-    return goal.least < options.now + .01 ? <span className={o.passed}><Check size={14} />지금이 더 좋음</span>
-      : <span className={o.passed} title="너무 드물어서 계획에는 담지 않아요">평균 {shortGold(1 / goal.chance)}번</span>;
-  }
-  return <section>
-    <h3>옵션 다시 뽑기 <small>오르는 전투력과 평균 비용</small></h3>
-    <table className={o.goals}>
-      <thead><tr><th>유효 옵션</th>{goalGrades.map(g => <th key={g}><Level grade={g} />{g < 4 && " 이상"}</th>)}</tr></thead>
-      <tbody>{[0, 1, 2].map(i => <tr key={i}>
-        <th scope="row">{i + 1}줄</th>{options.goals.map(row => <td key={row[i].grade}>{cell(row[i])}</td>)}
-      </tr>)}</tbody>
-    </table>
-    {better && <button type="button" className={o.better} aria-pressed={better.to === picked} onClick={() => pick(better.to)}>
-      <span>지금보다 좋으면 바로 멈추기</span><b>+{one(better.gain)}</b><span>{cost(better)}</span></button>}
-    <p>유효 옵션은 스킬 위력·스킬 피해예요. 기본 공격력·힘민지가 섞여도 전투력이 그만큼 나오면 성공으로 쳐요.</p>
-  </section>;
+/** Every phase still ahead, each with the wanted lines on the way. The phase worn is the first: there only the lines are drawn. */
+function Phases({ from, to, rows, span, limit, pick }: {
+  from: number; to: number; rows: { phase: number; tries: number; row?: Comparison }[]; span?: Span; limit: number; pick: (phase: number) => void;
+}) {
+  const within = (phase: number) => !!span && phase > infusionStage(span.from).phase && phase <= infusionStage(span.to).phase;
+  return <div className={f.stages + " " + o.phases} style={{ "--rows": rows.length } as React.CSSProperties} role="group" aria-label="위상 고르기">
+    <div><span>위상</span><span>평균 횟수</span><span>평균 비용</span><span>전투력</span></div>
+    {rows.map(({ phase, tries, row }) => <button key={phase} type="button" disabled={!row} aria-pressed={phase === to} data-span={within(phase) || undefined} onClick={() => pick(phase)}>
+      <span>{phase === from ? from + " 그대로" : from + " → " + phase}</span>
+      <span>{row ? num(tries) + "회" : "-"}</span>
+      <span data-over={(row?.gold ?? 0) > limit}>{!row ? "-" : row.gold === null ? "시세 없음" : shortGold(row.gold)}</span>
+      <span className={f.up}>{row ? "+" + power(row.gain) : "-"}</span>
+    </button>)}
+  </div>;
 }
 
-/** Infusion opened: the phases on the left, what the three lines can become on the right. Both use the same 마력핵. */
+/** Infusion opened: the lines wanted on the left, how far the phase goes on the right. Every infusion works on both,
+ * so each phase says what it takes until both are there. */
 export function InfusionDialog({ d, row, options, close }: { d: DashboardView; row: Comparison; options: Options; close: () => void }) {
-  const { p, editSpan: span } = d, id = row.index, gear = p.gear.find(g => g.id === id)!;
-  const [at, setAt] = useState<{ kind: string; to: number }>(row);
-  const of = (kind: string) => {
-    const group = d.groups.find(g => g[0].kind === kind && g[0].index === id);
-    return !group ? [] : kind === row.kind ? d.editingPaths : d.pathsOf(group[0]);
-  };
-  const phases = of("phase"), draws = of("option");
-  const path = (at.kind === "phase" ? phases : draws).find(r => r.to === at.to) ?? row, drawing = path.kind === "option";
-  const goal = drawing ? options.stages[path.to - 1] : undefined;
-  /** The lines are drawn anew with every infusion, those for the phase too. */
-  const along = goal && phases.length ? [phases[0], phases[phases.length - 1]].filter((r, i, all) => all.indexOf(r) === i).map(r => {
-    const { tries } = infusionTime(gear.phase, r.to, 0, 1, true);
-    return `위상 ${r.to}까지 평균 ${num(tries)}번 주입하는 동안 ${percent(1 - (1 - goal.chance) ** tries)}`;
-  }) : [];
-  return <Modal title={slots[id] + " 마력 주입"} size={phases.length ? "full" : "wide"} onClose={close}>
-    <div className={f.dialog + " " + o.dialog} data-single={!phases.length || undefined}>
-      {!!phases.length && <StageList rows={stageRows(phases)} picked={drawing ? 0 : path.to} span={row.kind === "phase" ? span : undefined} limit={d.limit}
-        pick={to => setAt({ kind: "phase", to })} />}
-      <div className={o.panel}>
-        <Goals options={options} paths={draws} picked={drawing ? path.to : 0} pick={to => setAt({ kind: "option", to })} />
-        <Worth options={options} effects={gear.effects ?? []} support={p.role === "support"} />
-        <p className={o.detail}>{path.detail}{!!along.length && <><br />저절로 나올 확률: {along.join(", ")}</>}
-          {d.selected.has((drawing ? "phase-" : "option-") + id) && <><br />위상과 옵션을 함께 담으면 주입 비용을 따로 더해서, 실제보다 넉넉하게 나와요.</>}</p>
-      </div>
-      <StageForm key={path.id + path.to} d={d} path={path} from={drawing ? "지금" : String(phases[0].from)}
-        name={goal ? goal.lines ? optionLabel(goal) : "더 좋은 옵션" : "위상 " + path.to + "까지"} add={() => { d.applyPath(path); close(); }}>
-        <button type="button" onClick={() => { close(); d.compare(id, drawing ? gear.phase : path.to); }}>
-          <Calculator size={15} />{isRelic(id) || id === 26 ? "변성까지 계산" : "주문서·변성까지 계산"}</button>
-      </StageForm>
+  const { p, market, owned, prices, editSpan: span, editSettings: settings } = d, id = row.index, gear = p.gear.find(g => g.id === id)!;
+  const start = infusionStage(span?.to ?? row.to), special = isRelic(id);
+  const [picked, setPicked] = useState(start.phase);
+  const [lines, setLines] = useState(() => start.rank ? options.goalOf(start.rank).lines : []);
+  const rank = options.rankOf(lines), chance = rank ? options.goalOf(rank).chance : undefined;
+  const rows = useMemo(() => Array.from({ length: lastPhase - Math.max(1, gear.phase) + 1 }, (_, i) => {
+    const phase = Math.max(1, gear.phase) + i, to = infusionTo(phase, rank);
+    return { phase, tries: jointTries(gear.phase, phase, chance),
+      row: to === gear.phase ? undefined : evaluate(p, market, { ...row, to }, owned, prices[row.id + ":" + to], settings) };
+  }), [p, market, owned, prices, settings, row, gear, rank, chance]);
+  // Without a goal for the lines there is nothing to do at the phase worn.
+  const at = rows.find(x => x.phase === picked && x.row) ?? rows.find(x => x.row), path = at?.row;
+  const alone = at ? jointTries(gear.phase, at.phase) : 0;
+  return <Modal title={slots[id] + " 마력 주입"} size="full" onClose={close}>
+    <div className={f.dialog + " " + o.dialog}>
+      <Wanted options={options} worn={gear.effects ?? []} support={p.role === "support"} lines={lines} change={setLines} />
+      <section className={o.reach}>
+        <h3>어느 위상까지 <small>{rank ? "고른 옵션이 나올 때까지 함께" : "지금 옵션은 그대로"}</small></h3>
+        <Phases from={gear.phase} to={at?.phase ?? 0} rows={rows} span={span} limit={d.limit} pick={setPicked} />
+        {at && path && <p>평균 <b>{num(at.tries)}회</b> 누르고 {special ? "보구" : "장신구"} 마력핵 {num(at.tries * coresPerTry)}개를 써요.
+          {!!rank && alone >= 1 && ` 위상만 올려도 ${num(alone)}회라, 옵션 때문에 더 누르는 건 ${num(at.tries - alone)}회예요.`} 변성은 넣지 않았어요.</p>}
+      </section>
+      {path ? <StageForm key={path.id + path.to} d={d} path={path} name={path.to === infusionTo(gear.phase, rank) ? "옵션" : "위상 " + at.phase + (rank ? " + 옵션" : "까지")} add={() => { d.applyPath(path); close(); }}>
+        <button type="button" onClick={() => { close(); d.compare(id, at.phase); }}>
+          <Calculator size={15} />{special || id === 26 ? "변성까지 계산" : "주문서·변성까지 계산"}</button>
+      </StageForm> : <form onSubmit={e => e.preventDefault()}><span>위상은 끝까지 올렸어요. 지금보다 좋은 옵션을 고르면 비용이 나와요.</span></form>}
     </div>
   </Modal>;
 }

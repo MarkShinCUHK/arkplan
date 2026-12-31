@@ -3,8 +3,9 @@ import { Engraving, isRelic, isWeapon, Kind, Profile, Role, slots, Upgrade } fro
 import { coreSteps, currentCoreStep, dealer as dealerEngine, engravingPercent } from "./dealer";
 import { projectPlan, scoreModel } from "./projection";
 import { amplification, phase } from "./gear-values";
-import { optionsOf } from "./options";
+import { lastPhase, optionsOf } from "./options";
 import { polishAt, polishEnd } from "./polish-stages";
+import { infusionStage } from "./stages";
 import { tuningOf } from "./tune";
 
 // Kept for the legacy audit script and support model, not the live dealer calculation.
@@ -41,13 +42,16 @@ export function engravingFactor({ name, slot, book }: Engraving, role: Role) {
   return 100 + base + (max - base) * book / 4 + (cap - max) * slot / 8;
 }
 
+/** Whether the lines of an infusion count in the estimate, so a plan can ask for better ones. */
+export const drawsLines = (p: Profile) => p.role === "dealer" || !!scoreModel(p);
+
 export function candidates(p: Profile, replaceBound = false): Upgrade[] {
   const rows: Upgrade[] = [];
   const current = scoreModel(p);
-  function add(kind: Kind, index: number, name: string, icon: string, from: number, max: number, grade?: string) {
-    const min = kind === "phase" ? Math.max(from + 1, 2) : from + 1;
-    if (!Number.isInteger(from) || from < 0 || min > max) return;
-    rows.push({ id: kind + "-" + index, kind, index, name, icon, grade, from, min, max, to: min });
+  function add(kind: Kind, index: number, name: string, icon: string, from: number, max: number, grade?: string, stages?: number[]) {
+    const min = stages ? stages[0] : from + 1;
+    if (!Number.isInteger(from) || from < 0 || !(min <= max)) return;
+    rows.push({ id: kind + "-" + index, kind, index, name, icon, grade, from, min, max, ...stages && { stages }, to: min });
   }
   for (const g of p.gear) {
     const name = slots[g.id];
@@ -57,9 +61,9 @@ export function candidates(p: Profile, replaceBound = false): Upgrade[] {
     if (g.id <= 5 || g.id === 34 || g.id === 36) {
       add("refine", g.id, name, g.icon, g.refine, 25, g.grade);
     } else {
-      add("phase", g.id, name, g.icon, g.phase, 11, g.grade);
-      // The older estimate for supports knows nothing of the lines.
-      if (current || p.role === "dealer") add("option", g.id, name, g.icon, 0, optionsOf(p, g.id)?.stages.length ?? 0, g.grade);
+      // The older estimate for supports knows nothing of the lines, so there it is the phases alone.
+      const stages = drawsLines(p) ? optionsOf(p, g.id)?.stages : undefined;
+      add("phase", g.id, name, g.icon, g.phase, stages ? stages.at(-1) ?? 0 : lastPhase, g.grade, stages);
     }
   }
   p.engravings.forEach((e, i) => {
@@ -126,7 +130,7 @@ export function stackPoints(p: Profile, row: Upgrade) {
     return table[row.to] - item.amplification;
   }
   const table = isRelic(row.index) ? phase.relic : phase.normal;
-  return Math.round(100 * (table[row.to] - table[item.phase]));
+  return Math.round(100 * (table[infusionStage(row.to).phase] - table[item.phase]));
 }
 
 export function baseStacks(p: Profile) {

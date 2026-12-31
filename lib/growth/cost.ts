@@ -2,61 +2,43 @@ import { gemCost } from "./gems";
 import { bestCosts, cores, initialRefining, type Refining, type RefinementCost } from "./refine";
 export { expectedTries, refineCost } from "./refine";
 import { coresPerTry, fee, infusionCost, infusionTime } from "./infusion";
-import { scoreModel } from "./projection";
-import { estimate } from "./power";
+import { drawsLines, estimate } from "./power";
 import { coreSteps } from "./dealer";
-import { optionLabel, optionsOf } from "./options";
+import { infusionGoal, linesText } from "./options";
 import { polishItems } from "./polish-stages";
 import { polishGroup } from "./polish";
 import { tuningOf } from "./tune";
 import { isProgress, isRelic, isWeapon, Market, Profile, Quote, Upgrade } from "./types";
 
-// Tries depend on the two phases alone, and stock searches ask for them again and again.
+// Tries depend on the phases and the chance alone, and stock searches ask for them again and again.
 const timings = new Map<string, ReturnType<typeof infusionTime>>();
-function phaseTime(from: number, to: number) {
-  const key = from + ":" + to;
-  const known = timings.get(key) ?? infusionTime(from, to, 0, 1, true);
+function phaseTime(from: number, to: number, chance?: number) {
+  const key = [from, to, chance].join(":");
+  const known = timings.get(key) ?? infusionTime(from, to, 0, chance ?? 1, chance === undefined);
   timings.set(key, known);
   return known;
 }
 
-function phaseCost(row: Upgrade, market: Market, owned: boolean, settings: Refining): Quote {
+/** Every infusion works on the phase and draws three new lines, so a stage asking for both takes as long as the slower of the two. */
+function phaseCost(p: Profile, row: Upgrade, market: Market, owned: boolean, settings: Refining): Quote {
   const special = isRelic(row.index);
   const material = cores[Number(special)];
   const price = settings.prices[material] ?? market.prices[material];
   const charge = special ? 3000 : fee;
-  // The first infusion of a bare item always ends at phase 1.
-  const first = row.from === 0 ? 1 : 0;
-  const timing = phaseTime(Math.max(1, row.from), row.to);
-  const tries = timing.tries + first, amount = tries * coresPerTry;
-  const held = settings.stock[material] ?? 0, opening = first * coresPerTry;
-  const buy = owned ? 0 : Math.max(0, opening - held) +
-    infusionCost(timing, Math.max(0, held - opening), null, null, charge).missing;
+  const { phase, goal } = infusionGoal(p, row.index, row.to);
+  const timing = phaseTime(row.from, phase, goal?.chance), { tries } = timing, amount = tries * coresPerTry;
+  const held = settings.stock[material] ?? 0;
+  const buy = owned ? 0 : infusionCost(timing, held, null, null, charge).missing;
   const value = tries * charge + amount * price;
   const total = tries * charge + (buy > 0 ? buy * price : 0);
+  const known = drawsLines(p) && p.gear.find(g => g.id === row.index)?.effects?.length;
   return {
     value: Number.isFinite(value) ? Math.round(value) : null,
     gold: Number.isFinite(total) ? Math.round(total) : null,
     remaining: { ...settings.stock, [material]: owned ? held : Math.max(0, held - (amount - buy)) },
-    detail: "평균 " + tries.toFixed(1) + "회 · " + material + " " + Math.round(amount) + "개" +
-      (held && !owned ? " (구매 " + Math.round(buy) + "개)" : "") + " · 위상 기본 효과만 반영"
-  };
-}
-
-/** Rolls all three lines again until they are good enough. The phase and what it gains on the way stay out of it. */
-function optionCost(p: Profile, row: Upgrade, market: Market, owned: boolean, settings: Refining): Quote {
-  const special = isRelic(row.index), material = cores[Number(special)], charge = special ? 3000 : fee;
-  const { phase, stages } = optionsOf(p, row.index)!, goal = stages[row.to - 1];
-  const timing = infusionTime(phase, phase, 0, goal.chance), price = settings.prices[material] ?? market.prices[material];
-  const held = settings.stock[material] ?? 0, amount = timing.tries * coresPerTry;
-  const buy = owned ? 0 : infusionCost(timing, held, null, null, charge).missing;
-  const value = timing.tries * charge + amount * price, total = timing.tries * charge + (buy > 0 ? buy * price : 0);
-  return {
-    value: Number.isFinite(value) ? Math.round(value) : null,
-    gold: Number.isFinite(total) ? Math.round(total) : null,
-    remaining: { ...settings.stock, [material]: owned ? held : Math.max(0, held - (amount - buy)) },
-    detail: (goal.lines ? optionLabel(goal) + "만큼 좋은 옵션이" : "지금보다 좋은 옵션이") + " 나올 때까지 평균 " + timing.tries.toFixed(1) + "회 · " +
-      material + " " + Math.round(amount).toLocaleString("ko-KR") + "개" + (held && !owned ? " (구매 " + Math.round(buy).toLocaleString("ko-KR") + "개)" : "") + " · 변성 제외"
+    detail: "평균 " + tries.toFixed(1) + "회 · " + material + " " + Math.round(amount).toLocaleString("ko-KR") + "개" +
+      (held && !owned ? " (구매 " + Math.round(buy).toLocaleString("ko-KR") + "개)" : "") +
+      (goal ? " · " + linesText(goal.lines) + "만큼 좋은 옵션이 나오면 저장" : known ? " · 저장 옵션 유지" : " · 위상 기본 효과만 반영")
   };
 }
 
@@ -82,7 +64,6 @@ export function quote(p: Profile, market: Market, row: Upgrade, owned: boolean,
         detail: "고대 " + polishGroup(row.index) + " 조율석 평균 " + stones.toFixed(1) + "개 · " + lines.map(x => x.line + "번째 줄").join(", ") + " 효과를 지금보다 좋은 것으로 변환"
       };
     }
-    case "option": return optionCost(p, row, market, owned, settings);
     case "slot": return { gold: null, detail: "각인 비법서와 실링 소모 · " + steps + "단계 확정 성장" };
     case "core": {
       const core = p.combat?.arkGrid?.cores?.[row.index];
@@ -111,12 +92,7 @@ export function quote(p: Profile, market: Market, row: Upgrade, owned: boolean,
         detail: "아바타 주스탯 +" + row.from + "% → +" + row.to + "% (부위별 최대 2%, 합계 최대 8%)"
       };
     }
-    case "phase": {
-      const cost=phaseCost(row,market,owned,settings);
-      if ((p.role==="dealer" || scoreModel(p)) && p.gear.find(g=>g.id===row.index)?.effects?.length)
-        cost.detail=cost.detail.replace("위상 기본 효과만 반영","저장 옵션 유지");
-      return cost;
-    }
+    case "phase": return phaseCost(p, row, market, owned, settings);
     case "refine": {
       const refinement = computed ?? bestCosts(row, market, owned, settings).at(-1)!;
       return { gold: refinement.gold, value: refinement.value, detail: refinement.detail, refinement, remaining: refinement.remaining };
@@ -150,11 +126,12 @@ export function evaluate(p: Profile, market: Market, row: Upgrade, owned: boolea
 
 export type Comparison = ReturnType<typeof evaluate>;
 
+export const stagesOf = ({ min, max, stages }: Upgrade) => stages ?? Array.from({ length: max - min + 1 }, (_, i) => min + i);
+
 export function allTargets(p: Profile, market: Market, base: Upgrade, owned: boolean,
   prices: Record<string, number | undefined> = {}, settings: Refining = initialRefining, reuse = false) {
   const costs = base.kind === "refine" ? bestCosts({...base, to:base.max}, market, owned, settings) : null;
-  return Array.from({ length: base.max - base.min + 1 }, (_, i) => {
-    const to = base.min + i;
+  return stagesOf(base).map((to, i) => {
     return evaluate(p, market, { ...base, to }, owned, prices[base.id + ":" + to], settings, reuse, costs?.[i]);
   });
 }

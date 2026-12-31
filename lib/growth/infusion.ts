@@ -85,9 +85,12 @@ export function phaseStep(stage: number, xp = 0) {
   return { jump, needed, limit: Math.ceil((needed - Math.min(Math.max(0, xp), needed - 1)) / exp) };
 }
 
+const distributions = new Map<string, number[]>();
 // Distribution of rolls needed for all remaining phases. On the final
 // attempt at each phase the experience cap guarantees success.
 function phaseDistribution(from: number, to: number, xp: number) {
+  const key = from + ":" + to, known = xp ? undefined : distributions.get(key);
+  if (known) return known;
   let dist = [1];
   for (let stage = from; stage < to; stage++) {
     const { jump, limit } = phaseStep(stage, stage === from ? xp : 0);
@@ -100,7 +103,20 @@ function phaseDistribution(from: number, to: number, xp: number) {
     }
     dist = next;
   }
+  if (!xp) distributions.set(key, dist);
   return dist;
+}
+
+/** The infusions it takes on average to reach a phase and to have drawn lines of that chance on the way. Without a chance the phase alone counts. */
+export function jointTries(from: number, to: number, chance?: number) {
+  const dist = phaseDistribution(from, to, 0);
+  let left = 1, fail = chance === undefined ? 0 : 1, tries = 0;
+  for (const weight of dist) {
+    left = Math.max(0, left - weight);
+    tries += fail + left * (1 - fail);
+    if (chance !== undefined) fail *= 1 - chance;
+  }
+  return chance === undefined ? tries : tries + fail / chance;
 }
 
 export const coresPerTry = 10;

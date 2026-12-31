@@ -2,18 +2,18 @@ import { useMemo, useState } from "react";
 import { scoreModel } from "@/lib/growth/projection";
 import { coreSteps } from "@/lib/growth/dealer";
 import { type Collected, isProgress, Kind, Snapshot } from "@/lib/growth/types";
-import { allTargets, Comparison } from "@/lib/growth/cost";
-import { optionLabel, optionsOf } from "@/lib/growth/options";
+import { allTargets, Comparison, evaluate } from "@/lib/growth/cost";
+import { infusionGoal, linesText } from "@/lib/growth/options";
 import { lastPolish, polishAt } from "@/lib/growth/polish-stages";
 import { candidates } from "@/lib/growth/power";
 import { powerPlanner, suggest, total } from "@/lib/growth/plan";
 import { allocate, finiteStock, planStock } from "@/lib/growth/resource-plan";
-import { comparisonRows, openingStage, stageChanges, withStages, type Span, type StageMode } from "@/lib/growth/stages";
+import { comparisonRows, infusionStage, infusionTo, leadsTo, openingStage, stageChanges, withStages, type Span, type StageMode } from "@/lib/growth/stages";
 import { groupGems, sameGems, type Line } from "@/lib/growth/gem-groups";
 import type { Refining } from "@/lib/growth/refine";
 import type { Prices } from "@/lib/growth/grid-compare";
 import { gridId } from "@/lib/growth/grid-gems";
-import { nextStop } from "@/lib/growth/route";
+import { nextStop, stagesTo } from "@/lib/growth/route";
 import { keepLast, share, type Work } from "@/lib/growth/work";
 import { belowCurrent, type Goal, initialGoal } from "./goal";
 
@@ -21,7 +21,7 @@ export type Sort = "gain" | "gold" | "efficiency";
 export type Filter = "all" | "gold" | "progress";
 export const shortKind: Record<Kind, string> = {
   polish: "연마", slot: "각인 슬롯", core: "아크 그리드", avatar: "아바타",
-  refine: "재련", phase: "마력 주입", option: "주입 옵션", tune: "연마 옵션", book: "유각", gem: "보석"
+  refine: "재련", phase: "마력 주입", tune: "연마 옵션", book: "유각", gem: "보석"
 };
 /** Names for a reader who has not met the short ones. */
 export const plainKind: Record<Kind, string> = { ...shortKind, book: "각인서" };
@@ -35,13 +35,24 @@ export function formatStage(p: Snapshot["profile"], row: Pick<Comparison, "kind"
     if (p.avatarSlots?.length === 4) return stage === 0 ? "없음" : stage === 1 ? "영웅 1%" : "전설 2%";
     return "+" + stage + "%";
   }
-  if (row.kind === "option") return stage === 0 ? "지금" : optionLabel(optionsOf(p, row.index)!.stages[stage - 1]);
+  if (row.kind === "phase") {
+    const { phase, goal } = infusionGoal(p, row.index, stage);
+    return phase + (goal ? " · " + linesText(goal.lines) : "");
+  }
   if (row.kind === "tune") return stage === 0 ? "지금" : stage + "줄";
   if (row.kind === "polish" && stage > lastPolish) {
     const { grade, polish } = polishAt(p.gear.find(g => g.id === row.index)!, stage);
     return grade + " " + polish;
   }
   return String(stage);
+}
+
+/** What a row changes, from the stage before it to its own. An infusion raises the phase, asks for better lines, or both. */
+export function formatStretch(p: Snapshot["profile"], row: Comparison) {
+  if (row.kind !== "phase") return formatStage(p, row, row.from) + " → " + formatStage(p, row, row.to);
+  const from = infusionGoal(p, row.index, row.from), { phase, goal } = infusionGoal(p, row.index, row.to);
+  return [...from.phase === phase ? [] : ["위상 " + from.phase + " → " + phase],
+    ...goal && goal !== from.goal ? ["옵션 " + linesText(goal.lines)] : []].join(" · ");
 }
 
 export type DashboardProps = {
@@ -64,6 +75,16 @@ const priceAll = keepLast(function* (p: Snapshot["profile"], market: Snapshot["m
   }
   return groups;
 });
+/** Stages the reader put together in a popup, which are not among those the plan chooses from. */
+const priceOwn = keepLast(function* (p: Snapshot["profile"], market: Snapshot["market"], groups: Comparison[][], own: string[], owned: boolean,
+  prices: Record<string, number | undefined>, settings: Refining): Work<Comparison[]> {
+  return own.map(key => {
+    const [id, to] = key.split(":"), [base] = groups.find(g => g[0].id === id)!;
+    return evaluate(p, market, { ...base, to: Number(to) }, owned, prices[key], settings);
+  });
+});
+const ownStages = (groups: Comparison[][], picks: Picks) => groups.flatMap(g => g[0].kind === "phase" && picks[g[0].id] !== undefined &&
+  !g.some(r => r.to === picks[r.id]) ? [g[0].id + ":" + picks[g[0].id]] : []);
 const planAll = keepLast(planStock);
 const pinnedRows = (paths: Comparison[], pinned: Picks, swap?: Comparison) => paths.filter(r => pinned[r.id] === r.to).concat(swap ? [swap] : []);
 const openRows = (paths: Comparison[], excluded: string[], swap?: Comparison) => paths.filter(r => !excluded.includes(r.id) &&
@@ -114,7 +135,8 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   const inverse = optimizing && target !== null;
 
   const groups = useMemo(() => priceAll.now(p, market, owned, prices, settings, reuse, replaceBound), [p, market, owned, prices, settings, reuse, replaceBound]);
-  const paths = useMemo(() => groups.flat(), [groups]);
+  const own = useMemo(() => priceOwn.now(p, market, groups, ownStages(groups, pinned), owned, prices, settings), [p, market, groups, pinned, owned, prices, settings]);
+  const paths = useMemo(() => [...groups.flat(), ...own], [groups, own]);
   const manual = useMemo(() => pinnedRows(paths, pinned, swap), [paths, pinned, swap]);
   const eligible = useMemo(() => openRows(paths, excluded, swap), [paths, excluded, swap]);
   // Made when it is first asked for: by a target, or by the bar when it is taken hold of.
@@ -131,7 +153,8 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     [p,market,eligible,manual,settings,owned,limit,aimed,optimizing]);
   /** Makes the answers for other materials ahead of showing them, in parts. The two above then find them ready. */
   function* recalculate(next: Refining): Work<void> {
-    const paths = (yield* share(priceAll.inParts(p, market, owned, prices, next, reuse, replaceBound), 0, .1)).flat();
+    const groups = yield* share(priceAll.inParts(p, market, owned, prices, next, reuse, replaceBound), 0, .1);
+    const paths = [...groups.flat(), ...yield* priceOwn.inParts(p, market, groups, ownStages(groups, pinned), owned, prices, next)];
     if (!finiteStock(next, owned)) return;
     const manual = pinnedRows(paths, pinned, swap), eligible = openRows(paths, excluded, swap);
     const aimed = within(target, inverse ? powerPlanner(p, eligible, manual) : null);
@@ -151,7 +174,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     ? allocate(p, market, adjusted, owned, settings) : recommendationStock, [p, market, adjusted, owned, settings, customized, recommendationStock]);
   const chosen = allocation?.rows ?? adjusted;
   const selected = useMemo(() => new Map(chosen.map(row => [row.id, row.to])), [chosen]);
-  const rows = comparisonRows(groups, mode, targets);
+  const rows = comparisonRows(groups, mode, targets, own);
   const coreRows = rows.filter(r=>r.kind==="core");
   const plan = total(p, chosen);
   // How far gold alone gets when it cannot reach the target. The plan goes that far.
@@ -203,6 +226,13 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     const before = stock?.before[row.id];
     return before ? allTargets(p, market, row, owned, prices, before, reuse) : paths.filter(r => r.id === row.id);
   }
+  /** The way to a planned row, stage by stage. An infusion asks for the wanted lines from its first phase on. */
+  function wayTo(row: Comparison) {
+    if (row.kind !== "phase") return stagesTo(pathsOf(row), row);
+    const { phase, rank } = infusionStage(row.to), first = infusionStage(row.from).phase + 1;
+    const before = Array.from({ length: Math.max(0, phase - first) }, (_, i) => infusionTo(first + i, rank));
+    return stagesTo(before.map(to => evaluate(p, market, { ...row, to }, owned, prices[row.id + ":" + to], allocation?.before[row.id] ?? settings)), row);
+  }
   const editingPaths = editingBase ? pathsOf(editingBase, editStock) : [];
   const editingRow = openingStage(editingPaths, editSpan) ?? editingBase;
   const bound = p.gems.filter(g=>g.source==="character");
@@ -215,6 +245,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   function stageLabel(r: Comparison, stage: number) {
     return formatStage(p, r, stage);
   }
+  const stretch = (r: Comparison) => formatStretch(p, r);
   function changeGoal(next: Goal) {
     setGoal(next);
     setPlanFirst(true);
@@ -260,7 +291,7 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   /** The stage a line reaches in the plan when that is past the one it shows. */
   function plannedPast(line: Line) {
     const to = Math.max(0, ...pickedOf(line).map(r => selected.get(r.id)!));
-    return to > line.row.to ? to : undefined;
+    return leadsTo(line.row.kind, line.row.to, to) ? to : undefined;
   }
 
   function aim(line: Line, to: number) {
@@ -294,8 +325,8 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
     budget, limit, target, optimizing, inverse, groups, manual, eligible, recommended, customized, allocation,
     chosen, selected, rows, coreRows, plan, unreachable, furthest, unpriced, changes, changeCount, previewStock, preview,
     previewTotal, list, lines, gemLines, chosenLines, stageModes, modeIdx, gridVisible, editingRow,
-    editSettings, editingPaths, editSpan, bound, free, shared, category, stageLabel, changeGoal, resetStages, edit, pin,
-    toggle, pickedOf, plannedPast, pathsOf, aim, applyPath, setPrice, reveal, data, settings, update, recalculate, compare, showPolish, showGrid,
+    editSettings, editingPaths, editSpan, bound, free, shared, category, stageLabel, stretch, changeGoal, resetStages, edit, pin,
+    toggle, pickedOf, plannedPast, pathsOf, wayTo, aim, applyPath, setPrice, reveal, data, settings, update, recalculate, compare, showPolish, showGrid,
     tab, checking, collection, next
   };
 }

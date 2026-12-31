@@ -9,7 +9,7 @@ export const slots: Record<number, string> = {
 
 export const categories = {
   polish: "장비 연마", slot: "각인 슬롯", core: "아크 그리드", avatar: "아바타",
-  refine: "슬롯 재련", phase: "마력 주입", option: "주입 옵션", tune: "연마 옵션", book: "유물 각인서", gem: "스킬 보석"
+  refine: "슬롯 재련", phase: "마력 주입", tune: "연마 옵션", book: "유물 각인서", gem: "스킬 보석"
 };
 export type Kind = keyof typeof categories;
 export type Role = "dealer" | "support";
@@ -125,6 +125,8 @@ export type Upgrade = {
   from: number;
   min: number;
   max: number;
+  /** Its stages, when they are not simply every number from min to max. */
+  stages?: number[];
   to: number;
 };
 export type Quote = {

@@ -1,37 +1,48 @@
-/* ---------- Infusion opened: phases, the twelve goals for the lines, what a line is worth ---------- */
-.dialog { --room: calc(94dvh - 170px); }
-.dialog[data-single] { grid-template-columns: minmax(0, 1fr); }
-.panel { display: flex; flex-direction: column; gap: clamp(10px, 1.8dvh, 18px); min-width: 0; font-variant-numeric: tabular-nums; }
-.panel h3 { margin: 0 0 6px; font-size: .9375rem; }
-.panel :is(h3, td) small { font-size: .8125rem; font-weight: 500; color: var(--dim); }
-.panel p { margin: 6px 0 0; font-size: .8125rem; line-height: 1.5; color: var(--dim); }
-.panel p b { color: var(--ink); }
-.panel .detail { margin: 0; color: var(--ink); }
-.panel table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.panel :is(th, td) { border: 1px solid var(--line); font-weight: 500; }
-.panel thead th { height: 28px; background: var(--soft); font-size: .8125rem; color: var(--dim); }
-.panel :is(thead th:first-child, tbody th) { width: 22%; padding: 0 12px; text-align: left; }
-.panel tbody th { background: var(--soft); color: var(--ink); font-size: .8125rem; font-weight: 650; }
+/* ---------- Infusion opened: the lines wanted, and how far the phase goes with them ---------- */
+.dialog.dialog { --room: calc(94dvh - 260px); grid-template: auto 1fr auto auto / minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px 28px; font-variant-numeric: tabular-nums; }
+/* Both sides share their rows, so the table and the list end on one line. */
+.dialog > section { grid-row: 1 / span 3; display: grid; grid-template-rows: subgrid; min-width: 0; }
+.dialog h3 { margin: 0; font-size: .9375rem; }
+.dialog h3 small { margin-left: 4px; font-size: .8125rem; font-weight: 500; color: var(--dim); }
+.dialog p { margin: 0; font-size: .8125rem; line-height: 1.6; color: var(--dim); }
+.dialog p b { color: var(--ink); }
 
-.goals td { padding: 0; height: clamp(42px, 7dvh, 54px); }
-.panel .goals td button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 100%; height: 100%; padding: 0; border-radius: 0; color: var(--ink); font-size: .8125rem; font-weight: 500; line-height: 1.25; }
-.panel button b { font-size: .9375rem; color: var(--mint); }
-.panel button[aria-pressed=true] { background: var(--blue); box-shadow: inset 0 0 0 2px var(--solid); }
-.passed { display: flex; align-items: center; justify-content: center; gap: 4px; height: 100%; font-size: .8125rem; color: var(--dim); background: color-mix(in srgb, var(--soft) 60%, transparent); }
-.panel .better { display: flex; justify-content: flex-start; gap: 14px; width: 100%; height: 36px; margin-top: 8px; padding: 0 12px; border: 1px solid var(--line); color: var(--ink); font-size: .8125rem; font-weight: 500; }
-.better > span:first-child { font-weight: 650; }
-.better > b { margin-left: auto; }
+.slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.slots > * { display: flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: var(--radius); font-size: .875rem; }
+.slots > span { border: 1px dashed var(--border); color: var(--dim); }
+.dialog .slots button { padding: 0 10px; border: 1px solid var(--solid); background: var(--blue); color: var(--ink); font-weight: 650; white-space: nowrap; }
+.slots svg { flex: none; color: var(--dim); }
 
-.worth td { height: clamp(22px, 3.6dvh, 28px); text-align: center; font-size: .8125rem; }
-.worth [data-worn], .worn { background: color-mix(in srgb, var(--solid) 24%, transparent); }
-.worth td[data-worn] { font-weight: 700; }
-.worn { display: inline-block; width: 12px; height: 12px; margin-right: 3px; border: 1px solid var(--line); vertical-align: -2px; }
+/* The table takes the height that the slots leave over. */
+.choice { display: grid; grid-template-rows: auto 1fr; gap: 10px; min-height: 0; }
+.wanted table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.wanted :is(th, td) { border: 1px solid var(--line); font-weight: 500; }
+.wanted thead th { height: 32px; background: var(--soft); font-size: .8125rem; color: var(--dim); }
+.wanted :is(thead th:first-child, tbody th) { width: 23%; padding: 0 12px; text-align: left; }
+.wanted tbody th { background: var(--soft); font-size: .8125rem; font-weight: 650; }
+.wanted td { height: clamp(38px, 6.6dvh, 58px); padding: 0; }
+.dialog .wanted td button { width: 100%; height: 100%; padding: 0; gap: 3px; border-radius: 0; color: var(--ink); font-size: .9375rem; font-weight: 500; }
+.wanted td small { font-size: .8125rem; font-weight: 700; }
+.wanted td[data-worn], .worn { background: color-mix(in srgb, var(--dim) 22%, transparent); }
+.dialog .wanted td button[aria-pressed=true] { background: var(--blue); box-shadow: inset 0 0 0 2px var(--solid); font-weight: 750; }
+@media (hover: hover) { .dialog .wanted td button:hover:not([aria-pressed=true]) { background: color-mix(in srgb, var(--solid) 16%, transparent); } }
+.worn { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border: 1px solid var(--line); vertical-align: -2px; }
+
+.dialog .phases.phases { display: grid; grid-auto-rows: minmax(var(--row), 1fr); }
+.dialog .phases.phases > * { height: auto; grid-template-columns: 1.1fr .9fr 1fr 1fr; font-size: .875rem; }
+.dialog .phases.phases > div { font-size: .8125rem; }
+.dialog .phases.phases button:disabled { color: var(--dim); opacity: 1; }
 
 @media (max-width: 860px) {
-  .panel :is(thead th:first-child, tbody th) { width: 24%; padding: 0 6px; font-size: .75rem; }
-  .panel thead th { font-size: .75rem; }
-  .panel .goals td button, .passed { font-size: .75rem; }
-  .passed { padding: 0 2px; text-align: center; }
-  .passed svg { display: none; }
-  .panel .better { gap: 8px; padding: 0 8px; }
+  .dialog.dialog { display: flex; flex-direction: column; gap: 20px; }
+  .dialog > section { display: flex; flex-direction: column; gap: 8px; }
+  .slots > * { font-size: .75rem; }
+  .dialog .slots button { padding: 0 4px; gap: 3px; white-space: normal; line-height: 1.2; }
+  .wanted :is(thead th:first-child, tbody th) { width: 25%; padding: 0 6px; font-size: .75rem; }
+  .wanted td { height: 40px; }
+  .dialog .wanted td button { font-size: .8125rem; }
+  .dialog .phases.phases { max-height: none; }
+  .dialog .phases.phases > * { font-size: .8125rem; }
+  /* A long name such as 위상 2 + 옵션 담기 gets a line of its own. */
+  .dialog form button:last-child { flex: 1 0 100%; white-space: nowrap; }
 }

@@ -3,8 +3,7 @@ import type { Kind, Quote, Upgrade } from "@/lib/growth/types";
 /** What each kind of upgrade is, in the tooltip of its button. */
 export const words: Record<Kind, string> = {
   refine: "장비 단계를 올립니다. 실패할 수 있어 평균 비용으로 보여 줍니다.",
-  phase: "마력핵으로 장신구·팔찌·인장·성물의 위상을 올립니다.",
-  option: "마력핵으로 옵션 세 줄을 다시 뽑습니다. 원하는 만큼 나올 때까지의 평균 비용입니다.",
+  phase: "마력핵으로 장신구·팔찌·인장·성물의 위상을 올리고, 그동안 나오는 옵션 중 좋은 것을 저장합니다.",
   gem: "스킬에 끼운 보석의 레벨을 올립니다. 사거나 낮은 보석을 합쳐 만듭니다.",
   book: "각인서 5권을 읽을 때마다 1단계 오릅니다.",
   avatar: "부위마다 힘·민첩·지능이 영웅은 1%, 전설은 2% 오릅니다.",
@@ -14,7 +13,7 @@ export const words: Record<Kind, string> = {
   tune: "조율석으로 고대 장비의 연마 효과를 바꿉니다. 조율석은 골드로 살 수 없습니다."
 };
 /** Gold upgrades first, then the ones that need materials. */
-export const kindOrder: Kind[] = ["refine", "phase", "option", "gem", "book", "avatar", "core", "slot", "polish", "tune"];
+export const kindOrder: Kind[] = ["refine", "phase", "gem", "book", "avatar", "core", "slot", "polish", "tune"];
 
 /** Gold in the short form players say. */
 export function shortGold(n: number) {

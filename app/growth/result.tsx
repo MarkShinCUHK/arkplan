@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, PackageOpen, Pencil, RotateCcw } from "lucide-react";
-import { bestValue, openRaids, planRoute, stagesAhead, stagesTo, type RouteStep } from "@/lib/growth/route";
+import { bestValue, openRaids, planRoute, stagesAhead, type RouteStep } from "@/lib/growth/route";
 import { Comparisons, GemsView, GridView } from "./dashboard-parts";
 import { PowerSteps, type Goal } from "./goal";
 import { Count, Gauge } from "./gauge";
@@ -139,8 +139,8 @@ export function Result(props: DashboardProps) {
   const diff = before && !d.customized && before.goal === goal && before.settings === settings && before.prices === prices &&
     !plan.missing && !d.unreachable && d.inverse && plan.power >= d.target! ? Math.round(plan.gold - before.gold) : null;
   const { chosen, chosenLines, allocation, groups } = d;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- pathsOf reads only groups, the prices behind them and the allocation
-  const steps = useMemo(() => planRoute(p, chosenLines, !!allocation, row => stagesTo(source.pathsOf(row), row)), [p, chosenLines, allocation, groups]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- wayTo reads only groups, the prices behind them and the allocation
+  const steps = useMemo(() => planRoute(p, chosenLines, !!allocation, source.wayTo), [p, chosenLines, allocation, groups]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the same as above
   const ahead = useMemo(() => stagesAhead(p, groups.filter(g => !(g[0].kind === "core" && p.grid?.cores.length)).map(g => source.selected.has(g[0].id) ? source.pathsOf(g[0]) : g), chosen), [p, groups, chosen, allocation]);
   return <div className={s.view} data-fill={tab === "main" && !board.table || undefined} data-arriving={arriving || undefined}>

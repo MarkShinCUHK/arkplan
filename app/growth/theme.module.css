@@ -59,7 +59,7 @@
 .kind[data-kind=core] { background: var(--k-core); }
 .kind[data-kind=avatar] { background: var(--k-avatar); }
 .kind[data-kind=refine] { background: var(--k-refine); }
-.kind:is([data-kind=phase], [data-kind=option]) { background: var(--k-phase); }
+.kind[data-kind=phase] { background: var(--k-phase); }
 .kind[data-kind=book] { background: var(--k-book); }
 .kind[data-kind=gem] { background: var(--k-gem); }
 

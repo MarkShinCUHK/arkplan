@@ -34,9 +34,9 @@
 /* Only the avatar grades are longer than two numbers, and their names are short. */
 .row[data-kind=avatar] { --cat: var(--k-avatar); --stage: 66px; }
 .row[data-kind=refine] { --cat: var(--k-refine); }
-.row:is([data-kind=phase], [data-kind=option]) { --cat: var(--k-phase); }
-/* A goal for the lines and the stage of the next grade are words, not two numbers. */
-.row[data-kind=option] { --stage: 52px; }
+.row[data-kind=phase] { --cat: var(--k-phase); }
+/* The grades of the lines and the stage of the next grade are words, not two numbers. */
+.row[data-drawn] { --stage: 58px; }
 .row[data-wide] { --stage: 66px; }
 .row[data-kind=book] { --cat: var(--k-book); }
 .row[data-kind=gem] { --cat: var(--k-gem); }

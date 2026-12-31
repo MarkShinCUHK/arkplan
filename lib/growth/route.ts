@@ -2,7 +2,7 @@ import type { Comparison } from "./cost";
 import { isBound, type Line } from "./gem-groups";
 import { powerPlanner, total } from "./plan";
 import { estimate } from "./power";
-import { atOnce } from "./stages";
+import { atOnce, infusionStage, leadsTo } from "./stages";
 import { difficulties, entries, raids, rewardSteps, type Threshold } from "./thresholds";
 import { isProgress, type Profile } from "./types";
 
@@ -26,21 +26,23 @@ export function bestValue(lines: Line[]) {
 }
 
 /** The stages on the way to a planned row, each counted from where the character is now. The row itself is the last.
- * An avatar is bought at the grade wanted, not grade after grade, and lines are drawn until they are as good as wanted. A stage that costs no less than a later one is skipped. */
+ * An avatar is bought at the grade wanted, not grade after grade. A stage that costs no less than a later one is skipped. */
 export function stagesTo(group: Comparison[], row: Comparison) {
   if (atOnce(row.kind) || row.gridSwap) return [row];
   const stages = [row], every = isProgress(row.kind) || row.gold === null;
-  for (const r of group.filter(r => r.to < row.to).sort((a, b) => b.to - a.to)) {
+  for (const r of group.filter(r => leadsTo(r.kind, r.to, row.to)).sort((a, b) => b.to - a.to)) {
     if (every || r.gold !== null && r.gold < stages[0].gold!) stages.unshift(r);
   }
   return stages;
 }
 
-/** Goals for the lines of an infusion that are worth telling apart: each takes at least three times the gold of the one before. */
-function apart(goals: Comparison[], gold: number) {
-  return goals.filter(r => {
-    if (r.gold! < 3 * gold) return false;
-    gold = r.gold!;
+/** Stages of an infusion that are worth telling apart: the next phase, or lines that take three times the gold. */
+function apart(stages: Comparison[], at?: Comparison) {
+  let phase = infusionStage(at?.to ?? stages[0]?.from ?? 0).phase, gold = at?.gold ?? 0;
+  return stages.filter(r => {
+    const next = infusionStage(r.to).phase;
+    if (next === phase && r.gold! < 3 * gold || at && !leadsTo(r.kind, at.to, r.to)) return false;
+    phase = next; gold = r.gold!;
     return true;
   });
 }
@@ -58,8 +60,8 @@ export function stagesAhead(p: Profile, groups: Comparison[][], chosen: Comparis
     const others = at ? chosen.filter(r => r !== at) : chosen;
     const rows: Comparison[] = [];
     let last = at, power = estimate(p, chosen).power;
-    for (const r of kind === "avatar" ? priced.slice(0, 1) : kind === "option" ? apart(priced, at?.gold ?? 0) : stagesTo(priced, priced.at(-1)!)) {
-      if (at && r.to <= at.to) continue;
+    for (const r of kind === "avatar" ? priced.slice(0, 1) : kind === "phase" ? apart(stagesTo(priced, priced.at(-1)!), at) : stagesTo(priced, priced.at(-1)!)) {
+      if (at && !leadsTo(kind, at.to, r.to)) continue;
       const after = estimate(p, [...others, r]).power, gain = Math.round((after - power) * 100) / 100;
       const gold = r.gold! - (last?.gold ?? 0), value = r.value! - (last?.value ?? 0);
       if (gain <= 0 || gold < 0 || value < 0) continue;

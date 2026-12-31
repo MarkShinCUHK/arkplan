@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { allTargets, evaluate } from "../lib/growth/cost";
 import { infusionPower } from "../lib/growth/effect-power";
-import { gradeRates, typeRates } from "../lib/growth/infusion";
+import { gradeRates, infusionTime, jointTries, typeRates } from "../lib/growth/infusion";
 import { normalizeMarket } from "../lib/growth/market";
-import { optionsOf, rarest } from "../lib/growth/options";
+import { gradesText, linesText, optionsOf, rarest } from "../lib/growth/options";
 import { bestValue, stagesAhead, stagesTo } from "../lib/growth/route";
 import { polishAt, polishEnd, polishItems } from "../lib/growth/polish-stages";
 import { polishOdds } from "../lib/growth/polish";
-import { candidates, estimate } from "../lib/growth/power";
+import { candidates } from "../lib/growth/power";
 import { initialRefining } from "../lib/growth/refine";
+import { infusionStage, infusionTo, leadsTo } from "../lib/growth/stages";
 import { tunedLines } from "../lib/growth/tune";
 import { support } from "./support-profile";
 
@@ -18,61 +19,115 @@ const market = { ...normalizeMarket(), prices: { "장신구 마력핵": 300, "�
 const priced = (p: ReturnType<typeof support>, id: string, settings = initialRefining) =>
   allTargets(p, market, candidates(p).find(r => r.id === id)!, false, {}, settings);
 
-test("목표마다 확률과 평균 상승은 세 줄의 모든 순서를 직접 센 값과 같다", () => {
-  const p = support(), { goals, worth, now, stages } = optionsOf(p, 35)!;
-  const lines = typeRates.flatMap((t, kind) => gradeRates.map((g, grade) => ({ chance: t * g, value: worth[kind]?.[grade] ?? 0 })));
-  const seen = [...goals.flat(), ...stages].map(goal => ({ goal, chance: 0, sum: 0 }));
-  for (const a of lines) for (const b of lines) for (const c of lines) {
-    const value = a.value + b.value + c.value, chance = a.chance * b.chance * c.chance;
-    for (const x of seen) if (value >= x.goal.least - 1e-6) { x.chance += chance; x.sum += chance * value; }
+const each = typeRates.flatMap((t, kind) => gradeRates.map((g, grade) => ({ kind, grade, chance: t * g })));
+const line = (kind: number, grade: number) => ({ kind, grade });
+const rowsOf = (p: ReturnType<typeof support>, id: number, tos: number[], settings = initialRefining) => {
+  const base = candidates(p).find(r => r.id === "phase-" + id)!;
+  return tos.map(to => evaluate(p, market, { ...base, to }, false, undefined, settings));
+};
+
+test("고른 줄마다 확률과 평균은 세 줄의 모든 순서를 직접 센 값과 같다", () => {
+  const p = support(), { goalOf, rankOf, worth } = optionsOf(p, 26)!;
+  const value = (x: { kind: number; grade: number }) => worth[x.kind]?.[x.grade] ?? 0;
+  // 위력 상 + 피해 최상, 피해 상 2줄 + 힘민지 하, 위력 최상 3줄
+  const wanted = [[line(0, 3), line(1, 4)], [line(1, 3), line(1, 3), line(3, 1)], [line(0, 4), line(0, 4), line(0, 4)]];
+  const seen = wanted.map(lines => ({ goal: goalOf(rankOf(lines)), least: lines.reduce((n, x) => n + value(x), 0), chance: 0, sum: 0 }));
+  for (const a of each) for (const b of each) for (const c of each) {
+    const sum = value(a) + value(b) + value(c), chance = a.chance * b.chance * c.chance;
+    for (const x of seen) if (sum >= x.least - 1e-6) { x.chance += chance; x.sum += chance * sum; }
   }
-  for (const { goal, chance, sum } of seen) {
+  seen.forEach(({ goal, least, chance, sum }, i) => {
+    assert.deepEqual([...goal.lines].sort((a, b) => a.kind - b.kind), wanted[i]);
+    near(goal.least, least, 1e-6);
     near(goal.chance, chance, 1e-12);
     near(goal.mean, sum / chance, 1e-6);
     // The average lines are worth what the average roll is.
     near(goal.mix.reduce((n, grades, kind) => n + grades.reduce((m, x, grade) => m + x * worth[kind][grade], 0), 0), goal.mean, 1e-6);
+  });
+});
+
+test("줄을 누른 순서는 상관없고, 지금 옵션보다 좋지 않으면 목표가 되지 않는다", () => {
+  const p = support(), { rankOf, now, worth, goalOf } = optionsOf(p, 35)!;
+  assert.equal(rankOf([line(0, 4), line(1, 3), line(2, 1)]), rankOf([line(2, 1), line(0, 4), line(1, 3)]));
+  assert.ok(rankOf([line(0, 4), line(1, 3), line(2, 1)]) > 0);
+  assert.ok(worth[1][1] < now);
+  assert.equal(rankOf([line(1, 1)]), 0);
+  assert.equal(rankOf(p.gear.find(g => g.id === 35)!.effects!), 0);
+  assert.equal(rankOf([]), 0);
+  // A higher number never asks for less.
+  const ranks = [[line(0, 4)], [line(0, 4), line(1, 3)], [line(0, 4), line(0, 4)]].map(rankOf).filter(Boolean);
+  ranks.slice(1).forEach((r, i) => { assert.ok(r > ranks[i]); assert.ok(goalOf(r).chance < goalOf(ranks[i]).chance); });
+});
+
+test("위상과 옵션을 함께 노리는 횟수는 둘 중 늦게 끝나는 쪽이라 따로 더한 것보다 적다", () => {
+  for (const [from, to, chance] of [[1, 5, 1 / 62], [0, 1, .2], [3, 3, .05], [5, 11, 1 / 3000], [0, 4, .01]]) {
+    near(jointTries(from, to, chance), infusionTime(from, to, 0, chance).tries, 1e-6);
+    near(jointTries(from, to), infusionTime(from, to, 0, 1, true).tries, 1e-6);
+    const both = jointTries(from, to, chance), phase = jointTries(from, to);
+    assert.ok(both >= Math.max(phase, 1 / chance) - 1e-9 && both <= phase + 1 / chance + 1e-9);
   }
-  assert.ok(now > 0);
+  const p = support(), { rankOf, goalOf } = optionsOf(p, 6)!, rank = rankOf([line(0, 4), line(1, 3)]);
+  const [phase, option, both] = rowsOf(p, 6, [infusionTo(8, 0), infusionTo(3, rank), infusionTo(8, rank)]);
+  near(option.gold!, 1 / goalOf(rank).chance * (1000 + 10 * 300), 1);
+  assert.ok(both.gold! > Math.max(phase.gold!, option.gold!) && both.gold! < phase.gold! + option.gold!);
+  // Three lines are worth more at phase 8 than at phase 3.
+  assert.ok(both.gain > phase.gain + option.gain + 1);
 });
 
-test("단계는 지금보다 좋은 것부터 드문 순이고, 이미 넘은 목표와 너무 드문 목표는 빠진다", () => {
-  const { goals, now, stages } = optionsOf(support(), 35)!;
-  assert.equal(stages[0].lines, 0);
-  stages.slice(1).forEach((x, i) => { assert.ok(x.chance < stages[i].chance); assert.ok(x.mean > stages[i].mean); });
-  for (const goal of goals.flat()) {
-    if (goal.least <= now) assert.equal(goal.stage, 0);
-    if (goal.stage) { assert.equal(stages[goal.stage - 1].chance, goal.chance); assert.ok(goal.chance >= 1 / rarest); }
-  }
-  assert.equal(goals[3][2].stage, 0);
+test("오르는 전투력은 고른 줄의 평균과 맞고, 옵션을 안 고르면 지금 옵션 그대로다", () => {
+  const p = support(), { rankOf, goalOf, now } = optionsOf(p, 6)!, rank = rankOf([line(0, 4), line(1, 2)]);
+  const [option, phase] = rowsOf(p, 6, [infusionTo(3, rank), 11]);
+  near(option.gain, goalOf(rank).mean - now, .1);
+  const gear = p.gear.find(g => g.id === 6)!;
+  near(phase.gain, infusionPower(p, 6)!({ phase: 11, effects: gear.effects! }), .02);
 });
 
-test("옵션의 상승량은 평균 상승과 맞고, 위상과 함께 담으면 오른 위상으로 계산한다", () => {
-  const p = support(), { now, stages } = optionsOf(p, 6)!, rows = priced(p, "option-6");
-  assert.equal(rows.length, stages.length);
-  rows.forEach((r, i) => near(r.gain, stages[i].mean - now, .1));
-  const option = rows.at(-1)!, phase = priced(p, "phase-6").at(-1)!;
-  // Three lines are worth more at phase 11 than at phase 3.
-  assert.ok(estimate(p, [option, phase]).gain > option.gain + phase.gain + 1);
-  const gear = p.gear.find(g => g.id === 6)!, power = infusionPower(p, 6)!;
-  near(estimate(p, [phase]).gain, power({ phase: 11, effects: gear.effects! }), .02);
-});
-
-test("옵션 비용은 평균 횟수만큼의 마력핵과 골드이고, 가진 마력핵은 먼저 쓴다", () => {
-  const p = support(), { stages } = optionsOf(p, 35)!, [row] = priced(p, "option-35");
-  const tries = 1 / stages[0].chance;
+test("가진 마력핵은 먼저 쓰고 누르는 골드는 그대로 든다", () => {
+  const p = support(), { rankOf, goalOf } = optionsOf(p, 35)!, rank = rankOf([line(0, 4), line(1, 3)]), to = infusionTo(6, rank);
+  const tries = 1 / goalOf(rank).chance, [row] = rowsOf(p, 35, [to]);
   near(row.gold!, tries * (3000 + 10 * 800), 1);
-  const held = priced(p, "option-35", { ...initialRefining, stock: { "보구 마력핵": 1e9 } })[0];
+  const [held] = rowsOf(p, 35, [to], { ...initialRefining, stock: { "보구 마력핵": 1e9 } });
   near(held.gold!, tries * 3000, 1);
   near(held.value!, row.value!, 1);
+  near(held.remaining!["보구 마력핵"], 1e9 - 10 * tries, 1);
 });
 
-test("옵션은 한 번에 고르는 목표라 계획에서 한 걸음이고, 순위에는 비용이 확 달라지는 것만 나온다", () => {
-  const p = support(), rows = priced(p, "option-7");
-  assert.deepEqual(stagesTo(rows, rows.at(-1)!), [rows.at(-1)]);
+test("계획이 고르는 단계는 위상을 하나씩 올리고, 옵션 기준은 낮아지지 않는다", () => {
+  const p = support();
+  for (const id of [6, 7, 26, 35, 37]) {
+    const { stages, goalOf } = optionsOf(p, id)!, rows = priced(p, "phase-" + id), from = p.gear.find(g => g.id === id)!.phase;
+    assert.deepEqual(rows.map(r => r.to), stages);
+    assert.equal(infusionStage(stages.at(-1)!).phase, 11);
+    let last = from;
+    rows.forEach((r, i) => {
+      assert.ok(leadsTo("phase", last, r.to));
+      assert.ok(infusionStage(r.to).phase - infusionStage(last).phase <= 1);
+      if (i) { assert.ok(r.gold! > rows[i - 1].gold!); assert.ok(r.gain > rows[i - 1].gain); }
+      const { rank } = infusionStage(r.to);
+      if (rank) assert.ok(goalOf(rank).chance >= 1 / rarest);
+      last = r.to;
+    });
+  }
+});
+
+test("순위에는 위상이 오르거나 비용이 확 달라지는 단계만 나오고, 직접 고른 단계 뒤로는 그보다 나은 것만 잇는다", () => {
+  const p = support(), rows = priced(p, "phase-7");
   const ahead = stagesAhead(p, [rows], []).map(l => l.row);
-  assert.ok(ahead.length > 1 && ahead.length < rows.length);
-  assert.equal(ahead[0].to, 1);
-  ahead.slice(1).forEach((r, i) => assert.equal(r.from, ahead[i].to));
+  assert.ok(ahead.length > 9 && ahead.length < rows.length);
+  assert.equal(ahead[0].from, 1);
+  for (const r of ahead) assert.ok(leadsTo("phase", r.from, r.to));
+  // 위상 6 with better lines than the ladder asks for there.
+  const { rankOf } = optionsOf(p, 7)!, [own] = rowsOf(p, 7, [infusionTo(6, rankOf([line(0, 4), line(0, 3)]))]);
+  assert.ok(!rows.some(r => r.to === own.to));
+  for (const { row } of stagesAhead(p, [rows], [own])) assert.ok(leadsTo("phase", own.to, row.to));
+  assert.ok(stagesTo([...rows, own], own).every(r => r === own || leadsTo("phase", r.to, own.to)));
+});
+
+test("옵션을 줄로 적을 때 같은 것은 묶고 좋은 것부터 적는다", () => {
+  assert.equal(linesText([line(1, 1), line(0, 3)]), "위력 상 + 피해 하");
+  assert.equal(linesText([line(1, 3), line(1, 3)]), "피해 상 2줄");
+  assert.equal(gradesText([line(1, 1), line(0, 3)]), "상+하");
+  assert.equal(gradesText([line(1, 3), line(0, 3)]), "상 2줄");
 });
 
 test("고대가 아닌 장비는 5단계 다음에 윗등급 0단계가 이어진다", () => {

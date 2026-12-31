@@ -2,7 +2,7 @@ import { calculateCombatPower, calibrate, DEFAULT_COEFFICIENTS, roundHalfUp2, ty
   type EquipmentSlotSpec, type OptionEffect } from "../score";
 import { amplification, effectValue, phase } from "./gear-values";
 import { kinds, type Roll } from "./infusion";
-import { optionsOf, type Mix } from "./options";
+import { infusionGoal, type Mix } from "./options";
 import { polishAt } from "./polish-stages";
 import { openedLine, tuningOf } from "./tune";
 import { isRelic, isWeapon, slots, type Profile, type Upgrade } from "./types";
@@ -191,21 +191,18 @@ function prepare(p: Profile) {
             addEffects(slot,openedLine(index,line,p.role==="support"));
         } else if (kind==="tune") {
           for (const line of tuningOf(p,index).slice(0,to)) addEffects(slot,line.change);
-        } else if (kind==="option") {
-          mixes[i]=optionsOf(p,index)!.stages[to-1].mix;
         } else {
-          slot.magicPhaseLevel=to;
-          slot.magicPhaseBonusPct=(isRelic(index)?phase.relic:phase.normal)[to];
-          slot.magicInfusions=infusionLines(index,{phase:to,effects:g.effects??[]});
+          const {phase:level,goal}=infusionGoal(p,index,to);
+          slot.magicPhaseLevel=level;
+          slot.magicPhaseBonusPct=(isRelic(index)?phase.relic:phase.normal)[level];
+          slot.magicInfusions=infusionLines(index,{phase:level,effects:g.effects??[]});
+          if (goal) {
+            mixes[i]=goal.mix;
+            slot.magicInfusions=goal.mix.map((amounts,line)=>({category:"magic_infusion",name:kinds[line],isPercent:line<2,
+              value:amounts.reduce((sum,n,grade)=>sum+n*effectValue({kind:line,grade},level,isRelic(index),"dealer"),0)}));
+          }
         }
       }
-    }
-    // Last, because the lines grow with the phase.
-    for (const [i,mix] of Object.entries(mixes)) {
-      const slot=equipmentSlots[+i], {id}=p.gear[+i];
-      slot.magicPhaseLevel=Math.max(1,slot.magicPhaseLevel??0);
-      slot.magicInfusions=mix.map((amounts,kind)=>({category:"magic_infusion",name:kinds[kind],isPercent:kind<2,
-        value:amounts.reduce((sum,n,grade)=>sum+n*effectValue({kind,grade},slot.magicPhaseLevel!,isRelic(id),"dealer"),0)}));
     }
     if (avatarChanged && avatarPct) next.avatarMainStatPct = avatarPct.reduce((sum, v) => sum + v, 0);
     if (levels) next.itemAvgLevel=Math.floor((p.gear.reduce((s,g)=>s+g.level,0)+levels)*100/p.gear.length)/100;

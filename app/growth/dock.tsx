@@ -69,7 +69,7 @@ function Steps({ d, steps, joined, drop, added }: { d: DashboardView; steps: Rou
         <button type="button" onClick={() => row.gridSwap ? d.showGrid() : d.edit(row, true, row)}>
           <Mark row={row} />
           <span><b>{name}{members.length > 1 && " × " + members.length}</b>
-            <small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{d.optimizing && members.some(m => d.pinned[m.id] !== undefined) && " · 직접 담음"}</small></span>
+            <small>{d.stretch(row)}{d.optimizing && members.some(m => d.pinned[m.id] !== undefined) && " · 직접 담음"}</small></span>
           <strong>{costText(cost, row)}</strong><em>+{power(gain)}</em>
           <span data-lead="누적 ">{gold === null ? "가격 미확인" : num(gold) + " G"}</span><span>{power(after)}</span>
         </button>
@@ -90,7 +90,7 @@ function Ranking({ d, ahead, joined, open, planned, add }: { d: DashboardView; a
     <ol>{(open ? lines : lines.slice(0, 30)).map(line => { const { row, members } = line; return <li key={row.id + ":" + row.to}>
       <button type="button" onClick={() => d.edit(row, d.selected.has(row.id), row)}>
         <Mark row={row} />
-        <span><b>{label(row)}</b><small>{d.stageLabel(row, row.from)} → {d.stageLabel(row, row.to)}{members.length > 1 && ` (${members.length}개 중 1개)`}</small></span>
+        <span><b>{label(row)}</b><small>{d.stretch(row)}{members.length > 1 && ` (${members.length}개 중 1개)`}</small></span>
         <strong>{costText(row.gold, row)}</strong><em>+{power(row.gain)}</em>
         <span data-lead="1점당 ">{num(row.efficiency!)} G</span><span />
       </button>

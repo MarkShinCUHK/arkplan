@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { lastPolish } from "@/lib/growth/polish-stages";
 import { categories, isProgress, type Kind, type Profile } from "@/lib/growth/types";
+import { stagesOf } from "@/lib/growth/cost";
 import { total } from "@/lib/growth/plan";
 import { stageChanges } from "@/lib/growth/stages";
 import { type Line } from "@/lib/growth/gem-groups";
@@ -20,7 +21,7 @@ import { itemsText } from "./words";
 import s from "./planner.module.css";
 
 /** Whether the stages of a row are words instead of numbers. */
-const longStage = (p: Profile, { kind, max }: Line["row"]) => kind === "core" || kind === "option" || kind === "polish" && max > lastPolish
+const longStage = (p: Profile, { kind, max, stages }: Line["row"]) => kind === "core" || kind === "phase" && !!stages || kind === "polish" && max > lastPolish
   || kind === "avatar" && p.avatarSlots?.length === 4;
 
 const filters = { all: "전체", gold: "골드", progress: "내실" };
@@ -249,8 +250,8 @@ export function Comparisons({ d }: { d: DashboardView }) {
                         onChange={e => {
                         const to = Number(e.target.value);
                         setTargets(prev => ({ ...prev, [r.id]: to }));
-                      }}>{Array.from({ length: r.max - r.min + 1 }, (_, i) =>
-                        <option key={i} value={i+r.min}>{stageLabel(r, i+r.min)}</option>)}</select>
+                      }}>{(stagesOf(r).includes(r.to) ? stagesOf(r) : [r.to, ...stagesOf(r)]).map(to =>
+                        <option key={to} value={to}>{stageLabel(r, to)}</option>)}</select>
                     </div>
                       {r.max > r.min && <button className={s.expand} title="단계별 비용과 상승량 비교"
                         aria-label={label(r) + " 단계 비교"} onClick={() => edit(r)}>
@@ -263,7 +264,7 @@ export function Comparisons({ d }: { d: DashboardView }) {
                       {r.gold !== null ? num(r.gold) : r.kind === "slot" ? "비법서" : isProgress(r.kind) ? "내실" : "가격 입력"}
                       <small>{r.value!==r.gold ? "총 "+money(r.value) : r.manual ? "직접 입력" : r.kind === "slot" ? "실링" : r.items ? itemsText(r) : r.kind === "polish" ? "동일 장비 필요"
                         : r.kind === "core" ? "젬 비용 입력" : r.kind === "avatar" ? (r.gold !== null ? r.source ?? "거래소 최저가" : "아바타 시세 입력")
-                        : r.gold == null ? "시세 확인 필요" : r.source ?? (r.kind === "phase" || r.kind === "option" || r.kind === "refine" ? "평균" : "최저가")}</small>
+                        : r.gold == null ? "시세 확인 필요" : r.source ?? (r.kind === "phase" || r.kind === "refine" ? "평균" : "최저가")}</small>
                     </button></td>
                     <td>{isProgress(r.kind) ? <span className={s.play}>내실</span>
                       : r.efficiency !== null ? num(r.efficiency) : "-"}</td>

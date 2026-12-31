@@ -3,6 +3,7 @@ import Image from "next/image";
 import { Check, CircleAlert, ExternalLink, Minus, Pin, PinOff, Plus, X } from "lucide-react";
 import { checklist } from "@/lib/growth/checklist";
 import { optionsOf } from "@/lib/growth/options";
+import { drawsLines } from "@/lib/growth/power";
 import type { Kind, Profile } from "@/lib/growth/types";
 import type { Line } from "@/lib/growth/gem-groups";
 import { entries, rewardSteps } from "@/lib/growth/thresholds";
@@ -90,7 +91,7 @@ export function Details({ d }: { d: DashboardView }) {
   if (!r) return null;
   const close = () => d.setEditing("");
   if (r.kind === "refine") return <RefineDialog key={r.id} d={d} row={r} close={close} />;
-  const options = (r.kind === "phase" || r.kind === "option") && optionsOf(d.p, r.index);
+  const options = r.kind === "phase" && drawsLines(d.p) && optionsOf(d.p, r.index);
   if (options) return <InfusionDialog key={r.id} d={d} row={r} options={options} close={close} />;
   const other = d.groups.find(g => (r.kind === "polish" || r.kind === "tune") && g[0].kind === partner[r.kind] && g[0].index === r.index);
   return <CostDialog key={r.id} row={r} partner={other ? d.pathsOf(other[0]) : []} close={close} limit={d.limit} compare={d.compare} showPolish={d.showPolish}
