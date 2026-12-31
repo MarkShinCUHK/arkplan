@@ -1,14 +1,18 @@
 import { allCuts } from "./thresholds";
 
-/** The last score there is. The run ends here. */
+/** The last score there is. The run catches on it, but the line goes on. */
 export const lastCut = allCuts[allCuts.length - 1].cut;
 
-/** Where the run stands, from 0 to 1 of its time. Slow over the crowded low scores, and still at full speed when it hits the end. */
-export const runAt = (t: number) => t ** 1.9;
-/** Quick away, then easing into the place where the character stands. */
-export const landAt = (t: number) => 1 - (1 - t) ** 3.2;
+/** Faster and faster until the turn, then braking to a stop. Both halves meet at the same speed. */
+const gather = (turn: number, force: number) => (t: number) =>
+  t < turn ? turn * (t / turn) ** force : 1 - (1 - turn) * ((1 - t) / (1 - turn)) ** force;
+
+/** Where the run stands, from 0 to 1 of its time. It rolls off, gathers speed all the way and is fastest when it catches. */
+export const runAt = (t: number) => .1 * t + .9 * t ** 3.4;
+/** Gathers speed too, and brakes late into the place where the character stands. */
+export const landAt = gather(.6, 2.6);
 /** Back to the start. */
-export const rewindAt = (t: number) => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+export const rewindAt = gather(.5, 3);
 
 /** How long the run to a combat power takes. A longer way takes longer, within limits. */
 export const landTime = (way: number) => Math.min(2400, Math.max(1300, 1000 + way * .22));

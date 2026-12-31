@@ -1,60 +1,62 @@
-/* The window is as wide as the screen and the line runs out of it on both sides. --pt is the length of one point. */
+/* A window on a line that runs out of it on both sides. --pt is the length of one point. */
 .view {
-  --pt: .32px; --y: 138px; --start: max(28px, 9vw);
-  position: relative; width: 100vw; height: 214px; margin: 0 calc(50% - 50vw) 10px; overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none;
+  --pt: .32px; --y: 100px; --start: 9cqw;
+  container-type: inline-size; position: relative; max-width: 1080px; height: 152px; margin: 0 auto; overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none;
   mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); font-variant-numeric: tabular-nums;
 }
 .view:active { cursor: grabbing; }
-.world { position: absolute; inset: 0 auto 0 0; width: calc(var(--start) + var(--last) * var(--pt) + 20vw); will-change: transform; }
-.track { position: absolute; left: var(--start); top: var(--y); width: calc(var(--last) * var(--pt)); height: 10px; border-radius: 5px 0 0 5px; overflow: hidden; background: var(--line); }
-.track i { position: absolute; inset: 0; background: var(--solid); transform-origin: 0 50%; }
-/* Small strokes every 100 points give the eye something to feel the speed by. */
-.track::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100 * var(--pt) - 1px), #0000004d 0 calc(100 * var(--pt))); }
+/* A whole window more behind the last score, so the line never shows an end. */
+.world { position: absolute; inset: 0 auto 0 0; width: calc(var(--start) + var(--last) * var(--pt) + 100cqw); will-change: transform; }
+.track { position: absolute; left: var(--start); right: 0; top: var(--y); height: 8px; border-radius: 4px 0 0 4px; overflow: hidden; background: var(--line); }
+.track i { position: absolute; inset: 0 auto 0 0; width: calc(var(--last) * var(--pt)); background: var(--solid); transform-origin: 0 50%; }
+/* Small strokes every 100 points give the eye something to feel the speed by. At full speed they would flicker, so they fade. */
+.track u { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100 * var(--pt) - 1px), #0000004d 0 calc(100 * var(--pt))); }
 
 .mark { position: absolute; left: calc(var(--start) + var(--cut) * var(--pt)); top: var(--y); }
-.mark::before { content: ""; position: absolute; left: -1px; width: 2px; height: 9px; background: var(--border); }
+.mark::before { content: ""; position: absolute; left: -1px; width: 2px; height: 7px; background: var(--border); }
 .mark[data-kind=entry]::before { bottom: 0; }
-.mark[data-kind=reward]::before { top: 10px; }
+.mark[data-kind=reward]::before { top: 8px; }
 .mark span { position: absolute; left: 0; translate: -50%; display: grid; justify-items: center; text-align: center; white-space: nowrap; }
-.mark[data-kind=entry] span { bottom: 11px; }
+.mark[data-kind=entry] span { bottom: 8px; }
 .mark[data-kind=entry] small { order: -1; }
-.mark[data-kind=reward] span { top: 21px; }
-.mark b { font-size: 17px; line-height: 20px; font-weight: 750; letter-spacing: -.02em; color: var(--ink); }
-.mark small { font-size: 12px; line-height: 14px; font-weight: 500; letter-spacing: -.03em; color: var(--dim); }
+.mark[data-kind=reward] span { top: 16px; }
+.mark b { font-size: 16px; line-height: 19px; font-weight: 750; letter-spacing: -.02em; color: var(--ink); }
+.mark small { font-size: 12px; line-height: 13px; font-weight: 500; letter-spacing: -.03em; color: var(--dim); }
 .mark :is(b, small), .mark::before { transition: color 200ms var(--ease-out), background-color 200ms var(--ease-out); }
 .mark[data-done] b { color: var(--brand); }
 .mark[data-done]::before { background: var(--solid); }
-/* The last score is the wall the run ends at. */
-.mark[data-end]::before { left: 13px; top: -20px; width: 6px; height: 50px; border-radius: 2px; background: var(--ink); }
-.mark[data-end] span { left: 16px; top: 34px; }
+/* The last score crosses the line, and the run catches on it. */
+.mark[data-end]::before { left: 12px; top: -20px; width: 4px; height: 32px; border-radius: 2px; background: var(--ink); }
+.mark[data-end] span { left: 14px; }
 
-.runner { position: absolute; left: 0; top: calc(var(--y) + 5px); }
-.runner b { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--solid) 60%, transparent), 0 0 26px 4px var(--solid); }
-.runner i { position: absolute; right: 0; top: -5px; width: 220px; height: 10px; background: linear-gradient(90deg, transparent, #ffffffd9); opacity: var(--speed, 0); }
-.runner::after { content: ""; position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--solid); opacity: 0; }
+.runner { position: absolute; left: 0; top: calc(var(--y) + 4px); }
+.runner b { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--solid) 60%, transparent), 0 0 22px 3px var(--solid); }
+.runner i { position: absolute; right: 0; top: -4px; width: 320px; height: 8px; background: linear-gradient(90deg, transparent, #fff); opacity: 0; }
+.runner::after { content: ""; position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--solid); opacity: 0; }
 
-/* The number rides over the runner and stays inside the screen. */
-.head { position: absolute; z-index: 1; left: 0; top: 0; display: grid; justify-items: center; white-space: nowrap; pointer-events: none; }
-.head span { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--dim); }
-.head strong { font-size: 44px; line-height: 46px; font-weight: 800; letter-spacing: -.045em; color: var(--ink); }
-.view[data-landed] .head span { color: var(--brand); }
+/* The number rides over the runner and stays inside the window. What it means hangs at its side, so the number itself never shifts. */
+.head { position: absolute; z-index: 1; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
+.head strong { display: block; font-size: 38px; line-height: 44px; font-weight: 800; letter-spacing: -.045em; color: var(--ink); }
+.head span { position: absolute; left: calc(100% + 12px); bottom: 8px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--dim); }
+.view:is([data-landed], [data-hit]) .head span { color: var(--brand); }
 
-/* The hit, and the softer landing on a character. */
+/* The catch, and the softer landing on a character. */
 .view:is([data-hit], [data-landed]) .runner::after { animation: ring 620ms var(--ease-out); }
 .view[data-hit] .head strong { animation: slam 420ms var(--ease-out); }
 @keyframes ring { from { opacity: 1; } to { opacity: 0; transform: scale(4.2); } }
-@keyframes slam { from { scale: 1.22; } }
+@keyframes slam { from { scale: 1.2; } }
 /* Somebody is being looked up: the runner breathes at the start. */
 .view[data-checking] .runner b { animation: ready 420ms ease-in-out infinite alternate; }
 @keyframes ready { to { transform: scale(1.35); } }
 
 @media (max-width: 700px) {
-  .view { --pt: .25px; --y: 130px; height: 204px; margin-bottom: 4px; }
-  .mark b { font-size: 15px; }
-  .mark small { font-size: 11px; line-height: 13px; }
-  .head strong { font-size: 38px; line-height: 42px; }
+  .view { --pt: .25px; --y: 118px; height: 170px; margin-inline: -14px; }
+  .mark small { font-size: 11px; }
+  .head { display: grid; justify-items: center; }
+  .head strong { font-size: 34px; line-height: 38px; }
+  .head span { position: static; order: -1; font-size: 13px; line-height: 18px; }
 }
+@media (min-width: 1061px) and (max-height: 820px) { .view { --y: 92px; height: 143px; } }
 @media (prefers-reduced-motion: reduce) {
   .view:is([data-hit], [data-landed]) .runner::after, .view[data-hit] .head strong, .view[data-checking] .runner b { animation: none; }
-  .runner i { opacity: 0; }
 }

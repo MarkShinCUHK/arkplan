@@ -321,7 +321,7 @@ export default function GrowthPlanner({ link, night, preview }: {
   </span>;
   const feedback = (
     <div className={s.feedback} id="name-feedback" role="status" aria-live="polite">
-      {check?.status === "checking" && <span data-quiet={!!loaded || undefined}><LoaderCircle size={15} />캐릭터 확인 중</span>}
+      {check?.status === "checking" && <span data-quiet={!!loaded || look === "e" || undefined}><LoaderCircle size={15} />캐릭터 확인 중</span>}
       {check?.status === "error" && <span className={s.over}>{check.message}</span>}
       {!loaded && found}
       {invalid && <span className={s.over} id="target-warning">현재 전투력 이상의 목표를 입력해 주세요.</span>}

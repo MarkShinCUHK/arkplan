@@ -10,18 +10,22 @@ type Beat = { time: number; draw?: (t: number, ms: number) => void };
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Seconds the picture shakes after the hit. */
 const shaking = .7;
-/** Said at the end of the run, where the last score has been reached and the question is open. */
-const question = "내 캐릭터는 어디까지?";
+/** Said where the run catches on the last score. */
+const question = "내 캐릭터는 어디쯤?";
+/** Points per millisecond at which the streak behind the runner is full and the small strokes have blurred away. */
+const full = 12;
 /** After a drag the reader keeps the view for this long before it goes back to the runner. */
 const patience = 4000;
 
 /**
- * A line far longer than the screen, true to scale. Left alone, a runner goes from 0 to the last score and slams into the end.
+ * A line far longer than its window, true to scale and without an end. Left alone, a runner goes from 0 faster and faster until it
+ * catches on the last score.
  * Once the typed name is found, it fills from the left to where that character stands.
  */
 export function PowerRun({ now, typed, checking }: { now?: number; typed: boolean; checking?: boolean }) {
   const view = useRef<HTMLDivElement>(null), world = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLElement>(null), runner = useRef<HTMLDivElement>(null), head = useRef<HTMLDivElement>(null);
+  const streak = useRef<HTMLElement>(null), strokes = useRef<HTMLElement>(null);
   const digits = useRef<HTMLElement>(null), caption = useRef<HTMLSpanElement>(null);
   /** Outlives a change of mode, so a new motion starts from where the last one was. */
   const at = useRef(0);
@@ -30,20 +34,21 @@ export function PowerRun({ now, typed, checking }: { now?: number; typed: boolea
   // Before paint, so the last frame is cancelled together with the page when a result opens.
   useLayoutEffect(() => {
     const box = view.current!, stage = box.closest("section"), marks = [...world.current!.querySelectorAll<HTMLElement>("[data-cut]")];
-    let look = 0, held: number | undefined, wait = 0, seen = true, frame = 0, last = 0, beat = 0, spent = 0;
+    let look = 0, held: number | undefined, wait = 0, seen = true, frame = 0, last = 0, step = 0, beat = 0, spent = 0;
 
     function draw(pos: number, { x = 0, y = 0, back = 0, text }: { x?: number; y?: number; back?: number; text?: string } = {}) {
-      const speed = Math.abs(pos - at.current);
+      const speed = step ? Math.min(1, Math.abs(pos - at.current) / step / full) : 0;
       at.current = pos;
-      const start = track.current!.offsetLeft, length = track.current!.offsetWidth, wide = box.clientWidth;
+      const start = track.current!.offsetLeft, length = fill.current!.offsetWidth, wide = box.clientWidth;
       const spot = start + pos / lastCut * length - back;
       const cam = Math.min(Math.max(0, world.current!.offsetWidth - wide), Math.max(0, viewAt(spot + back, wide, world.current!.offsetWidth, .42) + look));
       world.current!.style.transform = `translate3d(${x - cam}px, ${y}px, 0)`;
       fill.current!.style.transform = `scaleX(${Math.max(0, spot - start) / length})`;
       runner.current!.style.transform = `translate3d(${spot}px, 0, 0)`;
-      runner.current!.style.setProperty("--speed", String(Math.min(1, speed / 90)));
+      streak.current!.style.opacity = String(speed);
+      strokes.current!.style.opacity = String(1 - speed);
       // Clear of the faded edges.
-      const half = head.current!.offsetWidth / 2 + wide * .07;
+      const half = digits.current!.offsetWidth / 2 + wide * .07;
       head.current!.style.transform = `translate3d(${Math.min(wide - half, Math.max(half, spot - cam)) + x}px, ${y}px, 0) translateX(-50%)`;
       digits.current!.textContent = found ? power(pos) : num(Math.round(pos));
       caption.current!.textContent = text ?? allCuts.findLast(t => t.cut <= pos)?.label ?? "0점부터";
@@ -66,7 +71,7 @@ export function PowerRun({ now, typed, checking }: { now?: number; typed: boolea
     else {
       beats = [
         ...from > 0 ? [rewind(from, 700)] : [], { time: 900, draw: () => draw(0) },
-        { time: 3900, draw: t => draw(lastCut * runAt(t)) },
+        { time: 3800, draw: t => draw(lastCut * runAt(t)) },
         // Everything holds for a moment at the hit, then shakes. The two together are what makes it feel solid.
         { time: 90, draw: () => { draw(lastCut, { text: question }); hit(true); } },
         { time: shaking * 1000, draw: (_, ms) => draw(lastCut, { ...shakeAt(ms / 1000, shaking), text: question }) },
@@ -81,7 +86,7 @@ export function PowerRun({ now, typed, checking }: { now?: number; typed: boolea
     const moving = () => beats[beat] || look !== 0;
     function tick(time: number) {
       // A tab that was in the background goes on where it stopped instead of jumping ahead.
-      const step = Math.min(50, time - (last || time));
+      step = Math.min(50, time - (last || time));
       last = time;
       if (held !== undefined || wait > 0) wait -= held === undefined ? step : 0;
       else {
@@ -150,15 +155,15 @@ export function PowerRun({ now, typed, checking }: { now?: number; typed: boolea
   }, [now, found, typed]);
 
   return <div ref={view} className={c.view} data-found={found || undefined} data-checking={checking || undefined} role="group" aria-label="레이드 입장 전투력과 보상 구간">
-    <div ref={head} className={c.head} aria-hidden="true"><span ref={caption} /><strong ref={digits} /></div>
+    <div ref={head} className={c.head} aria-hidden="true"><strong ref={digits} /><span ref={caption} /></div>
     <div ref={world} className={c.world} style={{ "--last": lastCut } as CSSProperties}>
-      <div ref={track} className={c.track}><i ref={fill} /></div>
+      <div ref={track} className={c.track}><i ref={fill} /><u ref={strokes} /></div>
       {allCuts.map(t => {
         const space = t.label.lastIndexOf(" ");
         return <div key={t.cut} className={c.mark} data-cut={t.cut} data-kind={t.kind} data-end={t.cut === lastCut || undefined} style={{ "--cut": t.cut } as CSSProperties}>
           <span><b>{num(t.cut)}</b><small>{t.kind === "reward" ? t.label : <>{t.label.slice(0, space)}<br />{t.label.slice(space + 1)}</>}</small></span></div>;
       })}
-      <div ref={runner} className={c.runner} aria-hidden="true"><i /><b /></div>
+      <div ref={runner} className={c.runner} aria-hidden="true"><i ref={streak} /><b /></div>
     </div>
   </div>;
 }

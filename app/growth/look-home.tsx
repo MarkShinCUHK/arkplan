@@ -58,11 +58,7 @@ function GuideHome({ search, feedback, open, tool, accuracy }: Props) {
   </div>;
 }
 
-const promises = [
-  { Icon: Flag, title: "지금 갈 수 있는 레이드", text: "다음 레이드까지 얼마나 남았는지" },
-  { Icon: Coins, title: "가장 싸게 올리는 순서", text: "무엇을 몇 단계까지, 골드는 얼마인지" },
-  { Icon: CircleAlert, title: "놓치고 있던 것", text: "원정대에서 아직 덜 채운 항목" }
-];
+const promises = [{ Icon: Flag, title: "지금 갈 수 있는 레이드" }, { Icon: Coins, title: "가장 싸게 올리는 순서" }, { Icon: CircleAlert, title: "놓치고 있던 것" }];
 
 function Cuts() {
   return <table className={c.cuts}>
@@ -72,14 +68,13 @@ function Cuts() {
   </table>;
 }
 
-/** The question first, with the run that asks it again and answers once a name is typed, then what else the result will hold. */
+/** The run on top, the search under it, and everything else of the page still on the same screen. */
 function StrategyHome({ search, feedback, open, tool, accuracy, typed, found, checking }: Props) {
-  return <div className={c.scouter}>
+  return <div className={c.scouter + " " + c.oneScreen}>
     <section className={t.band + " " + c.stage + " " + c.strategy}>
-      <h1>내 전투력, <em>어디까지</em> 갈 수 있을까</h1>
-      <div className={c.big}>{search}{feedback}</div>
       <PowerRun now={found?.power} typed={typed} checking={checking} />
-      <ul className={c.three}>{promises.map(({ Icon, title, text }) => <li key={title}><Icon size={19} /><b>{title}</b><span>{text}</span></li>)}</ul>
+      <h1>다음 레이드까지, <em>뭐부터</em> 올릴까</h1>
+      <div className={c.big}>{search}{feedback}<ul className={c.three}>{promises.map(({ Icon, title }) => <li key={title}><Icon size={16} />{title}</li>)}</ul></div>
     </section>
     <Recent open={open} />
     <div className={c.pair}>

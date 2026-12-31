@@ -3,15 +3,18 @@ import { test } from "node:test";
 import { landAt, landTime, lastCut, rewindAt, runAt, shakeAt, viewAt } from "../lib/growth/power-run";
 import { allCuts } from "../lib/growth/thresholds";
 
-test("the run ends at the last score and hits it at speed", () => {
+test("the run gathers speed all the way to the last score, and brakes only for a character", () => {
   assert.equal(lastCut, Math.max(...allCuts.map(t => t.cut)));
   for (const curve of [runAt, landAt, rewindAt]) {
     assert.equal(curve(0), 0);
     assert.equal(curve(1), 1);
     for (let i = 0; i < 20; i++) assert.ok(curve((i + 1) / 20) >= curve(i / 20));
   }
-  assert.ok(runAt(1) - runAt(.95) > runAt(.55) - runAt(.5), "fastest at the hit");
-  assert.ok(landAt(1) - landAt(.95) < .001, "soft at the place of the character");
+  const speed = (curve: (t: number) => number, i: number) => curve((i + 1) / 20) - curve(i / 20);
+  for (let i = 0; i < 19; i++) assert.ok(speed(runAt, i + 1) > speed(runAt, i));
+  assert.ok(speed(runAt, 0) > .004, "it rolls off at once");
+  for (let i = 0; i < 11; i++) assert.ok(speed(landAt, i + 1) > speed(landAt, i));
+  assert.ok(speed(landAt, 19) < speed(landAt, 12) / 20, "soft at the place of the character");
 });
 
 test("the shake starts hard and is gone when its time is up", () => {
