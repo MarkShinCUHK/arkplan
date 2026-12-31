@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Check, ChevronRight, Plus, X } from "lucide-react";
+import { Check, ChevronRight, Pencil, Plus, X } from "lucide-react";
 import type { Line } from "@/lib/growth/gem-groups";
 import { total } from "@/lib/growth/plan";
 import { slots, type Kind } from "@/lib/growth/types";
@@ -10,35 +10,34 @@ import { type DashboardView, plainKind } from "./use-dashboard";
 import { shortGold } from "./words";
 import s from "./look-e-board.module.css";
 
-/** What an upgrade costs, and what one point of combat power costs with it. Only gold is written in full ink. */
-function costOf(d: DashboardView, { row: r, members }: Line) {
-  const n = members.length;
-  if (r.kind === "slot") return { main: "비법서", sub: "+ 실링" };
-  if (r.kind === "polish") return { main: "장비 " + (r.to - r.from) + "개", sub: r.gold === null ? "같은 부위" : "+ " + shortGold(r.gold) + " G" };
-  if (r.gold === null) return { main: "가격 입력", sub: "시세 없음" };
-  const rate = r.efficiency === null ? "" : "점당 " + shortGold(r.efficiency);
-  return { gold: true, main: shortGold(r.gold * n) + " G", sub: (r.manual ? "직접 입력 · " : n > 1 ? "1개 " + shortGold(r.gold) + " · " : "") + rate };
+/** What an upgrade costs in gold and what one point of combat power costs with it. Without a price the materials stand there instead. */
+function costOf({ row: r, members }: Line) {
+  if (r.kind === "slot") return { main: "비법서 + 실링" };
+  if (r.kind === "polish") return { main: "장비 " + (r.to - r.from) + "개" + (r.gold === null ? "" : " + " + shortGold(r.gold)) };
+  if (r.gold === null) return { main: "가격 입력" };
+  return { main: shortGold(r.gold * members.length), rate: r.efficiency === null ? "-" : num(r.efficiency) };
 }
 
 function Row({ d, line, name, place }: { d: DashboardView; line: Line; name: string; place?: number }) {
   const { row: r, members } = line, n = members.length, picked = d.pickedOf(line).length;
-  const excluded = members.every(m => d.excluded.includes(m.id)), cost = costOf(d, line);
+  const excluded = members.every(m => d.excluded.includes(m.id)), cost = costOf(line);
   // The effect of an avatar grade is in its details; the row has room for the grade.
   const stage = (x: number) => r.kind === "avatar" ? d.stageLabel(r, x).replace(/ [\d.]+%$/, "") : d.stageLabel(r, x);
   return <li id={r.id} className={s.row} data-kind={r.kind} data-picked={!!picked} data-many={n > 1 || undefined}
     data-focus={d.focus === r.id} data-excluded={excluded || undefined}>
+    {n > 1 && <AddButton d={d} line={line} />}
     <button type="button" className={s.open} onClick={() => d.edit(r)}
-      title={label(r) + (r.kind === "polish" ? " · 같은 부위·등급 장비 " + (r.to - r.from) + "개와 " + num(r.gold ?? 0) + " G" : "") + (r.efficiency !== null && cost.gold ? " · 전투력 1점당 " + num(r.efficiency) + " G" : "") + " · 누르면 단계별 비용"}>
+      title={label(r) + (r.kind === "polish" ? ", 같은 부위·등급 장비 " + (r.to - r.from) + "개와 " + num(r.gold ?? 0) + " G" : "") + (r.efficiency !== null && cost.rate ? ", 전투력 1점당 " + num(r.efficiency) + " G" : "") + (r.manual ? ", 직접 넣은 가격" : "") + ". 누르면 단계별 비용"}>
       <KindIcon kind={r.kind} size={12} />
-      <b>{name}{n > 1 && <small>{n}개</small>}{!!place && <strong title={"골드 대비 이득 " + place + "위"}>{place}위</strong>}</b>
+      <b>{name}{n > 1 && <small>{n}개</small>}</b>
       <span className={s.stage}>{stage(r.from)}<ChevronRight size={12} aria-hidden="true" />{stage(r.to)}</span>
       <em>+{power(n > 1 ? total(d.p, members).gain : r.gain)}{n > 1 && <small>1개 +{power(r.gain)}</small>}</em>
-      <span className={s.cost} data-gold={cost.gold} data-manual={r.manual || undefined}>{cost.main}<small>{cost.sub}</small></span>
+      <span className={s.cost} data-gold={!!cost.rate}>{r.manual && <Pencil size={11} aria-label="직접 넣은 가격" />}{cost.main}{n > 1 && cost.rate && <small>{shortGold(r.gold!)}</small>}</span>
+      {cost.rate && <span className={s.rate} data-top={!!place || undefined}>{!!place && <strong title={"골드 대비 이득 " + place + "위"}>{place}위</strong>}{cost.rate}</span>}
     </button>
-    {n > 1 ? <AddButton d={d} line={line} />
-      : <button type="button" className={s.add} aria-pressed={!!picked} title={picked ? "계획에서 빼기" : excluded ? "추천에 다시 포함" : "계획에 추가"}
-        aria-label={label(r) + (picked ? " 계획에서 빼기" : excluded ? " 추천에 다시 포함" : " 계획에 추가")}
-        onClick={() => d.toggle(r)}>{picked ? <Check size={15} /> : <Plus size={15} />}</button>}
+    {n === 1 && <button type="button" className={s.add} aria-pressed={!!picked} title={picked ? "계획에서 빼기" : excluded ? "추천에 다시 포함" : "계획에 추가"}
+      aria-label={label(r) + (picked ? " 계획에서 빼기" : excluded ? " 추천에 다시 포함" : " 계획에 추가")}
+      onClick={() => d.toggle(r)}>{picked ? <Check size={15} /> : <Plus size={15} />}</button>}
   </li>;
 }
 
@@ -68,7 +67,7 @@ function Gear({ id, all, ...shared }: Shared & { id: number; all: Line[] }) {
 }
 
 function Head({ title }: { title: string }) {
-  return <div className={s.head}><h2>{title}</h2><span>오르는 전투력</span><span>비용</span></div>;
+  return <div className={s.head}><h2>{title}</h2><span>오르는 전투력</span><span>드는 골드</span><span>1점당</span></div>;
 }
 
 /** Everything the character can raise besides equipment. What is finished shares one line at the end. */

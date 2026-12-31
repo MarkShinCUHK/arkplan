@@ -68,15 +68,25 @@
   --bg: #17191e; --paper: #21242b; --ink: #f6f7fa; --dim: #bdc1cc; --soft: #2a2e36;
   --line: #383e47; --border: #505660; --brand: #ff9c58; --blue: #442e21; --mint: #6ce2b1;
 }
-.e.e.e > header, .e.e [id="tools"][data-dashboard=true] {
-  background: #17191e; border-color: #383e47; border-image: none;
+.e.e.e > header { background: #17191e; border-color: #383e47; }
+/* One row on top: the name, the menus, the search. The result needs the height more than the header does. */
+.e.e > header > div, .e.e > main { max-width: 1600px; }
+.e.e > header > div { min-height: 56px; }
+@media (min-width: 781px) {
+  .e.e > header > div { gap: 0 24px; }
+  .e.e > header form { width: 300px; margin-left: auto; }
+  .e.e > header form + nav { margin-left: 0; }
 }
-.e.e [id="tools"][data-dashboard=true] { box-shadow: 0 0 0 100vmax #17191e; clip-path: inset(0 -100vmax); }
-.e.e [id="tools"][data-dashboard=true] button { color: #c3c8d2; }
+.e.e [id="tools"][data-dashboard=true] { width: auto; min-width: 0; margin: 0; align-self: stretch; align-items: stretch; background: none; border: 0; border-image: none; }
+.e.e [id="tools"][data-dashboard=true] button { height: auto; min-height: 44px; margin: 0; padding: 0 12px; color: #c3c8d2; }
 .e.e [id="tools"][data-dashboard=true] button:hover { background: #2a2e36; }
 .e.e [id="tools"][data-dashboard=true] button[aria-pressed=true] { color: #ff974f; }
-.e.e > header > div, .e.e > main { max-width: 1440px; }
-.e.e > header > div { min-height: 62px; }
+.e.e [id="tools"][data-dashboard=true]::before { display: none; }
+@media (max-width: 1340px) {
+  .e.e > header > div { flex-wrap: wrap; padding-block: 8px 0; }
+  .e.e > header [id="tools"][data-dashboard=true] { order: 4; flex-basis: 100%; }
+}
+@media (min-width: 1061px) and (max-height: 800px) { .e.e > header > div { min-height: 50px; } .e.e { padding-bottom: 6px; } }
 .e.e button, .e.e input, .e.e select { letter-spacing: 0; }
 @media (max-width: 600px) {
   .bar.bar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 4px; gap: 0; }
@@ -155,6 +165,7 @@
 .chips .kind { width: 22px; height: 22px; }
 
 .pending { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 8px 12px; background: var(--blue); border-left: 4px solid var(--solid); font-size: 14px; }
+.e .pending { border-left: 0; border-radius: var(--radius); margin-bottom: 8px; }
 
 .planBar { position: sticky; bottom: 0; z-index: 15; margin-top: 20px; display: none; }
 .planBar[data-always=true] { display: block; }

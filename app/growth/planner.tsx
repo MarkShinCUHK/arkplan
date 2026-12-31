@@ -345,6 +345,32 @@ export default function GrowthPlanner({ link, night, preview }: {
     </form>
   );
 
+  // E has one row on top instead of two, so more of the result fits on the screen.
+  const onTop = look === "e" && !!named;
+  const menuStrip = (loaded || view !== "home") && <div className={s.toolbox} id="tools" ref={menu} data-dashboard={!!named}>
+    {!named && <button type="button" className={s.backHome} onClick={goHome}>
+      <ArrowLeft size={16} />검색으로
+    </button>}
+    <button aria-pressed={view === "main"} onClick={() => { setView("main"); syncUrl("main"); }}>
+      {named ? <><TrendingUp size={17} />스펙업 비교</> : <><Hammer size={17} />슬롯 재련</>}
+    </button>
+    <button aria-pressed={view === "gems"} onClick={() => { setView("gems"); syncUrl("gems"); }}>
+      <Gem size={17} />{named ? "보석" : "보석 합성"}
+    </button>
+    <button aria-pressed={view === "grid"} onClick={() => { setView("grid"); syncUrl("grid"); }}>
+      <Layers3 size={17} />아크 그리드
+    </button>
+    <button aria-pressed={view === "infuse"} onClick={() => compare()}>
+      <WandSparkles size={17} />마력 주입
+    </button>
+    <button aria-pressed={view === "polish"} onClick={() => showPolish()}>
+      <Sparkles size={17} />고대 연마
+    </button>
+    <button aria-pressed={view === "craft"} onClick={() => { setView("craft"); syncUrl("craft"); }}>
+      <Factory size={17}/>영지 제작
+    </button>
+  </div>;
+
   return (
     <div className={fresh ? s.app + " " + themes[look] : s.app} data-night={dark}>
       <LookBar look={look ?? "now"} change={changeLook} />
@@ -353,6 +379,7 @@ export default function GrowthPlanner({ link, night, preview }: {
           <button className={s.brand} onClick={goHome} aria-label="로테크 홈">
             로테크
           </button>
+          {onTop && menuStrip}
           {loaded && searchForm}
           <nav>
             <button onClick={() => setNotice(true)} aria-label="공지" title="공지">
@@ -409,29 +436,7 @@ export default function GrowthPlanner({ link, night, preview }: {
           </section>
         </>}
         {loaded && feedback}
-        {(loaded || view !== "home") && <div className={s.toolbox} id="tools" ref={menu} data-dashboard={!!named}>
-          {!named && <button type="button" className={s.backHome} onClick={goHome}>
-            <ArrowLeft size={16} />검색으로
-          </button>}
-          <button aria-pressed={view === "main"} onClick={() => { setView("main"); syncUrl("main"); }}>
-            {named ? <><TrendingUp size={17} />스펙업 비교</> : <><Hammer size={17} />슬롯 재련</>}
-          </button>
-          <button aria-pressed={view === "gems"} onClick={() => { setView("gems"); syncUrl("gems"); }}>
-            <Gem size={17} />{named ? "보석" : "보석 합성"}
-          </button>
-          <button aria-pressed={view === "grid"} onClick={() => { setView("grid"); syncUrl("grid"); }}>
-            <Layers3 size={17} />아크 그리드
-          </button>
-          <button aria-pressed={view === "infuse"} onClick={() => compare()}>
-            <WandSparkles size={17} />마력 주입
-          </button>
-          <button aria-pressed={view === "polish"} onClick={() => showPolish()}>
-            <Sparkles size={17} />고대 연마
-          </button>
-          <button aria-pressed={view === "craft"} onClick={() => { setView("craft"); syncUrl("craft"); }}>
-            <Factory size={17}/>영지 제작
-          </button>
-        </div>}
+        {!onTop && menuStrip}
         {view!=="craft" && pet.prompt}
         {view==="craft" && <Craft/>}
         {(loaded || view !== "home") && <div hidden={view !== "main" && view !== "gems" && view !== "grid"}>

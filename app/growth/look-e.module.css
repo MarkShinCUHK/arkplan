@@ -1,99 +1,100 @@
-/* Orange is kept for what to press and what is recommended, so the switches are black and white. */
-.view { --thumb: var(--ink); --on-thumb: var(--paper); display: grid; min-width: 0; font-variant-numeric: tabular-nums; }
+/* Three grounds: black says where the character stands, white what to raise, grey holds everything there is. No boxes inside them.
+   Orange is kept for what to press and what is recommended, so the switches are black and white. */
+.view { --thumb: var(--ink); --on-thumb: var(--paper); display: flex; flex-direction: column; min-width: 0; font-variant-numeric: tabular-nums; }
 .view > * { min-width: 0; }
 /* Rows as wide as a column give way less. */
 .view :is(.best, .route, .find, .peek) button { --press: .985; }
 .view :is(h1, h2, p) { margin: 0; }
 .view em { font-style: normal; font-weight: 750; color: var(--mint); }
 
-/* ---------- Who, how far, what to press ---------- */
+/* ---------- Where the character stands ---------- */
 .view .hero {
-  display: grid; grid-template: "who say ask" auto "bar bar ask" auto / 366px minmax(0, 1fr) 268px; gap: 2px 32px; align-items: center; padding: 12px 0 8px;
+  display: grid; grid-template: "who say" auto "who bar" auto / 320px minmax(0, 1fr); gap: 4px 32px; align-items: center; padding: 10px 0 8px;
   background: var(--bg); color: var(--ink); box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax);
 }
-.profile { grid-area: who; display: flex; align-items: center; gap: 16px; font-size: 13px; line-height: 1.45; color: var(--dim); }
+.profile { grid-area: who; display: flex; align-items: center; gap: 16px; font-size: 13px; line-height: 1.4; color: var(--dim); }
 .profile > div:first-child:has(img) { border: 1px solid var(--border); border-radius: 8px; }
 .profile > div:last-child { min-width: 0; }
-.view .profile h1 { font-size: 18px; line-height: 1.3; }
+.view .profile h1 { font-size: 17px; line-height: 1.3; }
 .profile a { color: var(--ink); overflow-wrap: anywhere; }
 .profile a svg { margin-left: 6px; color: var(--dim); }
-.profile strong { display: block; margin: 2px 0 4px; font-size: 41px; line-height: 1; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; color: var(--ink); }
+.profile strong { display: block; margin: 1px 0 3px; font-size: 40px; line-height: 1; font-weight: 800; letter-spacing: -.04em; white-space: nowrap; color: var(--ink); }
 .profile [role=status] { display: block; font-size: 12px; }
-.face { flex: none; width: 84px; height: 84px; border-radius: 8px; background: var(--soft); }
-.say { grid-area: say; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; }
-.view .say h2 { display: block; font-size: 22px; line-height: 1.3; font-weight: 800; letter-spacing: -.02em; }
+.face { flex: none; width: 86px; height: 86px; border-radius: 8px; background: var(--soft); }
+.say { grid-area: say; min-width: 0; display: flex; align-items: center; gap: 0 20px; }
+.view .say h2 { display: block; font-size: 20px; line-height: 1.4; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
 .say mark { color: var(--brand); background: none; }
-.say p { grid-column: 1 / -1; font-size: 13px; color: var(--dim); }
+.say p { flex: 1; min-width: 0; font-size: 13px; color: var(--dim); }
 .say p b { font-weight: 650; color: var(--ink); }
-.view .say [role=group] { margin: 0; padding: 0; }
-.view .say [role=group] > button { min-height: 26px; height: 26px; padding: 0; color: var(--dim); font-size: 13px; }
+.view .say button { height: 30px; padding: 0 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
+.view .say button b { color: var(--brand); }
 .gauge { grid-area: bar; min-width: 0; }
 
-.entry { grid-area: ask; display: grid; gap: 8px; }
-/* As tall as the real one, so the bar stays where it is when the character arrives. */
-.entry[data-empty] { min-height: 135px; }
-.typed { display: grid; gap: 7px; }
-.view .entry [role=group] { background: var(--paper); border-radius: 5px; }
-.view .entry [role=group] button { flex: 1; padding: 0 4px; color: var(--dim); font-size: 13px; }
-.view .entry [role=group] button[aria-pressed=true] { background: var(--border); color: var(--ink); box-shadow: none; }
-.entry label { display: flex; position: relative; align-items: center; min-width: 0; }
-.view .entry input { width: 100%; min-width: 0; height: 40px; font-size: 16px; }
-.entry p { min-height: 21px; font-size: 13px; line-height: 21px; color: var(--dim); }
-.entry p[id] { color: #ffb083; }
-.view .find { height: 44px; padding: 0 12px; background: var(--solid); color: var(--on-solid); font-size: 15px; font-weight: 750; white-space: nowrap; }
+/* ---------- What to raise ---------- */
+.anchor { scroll-margin-top: 42px; height: 0; }
+.deal {
+  display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 0 40px; align-items: center; padding: 12px 0;
+  background: var(--paper); box-shadow: 0 0 0 100vmax var(--paper); clip-path: inset(0 -100vmax -1px); border-bottom: 1px solid var(--line);
+}
+.deal[data-planned] { position: sticky; top: 42px; z-index: 5; }
+.view :is(li[data-kind], tr, .route li) { scroll-margin-block: 160px 35px; }
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) 218px; gap: 6px 8px; align-items: center; }
+.ask[data-empty] { min-height: 78px; }
+.view .ask > [role=group] { grid-column: 1 / -1; padding: 2px; background: var(--soft); border-radius: 5px; }
+.view .ask > [role=group] button { flex: 1; height: 28px; padding: 0 4px; border-radius: 3px; font-size: 13px; color: var(--dim); }
+.view .ask > [role=group] button[aria-pressed=true] { background: var(--ink); color: var(--paper); box-shadow: none; }
+.ask label { display: flex; position: relative; align-items: center; min-width: 0; }
+.view .ask input { width: 100%; min-width: 0; height: 40px; padding: 0 26px 0 36px; font-size: 14px; border-radius: 5px; }
+.ask p { font-size: 13px; line-height: 1.4; color: var(--dim); }
+.ask p[id] { color: var(--brand); }
+.view .find { height: 40px; padding: 0 10px; background: var(--solid); color: var(--on-solid); font-size: 14px; font-weight: 750; white-space: nowrap; }
 .view .find:hover:not(:disabled) { background: var(--solid-hover); color: var(--on-solid); }
 .budgets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.view .budgets button { height: 36px; padding: 0; font-size: 14px; color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1px var(--border); }
+.view .budgets button { height: 40px; padding: 0; font-size: 13px; color: var(--ink); background: var(--soft); }
 .view .type { display: none; }
 
-/* ---------- Best value before a goal, the plan after ---------- */
-.best { display: grid; grid-template-columns: 176px minmax(0, 1fr); align-items: center; gap: 0 14px; margin-top: 14px; padding: 8px 8px 8px 14px; background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--solid); }
-.view .best h2 { display: block; font-size: 15px; font-weight: 750; }
-.best h2 small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; line-height: 1.35; color: var(--dim); }
-.best ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.view .best button { display: flex; align-items: center; gap: 9px; width: 100%; height: auto; min-height: 50px; padding: 6px 10px; text-align: left; font-size: 14px; color: var(--ink); background: var(--soft); }
-.view .best button:hover { background: var(--blue); }
-.best strong { flex: none; padding: 0 6px; border-radius: 3px; font-size: 12px; line-height: 20px; font-weight: 800; color: var(--on-solid); background: var(--solid); }
-.best button > span { display: grid; min-width: 0; line-height: 1.35; }
-.best button > span:nth-of-type(2) { flex: 1; }
-.best button > span:last-child { text-align: right; }
-.best button b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.best button small { font-size: 12px; font-weight: 500; color: var(--dim); white-space: nowrap; }
-.best button > span:nth-of-type(2) small { white-space: normal; }
+.best { min-width: 0; }
+.view .best h2 { display: block; font-size: 14px; line-height: 20px; font-weight: 750; }
+.best h2 small { margin-left: 10px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.best ol { list-style: none; margin: 0 -10px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+.view .best button { display: grid; grid-template-columns: 14px 36px minmax(0, 1fr) auto auto; align-items: center; justify-content: stretch; gap: 0 10px; width: 100%; height: 54px; padding: 0 10px; text-align: left; font-size: 14px; line-height: 1.35; color: var(--ink); }
+.best strong { font-size: 20px; font-weight: 800; color: var(--brand); }
+.best button > span { min-width: 0; }
+.best button > span:nth-of-type(n + 3) { text-align: right; }
+.best button :is(b, small) { display: block; white-space: nowrap; }
+.best button b { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.best button em { font-size: 16px; line-height: 19px; }
+.best button small { font-size: 12px; font-weight: 500; color: var(--dim); }
 .best button i { font-style: normal; }
 
-.anchor { scroll-margin-top: 42px; height: 0; }
-.summary { position: sticky; top: 42px; z-index: 5; display: flex; align-items: center; gap: 8px 18px; min-height: 60px; padding: 8px 10px 8px 14px; background: var(--paper); border-left: 4px solid var(--solid); border-bottom: 1px solid var(--line); font-size: 14px; }
-.view :is(li[data-kind], tr, .route li) { scroll-margin-block: 150px 35px; }
-.total, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; }
+.summary { display: grid; grid-template: "total do" auto "steps do" auto / minmax(0, 1fr) auto; gap: 2px 20px; align-items: center; min-width: 0; font-size: 13px; }
+.total { grid-area: total; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 20px; }
 .total span { color: var(--dim); }
-.total b { font-size: 16px; color: var(--ink); }
-.total small { font-size: 13px; }
-.total strong { font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.total b { font-size: 15px; color: var(--ink); }
+.total strong { font-size: 24px; line-height: 34px; font-weight: 800; letter-spacing: -.02em; }
 .after i { font-style: normal; }
-.reached { display: inline-flex; align-items: center; gap: 5px; }
+.after b { font-size: 20px; }
+.reached { display: inline-flex; align-items: center; align-self: center; gap: 5px; }
 .view .reached span { color: inherit; }
 .view .total .over { color: var(--brand); font-weight: 650; }
-.actions { flex: none; flex-wrap: nowrap; margin-left: auto; gap: 4px; }
-.actions button:first-child { color: var(--dim); }
-.view .show { padding-inline: 15px; background: var(--solid); color: var(--on-solid); font-weight: 750; white-space: nowrap; }
+.actions { grid-area: do; display: flex; align-items: center; gap: 4px; }
+.actions button:last-child { width: 36px; padding: 0; }
+.view .show { height: 40px; padding-inline: 14px; background: var(--solid); color: var(--on-solid); font-weight: 750; white-space: nowrap; }
 .view .show:hover:not(:disabled) { background: var(--solid-hover); color: var(--on-solid); }
-
-.peek { list-style: none; margin: 0; display: flex; align-items: center; gap: 0 4px; padding: 4px 8px 4px 14px; background: var(--paper); border-left: 4px solid var(--solid); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-.view .peek button { height: 34px; padding: 0 12px 0 6px; gap: 7px; font-size: 14px; color: var(--ink); white-space: nowrap; }
-.peek strong { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; color: var(--paper); background: var(--ink); }
+.peek { grid-area: steps; list-style: none; margin: 0 0 0 -6px; padding: 0; display: flex; align-items: center; gap: 0 10px; overflow-x: auto; scrollbar-width: none; }
+.view .peek button { height: 34px; padding: 0 6px; gap: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
+.peek strong { font-size: 14px; font-weight: 800; color: var(--brand); }
 .peek :is(span, small) { font-size: 13px; font-weight: 500; color: var(--dim); }
-.view .peek li:last-child:not(:nth-child(-n+3)) button { color: var(--brand); font-size: 13px; }
 
-.note { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 7px 14px; font-size: 14px; background: var(--blue); border-bottom: 1px solid var(--line); }
+.note { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 8px 0; font-size: 13px; }
 .note > span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 5px; }
 .note svg { flex: none; color: var(--brand); }
 .note > small { flex-basis: 100%; font-size: 13px; color: var(--dim); }
 .view .note button { height: 32px; padding: 0 10px; font-size: 13px; color: var(--ink); background: var(--paper); border: 1px solid var(--border); }
-.note[data-kind=short] { margin-top: 0; padding-block: 11px; border-left: 4px solid var(--solid); }
-.note[data-kind=typed] { margin-bottom: 10px; }
+.note[data-kind=short] > span { font-size: 14px; }
+.deal .note { padding: 0; }
 
-.route { background: var(--paper); padding: 0 14px 8px 18px; border-bottom: 2px solid var(--border); }
+.route { background: var(--paper); padding: 0 14px 8px 18px; }
 .route > p { padding: 10px 0 4px; font-size: 13px; line-height: 1.5; color: var(--dim); }
 .route header, .view .route li > button:first-child { display: grid; grid-template-columns: minmax(200px, 1fr) repeat(4, minmax(96px, 150px)); gap: 0 12px; align-items: center; }
 .route header { padding: 6px 44px 6px 30px; font-size: 13px; color: var(--dim); text-align: right; }
@@ -107,45 +108,59 @@
 .route small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--dim); }
 .view .route li > button:last-child { width: 36px; padding: 0; color: var(--dim); }
 
-/* ---------- Ways to look at the list ---------- */
-.tools, .links, .kinds { display: flex; align-items: center; flex-wrap: wrap; }
-.tools { gap: 8px 12px; padding: 14px 0 10px; }
+/* ---------- Everything there is ---------- */
+.tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 0; }
 .views { display: inline-flex; overflow: hidden; background: var(--paper); border: 1px solid var(--border); border-radius: 5px; }
-.view .views button { height: 34px; padding: 0 12px; border-radius: 0; font-size: 13px; white-space: nowrap; }
+.view .views button { height: 30px; padding: 0 10px; border-radius: 0; font-size: 13px; white-space: nowrap; }
 .view .views button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
-.links { margin-left: auto; gap: 2px; }
-.view .links button { height: 36px; padding: 0 8px; font-size: 13px; color: var(--ink); }
-.links b { color: var(--brand); }
-.kinds { gap: 6px; margin-bottom: 8px; }
-.view .kinds button { height: 34px; padding: 0 10px 0 7px; gap: 6px; font-size: 13px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); white-space: nowrap; }
-.view .kinds > button:first-child { padding: 0 14px; }
-.view .kinds button[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.kinds button > span { width: 20px; height: 20px; }
+.kinds, .links { display: flex; align-items: center; }
+.view .kinds button { height: 32px; padding: 0 8px; gap: 5px; font-size: 13px; color: var(--ink); white-space: nowrap; }
+.view .kinds button[aria-pressed=true] { background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink); }
+.kinds button > span { width: 18px; height: 18px; }
 .kinds small { font-size: 13px; font-weight: 700; color: var(--mint); }
-.kinds > span { margin-left: 4px; font-size: 12px; color: var(--dim); white-space: nowrap; }
+.links { margin-left: auto; }
+.view .links button { height: 32px; padding: 0 8px; font-size: 13px; color: var(--ink); white-space: nowrap; }
+.links b { color: var(--brand); }
 
-@media (max-width: 1340px) {
-  .view .hero { grid-template: "who say ask" auto "bar bar bar" auto / 270px minmax(0, 1fr) 250px; gap: 4px 22px; }
-  .profile { gap: 12px; }
-  .profile strong { font-size: 38px; }
-  .view .say h2 { font-size: 20px; }
-  .best { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .best h2 small { display: inline; margin-left: 8px; }
+/* A browser on a laptop shows about 730 px. */
+@media (min-width: 1061px) and (max-height: 800px) {
+  .view .hero { padding: 8px 0 6px; gap: 0 32px; }
+  .deal { padding: 8px 0; }
+  .tools { padding: 7px 0; }
 }
-@media (max-width: 1120px) {
+@media (max-width: 1560px) {
+  .deal { grid-template-columns: 372px minmax(0, 1fr); gap: 0 28px; }
+  .ask { grid-template-columns: minmax(0, 1fr) 206px; }
+  .view .find { padding: 0 6px; }
+  .best ol { gap: 0 4px; }
+  .view .best button { gap: 0 8px; }
   .best button i { display: none; }
-  .links { margin-left: 0; }
-  .route header, .view .route li > button:first-child { gap: 0 8px; }
+  .tools { gap: 6px 8px; }
+  .view .kinds button { padding: 0 6px; }
 }
-@media (max-width: 1000px) {
-  .view .hero { grid-template: "who ask" auto "say say" auto "bar bar" auto / minmax(0, 1fr) 270px; }
+/* Too narrow for both side by side: the two become rows of their own, and only the plan stays in view. */
+@media (max-width: 1340px) {
+  .view .hero { grid-template: "who say" auto "bar bar" auto / 300px minmax(0, 1fr); gap: 8px 24px; }
+  .say { flex-wrap: wrap; }
+  .say p { order: 1; flex-basis: 100%; }
+  .deal { display: contents; }
+  .ask, .best, .summary, .deal .note { background: var(--paper); box-shadow: 0 0 0 100vmax var(--paper); clip-path: inset(0 -100vmax); }
+  .ask { display: flex; padding: 12px 0 0; }
+  .view .ask > [role=group] { flex: none; width: 260px; }
+  .view .ask > [role=group] button { height: 36px; }
+  .ask label { flex: none; width: 210px; }
+  .budgets { width: 260px; }
+  .best { padding: 10px 0; }
+  .best button i { display: inline; }
+  .summary { position: sticky; top: 42px; z-index: 5; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .deal .note { padding: 10px 0; }
+  .kinds { order: 1; flex-basis: 100%; }
 }
 @media (max-width: 860px) {
-  .best button i { display: inline; }
-  .best ol { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .view .best button { min-height: 44px; }
-  .total strong { font-size: 20px; }
-  .total { gap: 2px 14px; }
+  .view .hero { grid-template: "who" auto "say" auto "bar" auto / minmax(0, 1fr); gap: 8px; }
+  .kinds { flex-wrap: wrap; }
+  .best ol { grid-template-columns: minmax(0, 1fr); }
+  .view .best button { height: 46px; }
   .route { padding-inline: 8px; }
   .route header { display: none; }
   .view .route li > button:first-child { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 0 10px; }
@@ -159,41 +174,40 @@
   .route button > span:nth-child(6)::before { content: "→ "; }
 }
 @media (max-width: 660px) {
-  .view .hero { grid-template: "who" auto "say" auto "bar" auto "ask" auto / minmax(0, 1fr); gap: 8px; padding: 10px 0 12px; }
   .face { width: 64px; height: 64px; }
   .profile { gap: 12px; font-size: 12px; }
   .profile > div:first-child:has(img) { display: block; width: 64px !important; height: 64px !important; }
   .view .profile h1 { display: inline; font-size: 15px; }
   .view .profile h1 + p { display: inline; margin-left: 6px; }
   .profile strong { font-size: 36px; }
-  .view .say h2 { font-size: 17px; }
+  .view .say h2 { flex-basis: 100%; font-size: 17px; }
   .say p { display: none; }
-  .view .say [role=group] > button { font-size: 12px; }
+  .view .say button { padding: 0 8px 0 0; }
   /* One button until the reader wants to type an amount. */
-  .entry { gap: 4px; }
-  .entry[data-empty] { min-height: 80px; }
-  .entry[data-open=false] .typed, .entry[data-open=false] .budgets { display: none; }
+  .ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .view .ask > [role=group], .ask label, .budgets { width: 100%; }
+  .view .ask input { padding-left: 12px; font-size: 16px; }
+  .view .find { height: 44px; font-size: 15px; }
+  .ask[data-open=false] > :is([role=group], label, .budgets) { display: none; }
   .view .type { display: inline-flex; justify-self: center; height: 32px; font-size: 13px; color: var(--dim); }
-  .view .best { margin-top: 10px; padding: 8px 6px 6px 10px; }
-  .view .best h2 { font-size: 14px; }
-  .view .best button { padding: 4px 6px; gap: 7px; font-size: 13px; }
+  .best { padding-top: 4px; }
+  .best h2 small { margin-left: 8px; font-size: 12px; }
+  .view .best button { grid-template-columns: 12px minmax(0, 1fr) auto 62px; }
   .best button > span:nth-of-type(1) { display: none; }
-  /* The bar follows the reader down the page, so it keeps to one line. */
-  .summary { min-height: 50px; padding: 6px 6px 6px 10px; gap: 6px; }
-  .total { gap: 0 8px; font-size: 13px; }
+  /* The bar follows the reader down the page, so it keeps to two short lines. The button opens the steps. */
+  .summary { padding: 6px 0; gap: 0 6px; }
+  .peek { display: none; }
+  .total { gap: 0 8px; }
   .total > span:not(.after, .over), .reached span { display: none; }
-  .total strong { font-size: 17px; }
+  .total strong { font-size: 18px; line-height: 26px; }
   .after :is(i, em) { display: none; }
-  .total .after b { font-size: 14px; }
+  .total .after b { font-size: 15px; }
   .after b::before { content: "→ "; color: var(--dim); }
   .view .show { padding-inline: 10px; font-size: 13px; }
-  .actions button:first-child { width: 32px; padding: 0; }
-  .peek { padding-left: 10px; }
+  .actions button:last-child { width: 32px; }
   .tools { gap: 6px; padding: 10px 0 8px; }
-  .links { width: 100%; justify-content: space-between; }
-  .view .links button { height: 32px; padding: 0 4px; }
+  .view .links button { padding: 0 4px; }
   .view .views button { padding: 0 8px; }
-  .view .views button svg { display: none; }
   .kinds { flex-wrap: nowrap; margin-inline: -14px; padding-inline: 14px; overflow-x: auto; scrollbar-width: none; }
   .view .kinds button { flex: none; }
 }
@@ -204,19 +218,19 @@
 
 /* ---------- Motion ---------- */
 /* The bar has the stage after a search, so what is under it only settles in, the three picks one by one. */
-.view[data-arriving] > :not(.hero) { animation: settle 280ms var(--ease-out) both; }
+.view[data-arriving] > :not(.hero, .deal) { animation: settle 280ms var(--ease-out) both; }
 .view[data-arriving] .best li { animation: settle 280ms var(--ease-out) both; }
 .view[data-arriving] .best li:nth-child(2) { animation-delay: 60ms; }
 .view[data-arriving] .best li:nth-child(3) { animation-delay: 130ms; }
 @keyframes settle { from { opacity: 0; translate: 0 8px; } }
 /* What a press opens comes from the side of the button that opened it. */
-:is(.summary, .peek, .route, .note) { transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); }
-@starting-style { :is(.summary, .peek, .route, .note) { opacity: 0; translate: 0 -6px; } }
+:is(.summary, .route, .note) { transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); }
+@starting-style { :is(.summary, .route, .note) { opacity: 0; translate: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) {
-  .view[data-arriving] > :not(.hero), .view[data-arriving] .best li { animation-name: fade; }
-  @starting-style { :is(.summary, .peek, .route, .note) { translate: none; } }
+  .view[data-arriving] > :not(.hero, .deal), .view[data-arriving] .best li { animation-name: fade; }
+  @starting-style { :is(.summary, .route, .note) { translate: none; } }
 }
 @keyframes fade { from { opacity: 0; } }
 
-.blank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 860px) { .blank { grid-template-columns: minmax(0, 1fr); } .blank > div + div { display: none; } }
+.view .blank { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-top: 52px; }
+@media (max-width: 860px) { .view .blank { grid-template-columns: minmax(0, 1fr); } .blank > div + div { display: none; } }

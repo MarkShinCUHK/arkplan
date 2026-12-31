@@ -22,17 +22,14 @@ export function Gauge({ now, plan, target, pick, arriving, arrived }: {
 }) {
   const at = now === undefined ? 0 : barPlace(now), reach = plan === undefined ? at : Math.max(at, barPlace(plan));
   const next = now === undefined ? undefined : allCuts.find(t => t.cut > now);
-  // The word over the needle keeps inside the row when the needle stands at either end of one.
-  const cell = at * barCells, near = (x: number) => cell >= x && cell < x + .5;
-  const side = near(0) || near(rowCells) ? "right" : near(rowCells - .5) || near(barCells - .5) || cell === barCells ? "left" : undefined;
+  const cell = at * barCells;
 
   const bar = <div className={g.bar}>
     <div className={g.track} aria-hidden="true" title="구간마다 같은 너비로 그렸어요">
       <i className={g.plan} style={{ transform: `scaleX(${reach})` }} />
       <i className={g.fill} style={{ transform: `scaleX(${at})` }} onAnimationEnd={arrived} />
-      <i className={g.cells} />
     </div>
-    {now !== undefined && <div className={g.tip} data-side={side} style={{ transform: `translateX(${at * 100}%)` }} aria-hidden="true"><b>지금</b></div>}
+    {now !== undefined && <div className={g.tip} style={{ transform: `translateX(${at * 100}%)` }} aria-hidden="true"><b /></div>}
     <div className={g.cuts}>{allCuts.map(t => {
       const done = now !== undefined && t.cut <= now, space = t.label.lastIndexOf(" ");
       const inside = <><b>{num(t.cut)}</b>
@@ -43,7 +40,7 @@ export function Gauge({ now, plan, target, pick, arriving, arrived }: {
       };
       return pick && !done ? <button key={t.kind + t.cut} type="button" {...props} aria-pressed={target === t.cut} onClick={() => pick(t.cut)}
         aria-label={t.label + " " + num(t.cut)} title={t.label + " " + num(t.cut) + "까지 가장 싼 조합 찾기"}>{inside}</button>
-        : <div key={t.kind + t.cut} {...props} title={t.label + " " + num(t.cut) + (done ? " · 넘었어요" : "")}>{inside}</div>;
+        : <div key={t.kind + t.cut} {...props} title={t.label + " " + num(t.cut) + (done ? ", 넘었어요" : "")}>{inside}</div>;
     })}</div>
   </div>;
 

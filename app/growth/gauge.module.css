@@ -2,58 +2,50 @@
 .gauge { --sweep-ease: cubic-bezier(.215, .61, .355, 1); container-type: inline-size; min-width: 0; }
 .row { overflow: clip; }
 .row + .row { display: none; }
-.bar { position: relative; padding-top: 16px; }
+.bar { position: relative; padding-top: 6px; }
 .gauge i { font-style: normal; }
-.track { position: relative; height: 18px; overflow: hidden; border-radius: 4px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--border); }
+/* The same line and runner as on the first screen. Here every cut is the same way from the next, or the low ones would cover each other. */
+.track { position: relative; height: 8px; overflow: hidden; border-radius: 4px; background: var(--line); }
 .track i { position: absolute; inset: 0; transform-origin: 0 50%; }
 .fill { background: var(--solid); }
 .plan { background: var(--mint); }
 .fill, .plan, .tip { transition: transform var(--correction) var(--ease-out); }
-/* A gap at every cut turns the bar into cells to clear. */
-.cells { background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--cells) - 2px), var(--bg) 0 calc(100% / var(--cells))); }
 
 /* As wide as the bar, so moving it by a share of itself puts its left edge at the same share. */
-.tip { position: absolute; inset: 0 0 auto; height: 38px; pointer-events: none; }
-.tip::before { content: ""; position: absolute; left: -2px; top: 13px; width: 4px; height: 24px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); }
-.tip::after { content: ""; position: absolute; right: 100%; top: 16px; width: 90px; height: 18px; background: linear-gradient(90deg, transparent, #ffffffb3); opacity: 0; }
-.tip b { position: absolute; left: 0; top: 0; translate: -50%; font-size: 11px; line-height: 13px; font-weight: 750; white-space: nowrap; color: var(--ink); }
+.tip { position: absolute; inset: 0 0 auto; height: 20px; z-index: 1; pointer-events: none; }
+.tip b { position: absolute; left: -9px; top: 1px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--solid) 60%, transparent); }
+.tip::after { content: ""; position: absolute; right: 100%; top: 6px; width: 120px; height: 8px; background: linear-gradient(90deg, transparent, #fff); opacity: 0; }
 
-.tip[data-side=right] b { translate: -2px; }
-.tip[data-side=left] b { translate: calc(-100% + 2px); }
-
-.cuts { display: grid; grid-template-columns: .5fr repeat(19, minmax(0, 1fr)); padding: 4px 0 2px; }
+.cuts { display: grid; grid-template-columns: .5fr repeat(19, minmax(0, 1fr)); }
 .cuts > :first-child { grid-column-start: 2; }
 .cuts .cut {
-  position: relative; display: grid; justify-items: center; align-content: start; gap: 0; height: auto; min-width: 0; padding: 4px 0 3px; border-radius: 5px;
-  font-size: 11px; line-height: 1.25; font-weight: 500; letter-spacing: -.04em; white-space: nowrap; color: var(--dim);
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 0; height: auto; min-width: 0; padding: 8px 0 2px; border-radius: 5px;
+  font-size: 12px; line-height: 14px; font-weight: 500; letter-spacing: -.05em; white-space: nowrap; color: var(--dim);
 }
-.cut::before { content: ""; position: absolute; top: -4px; left: 50%; width: 1px; height: 6px; margin-left: -1px; background: var(--border); }
-.cut b { font-size: 14px; line-height: 1.2; font-weight: 750; letter-spacing: -.02em; color: var(--ink); }
+.cut::before { content: ""; position: absolute; top: 0; left: 50%; width: 2px; height: 6px; margin-left: -1px; background: var(--border); }
+.cut b { font-size: 15px; line-height: 18px; font-weight: 750; letter-spacing: -.02em; color: var(--ink); }
 .cut span { display: inline-flex; align-items: center; gap: 2px; }
 .cut svg { color: var(--brand); }
 .cut[data-done] b { font-weight: 600; color: var(--dim); }
 .cut[data-done]::before { background: var(--solid); }
-.cuts .cut[data-next] { background: var(--paper); box-shadow: inset 0 0 0 1px var(--border); }
-.cut[data-next] b { color: var(--brand); }
-.cuts button.cut[aria-pressed=true] { background: var(--blue); box-shadow: inset 0 0 0 1px var(--solid); color: var(--ink); }
-.cut[aria-pressed=true] b { color: var(--brand); }
+.cut[data-next] :is(b, i) { color: var(--brand); }
+.cuts button.cut[aria-pressed=true] { background: var(--blue); }
+.cut[aria-pressed=true] :is(b, i) { color: var(--ink); }
 
-@container (max-width: 1060px) { .cut b { font-size: 13px; } }
+@container (max-width: 1150px) { .cuts .cut { font-size: 11px; line-height: 13px; } .cut b { font-size: 14px; } }
 /* Two rows, each a window on its own half. */
 @container (max-width: 929px) {
   .row + .row { display: block; }
   .row:first-child .bar { width: calc(100% * var(--cells) / var(--row)); }
   .row + .row .bar { width: calc(100% * var(--cells) / (var(--cells) - var(--row))); translate: calc(-100% * var(--row) / var(--cells)); }
   .row:first-child .cut:nth-child(n + 11), .row + .row .cut:nth-child(-n + 10) { visibility: hidden; }
-  .row:not([data-here]) .bar { padding-top: 4px; }
   .row:not([data-here]) .tip { display: none; }
 }
 /* Too narrow for the names, so every other score hangs one line lower. The heading above names the one that is picked. */
 @container (max-width: 500px) {
-  .track { height: 16px; }
-  .cuts .cut { display: flex; flex-direction: row-reverse; justify-content: center; align-items: center; gap: 1px; padding: 4px 0 15px; }
-  .cuts .cut:nth-child(even) { padding: 18px 0 1px; }
-  .cut:nth-child(even)::before { height: 20px; }
+  .cuts .cut { display: flex; flex-direction: row-reverse; justify-content: center; align-items: center; gap: 1px; padding: 8px 0 15px; }
+  .cuts .cut:nth-child(even) { padding: 22px 0 1px; }
+  .cut:nth-child(even)::before { height: 22px; }
   .cut span i, .cut span:not(:has(svg)) { display: none; }
   .row + .row .cut:nth-child(11) { justify-content: flex-end; }
   .row:first-child .cut:nth-child(10), .row + .row .cut:last-child { justify-content: flex-start; }
