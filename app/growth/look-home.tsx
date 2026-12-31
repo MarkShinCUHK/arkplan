@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ChevronRight, CircleAlert, Coins, Flag } from "lucide-react";
 import type { Look } from "./look";
 import { KindIcon, Recent, Words } from "./look-shared";
+import { PowerLine } from "./power-line";
 import { Ruler } from "./ruler";
 import { toolList, type ToolId } from "./tools";
 import { entries, raids, difficulties } from "@/lib/growth/thresholds";
@@ -9,7 +10,9 @@ import { num } from "./shared";
 import c from "./look-home.module.css";
 import t from "./look.module.css";
 
-type Props = { search: ReactNode; feedback: ReactNode; open: (name: string) => void; tool: (id: ToolId) => void; accuracy: () => void };
+type Props = { search: ReactNode; feedback: ReactNode; open: (name: string) => void; tool: (id: ToolId) => void; accuracy: () => void;
+  /** Who the typed name belongs to, as soon as that is known. */
+  found?: { name: string; power: number }; checking?: boolean };
 
 function Tools({ tool, plain }: { tool: Props["tool"]; plain?: boolean }) {
   return <ul className={c.tools}>{toolList.map(x => <li key={x.id}>
@@ -69,12 +72,13 @@ function Cuts() {
   </table>;
 }
 
-/** The question first, then what the answer will hold, over the same scale the result opens with. */
-function StrategyHome({ search, feedback, open, tool, accuracy }: Props) {
+/** The question first, with the line that answers while the name is typed, then what else the result will hold. */
+function StrategyHome({ search, feedback, open, tool, accuracy, found, checking }: Props) {
   return <div className={c.scouter}>
     <section className={t.band + " " + c.stage + " " + c.strategy}>
       <h1>내 전투력, 어디까지 갈 수 있을까</h1>
       <div className={c.big}>{search}{feedback}</div>
+      <PowerLine name={found?.name} now={found?.power} checking={checking} />
       <ul className={c.three}>{promises.map(({ Icon, title, text }) => <li key={title}><Icon size={19} /><b>{title}</b><span>{text}</span></li>)}</ul>
     </section>
     <Recent open={open} />

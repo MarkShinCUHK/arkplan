@@ -27,7 +27,7 @@
 .scouter .stage h1 { font-size: 44px; line-height: 1.2; font-weight: 800; letter-spacing: -.035em; margin-bottom: 26px; }
 /* The line for the name found has its place kept, because it comes and goes while typing. */
 .stage .big { max-width: 860px; margin: 0 auto; }
-.stage .big > div { min-height: 46px; }
+.stage .big > div { min-height: 52px; }
 .stage .big input { border-color: var(--solid); background: var(--paper); }
 
 /* B */

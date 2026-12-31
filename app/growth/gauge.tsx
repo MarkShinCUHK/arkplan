@@ -7,12 +7,12 @@ import g from "./gauge.module.css";
 /** Cells in the first of two rows on a narrow screen: ten cuts and half a cell, so no score sits on the fold. */
 const rowCells = 10.5;
 /** How long the bar takes to fill after a search. The number beside it counts for as long. */
-const sweep = 1200;
+export const sweep = 1200;
 /** How long both take to a corrected value, and the green part to a new plan. */
 const correction = 600;
 /** The same curve as --sweep-ease in the stylesheet, and when it has covered a share of the way. */
 const eased = (time: number) => 1 - (1 - time) ** 3;
-const passes = (share: number) => Math.round(sweep * (1 - (1 - share) ** (1 / 3)));
+export const passes = (share: number) => Math.round(sweep * (1 - (1 - share) ** (1 / 3)));
 
 /** Every raid and reward cut on one bar. Orange is now, green is what the plan adds. */
 export function Gauge({ now, plan, target, pick, arriving, arrived }: {
