@@ -315,7 +315,7 @@ export default function GrowthPlanner({ link, night, preview }: {
   const settled = loaded && !pet.checking ? pet.profile : undefined;
   useEffect(() => { if (fresh && settled) remember(settled); }, [fresh, settled]);
 
-  // The line on the first screen of E shows the name and the number itself, so there this is only read aloud.
+  // The run on the first screen of E shows the number itself, so there this is only read aloud.
   const found = profile && profile.name !== loaded?.data.profile.name && <span className={s.verified} data-quiet={(!loaded && look === "e") || undefined}>
     <CircleCheck size={16} />{profile.name} · 현재 전투력 {power(profile.power)}
   </span>;
@@ -374,7 +374,7 @@ export default function GrowthPlanner({ link, night, preview }: {
       </header>
       <main className={s.shell}>
         {!loaded && view === "home" && fresh && <LookHome look={look} search={searchForm} feedback={feedback}
-          open={openCharacter} tool={openStandaloneTool} accuracy={() => setNotice(true)} found={profile} checking={check?.status === "checking"} />}
+          open={openCharacter} tool={openStandaloneTool} accuracy={() => setNotice(true)} typed={!!name.trim()} found={profile} checking={check?.status === "checking"} />}
         {!loaded && view === "home" && !fresh && <>
           <section className={s.lookup}>
             <h1>로스트아크 스펙업 계산기</h1>

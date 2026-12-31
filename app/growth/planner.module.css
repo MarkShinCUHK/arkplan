@@ -24,6 +24,7 @@
   overflow-wrap: anywhere;
   scrollbar-color: var(--border) transparent;
   padding-bottom: 26px;
+  overflow-x: clip;
 }
 .app[data-night=true] {
   color-scheme: dark;

@@ -67,6 +67,11 @@
 
 /* E: the question on the dark band, and what the answer holds right under it. */
 .scouter .strategy { padding: 56px 0 30px; }
+.strategy h1 em { display: inline-block; font-style: normal; transition: color 500ms var(--ease-out); }
+/* The run hits the end: the question is asked. */
+.strategy[data-hit] h1 em { color: var(--brand); animation: ask 520ms var(--ease-out); transition-duration: 60ms; }
+@keyframes ask { 12% { transform: translateX(7px) rotate(1.2deg); } 30% { transform: translateX(-5px) rotate(-.9deg); } 50% { transform: translateX(3px) rotate(.5deg); } 72% { transform: translateX(-1px); } }
+@media (prefers-reduced-motion: reduce) { .strategy[data-hit] h1 em { animation: none; } }
 .strategy .big.big form button:disabled { opacity: 1; background: var(--line); color: var(--dim); }
 .strategy .three { list-style: none; margin: 0 auto; padding: 0; max-width: 860px; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px 24px; text-align: left; }
 .three li { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 1px 10px; }
