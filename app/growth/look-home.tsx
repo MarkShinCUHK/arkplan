@@ -58,7 +58,7 @@ function GuideHome({ search, feedback, open, tool, accuracy }: Props) {
   </div>;
 }
 
-const promises = [{ Icon: Flag, title: "지금 갈 수 있는 레이드" }, { Icon: Coins, title: "가장 싸게 올리는 순서" }, { Icon: CircleAlert, title: "놓치고 있던 것" }];
+const promises = [{ Icon: Coins, title: "골드당 많이 오르는 순서" }, { Icon: Flag, title: "지금 갈 수 있는 레이드" }, { Icon: CircleAlert, title: "놓치고 있던 것" }];
 
 function Cuts() {
   return <table className={c.cuts}>
@@ -73,7 +73,7 @@ function StrategyHome({ search, feedback, open, tool, accuracy, typed, found, ch
   return <div className={c.scouter + " " + c.oneScreen}>
     <section className={t.band + " " + c.stage + " " + c.strategy}>
       <PowerRun now={found?.power} typed={typed} checking={checking} />
-      <h1>다음 레이드까지, <em>뭐부터</em> 올릴까</h1>
+      <h1>스펙업, <em>효율 좋은 순서</em>대로</h1>
       <div className={c.big}>{search}{feedback}<ul className={c.three}>{promises.map(({ Icon, title }) => <li key={title}><Icon size={16} />{title}</li>)}</ul></div>
     </section>
     <Recent open={open} />
