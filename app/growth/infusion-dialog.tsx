@@ -9,7 +9,7 @@ import { infusionStage, infusionTo, type Span } from "@/lib/growth/stages";
 import { isRelic, slots } from "@/lib/growth/types";
 import { Level } from "./graded";
 import { Modal, num, power } from "./shared";
-import { StageForm } from "./stage-form";
+import { StageFoot } from "./stage-foot";
 import type { DashboardView } from "./use-dashboard";
 import { shortGold } from "./words";
 import f from "./refine.module.css";
@@ -100,13 +100,13 @@ export function InfusionDialog({ d, row, options, close, paused }: { d: Dashboar
         <h3>어느 위상까지 <small>{rank ? "위상과 고른 옵션이 둘 다 될 때까지" : "지금 옵션은 그대로 두고 위상만"}</small></h3>
         <Phases from={gear.phase} to={at?.phase ?? 0} rows={rows} span={span} core={core} charge={charge} pick={setPicked} />
         {path && <dl className={o.press}><div><dt>한 번 누를 때</dt><dd>{num(charge)} G + <Cores {...core} n={coresPerTry} /></dd></div>
-          <div><dt>{path.manual ? "직접 넣은 가격" : path.gold === path.value ? "마력핵까지 전부 사면" : "모자란 마력핵을 사면"}</dt>
-            <dd data-over={(path.gold ?? 0) > d.limit || undefined}>{path.gold === null ? "시세 없음" : num(path.gold) + " G"}</dd></div></dl>}
+          <div><dt>{path.gold === null ? name + " 시세 없음" : path.gold === path.value ? "마력핵까지 전부 사면" : "모자란 마력핵을 사면"}</dt>
+            <dd data-over={(path.gold ?? 0) > d.limit || undefined}>{path.gold === null ? "가진 재료에서 가격 입력" : num(path.gold) + " G"}</dd></div></dl>}
       </section>
-      {path ? <StageForm d={d} path={path} name={path.to === infusionTo(gear.phase, rank) ? "옵션" : "위상 " + at.phase + (rank ? " + 옵션" : "까지")} blocked={worse ? "지금 옵션이 더 좋아요" : undefined} add={() => { d.applyPath(path); close(); }}>
+      {path ? <StageFoot d={d} path={path} name={path.to === infusionTo(gear.phase, rank) ? "옵션" : "위상 " + at.phase + (rank ? " + 옵션" : "까지")} blocked={worse ? "지금 옵션이 더 좋아요" : undefined} add={() => { d.applyPath(path); close(); }}>
         <button type="button" onClick={() => d.compare(id, at.phase, lines)}>
           <Calculator size={15} />{special || id === 26 ? "변성까지 계산" : "주문서·변성까지 계산"}</button>
-      </StageForm> : <form onSubmit={e => e.preventDefault()}><span>위상은 끝까지 올렸어요. 옵션을 고르면 비용이 나와요.</span></form>}
+      </StageFoot> : <footer><span>위상은 끝까지 올렸어요. 옵션을 고르면 비용이 나와요.</span></footer>}
     </div>
   </Modal>;
 }

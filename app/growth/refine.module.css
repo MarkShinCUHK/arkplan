@@ -21,7 +21,7 @@
 .ask { color:var(--dim); font-weight:500; white-space:nowrap; }
 @media (prefers-reduced-motion:reduce) { .stages button[data-span]::before, .span[data-span]::before { animation:none; opacity:.6; } .ask { animation:none; } }
 .up { color:var(--mint); }
-.up[data-down], .dialog form > span b[data-down] { color:var(--red); }
+.up[data-down], .dialog > footer > span b[data-down] { color:var(--red); }
 .stage { container-type:inline-size; min-width:0; display:flex; flex-direction:column; gap:10px; font-variant-numeric:tabular-nums; }
 .stage > p { color:var(--dim); font-size:.8125rem; }
 .stage > .warn { color:var(--red); }
@@ -59,13 +59,11 @@
   .tables[data-split=true] :is(th, td) { padding:0 3px; }
   .need > div { grid-template-columns:2.2fr repeat(4, 1fr); gap:6px; }
 }
-.dialog form { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:12px; border-top:1px solid var(--line); }
-.dialog form label { display:flex; align-items:center; gap:8px; color:var(--dim); flex-wrap:wrap; }
-.dialog form input { width:130px; height:36px; text-align:right; font-size:.9375rem; color:var(--ink); }
-.dialog.dialog form button { height:36px; padding:0 14px; }
-.dialog.dialog form button[type=button]:not(:last-child), .dialog form label + button { border:1px solid var(--border); }
-.dialog form > span { margin-left:auto; padding-right:8px; color:var(--dim); }
-.dialog form > span b { color:var(--mint); font-size:.9375rem; }
+.dialog > footer { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:12px; border-top:1px solid var(--line); }
+.dialog.dialog > footer button { height:36px; padding:0 14px; }
+.dialog.dialog > footer button:not(:last-child) { border:1px solid var(--border); }
+.dialog > footer > span { margin-left:auto; padding-right:8px; color:var(--dim); }
+.dialog > footer > span b { color:var(--mint); font-size:.9375rem; }
 
 /* ---------- The refining page: conditions, stages, presses ---------- */
 .tool { padding:18px 0; }
@@ -128,7 +126,7 @@
 .rosterList details[open] { background:var(--blue); padding-bottom:6px; }
 .rosterList details p { padding:0 6px; }
 @media(max-width:520px){.rosterList { font-size:.75rem; overflow-wrap:anywhere; }}
-.gemDetail { display:grid; gap:8px; border-block:1px solid var(--line); padding:12px 0; }
+.gemDetail { display:grid; gap:8px; border-top:1px solid var(--line); padding-top:12px; }
 .gemDetail div { display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; }
 @media (max-width:1060px) {
   .toolBody { grid-template-columns:260px minmax(0, 1fr); }
@@ -154,6 +152,6 @@
   .need b { font-size:.8125rem; }
   .attempts { font-size:.75rem; }
   .attempts :is(th, td) { padding:0 3px; }
-  .dialog form > span { margin-left:0; width:100%; order:-1; }
-  .dialog form > button:last-child { flex:1; }
+  .dialog > footer > span { margin-left:0; width:100%; order:-1; }
+  .dialog > footer > button:last-child { flex:1; }
 }

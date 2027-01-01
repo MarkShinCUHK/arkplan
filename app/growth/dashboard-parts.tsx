@@ -261,10 +261,10 @@ export function Comparisons({ d }: { d: DashboardView }) {
                     </td>
                     <td><b className={s.gain}>+{power(r.gain)}</b><small>{power(r.power)}</small></td>
                     <td><button className={s.price} onClick={() => edit(r)} title={r.detail}>
-                      {r.gold !== null ? num(r.gold) : r.kind === "slot" ? "비법서" : isProgress(r.kind) ? "내실" : "가격 입력"}
+                      {r.gold !== null ? num(r.gold) : r.kind === "slot" ? "비법서" : isProgress(r.kind) ? "내실" : r.kind === "refine" || r.kind === "phase" ? "시세 없음" : "가격 입력"}
                       <small>{r.value!==r.gold ? "총 "+money(r.value) : r.manual ? "직접 입력" : r.kind === "slot" ? "실링" : r.items ? itemsText(r) : r.kind === "polish" ? "동일 장비 필요"
                         : r.kind === "core" ? "젬 비용 입력" : r.kind === "avatar" ? (r.gold !== null ? r.source ?? "거래소 최저가" : "아바타 시세 입력")
-                        : r.gold == null ? "시세 확인 필요" : r.source ?? (r.kind === "phase" || r.kind === "refine" ? "평균" : "최저가")}</small>
+                        : r.gold == null ? r.kind === "refine" || r.kind === "phase" ? "가진 재료에서 입력" : "시세 확인 필요" : r.source ?? (r.kind === "phase" || r.kind === "refine" ? "평균" : "최저가")}</small>
                     </button></td>
                     <td>{isProgress(r.kind) ? <span className={s.play}>내실</span>
                       : r.efficiency !== null ? num(r.efficiency) : "-"}</td>

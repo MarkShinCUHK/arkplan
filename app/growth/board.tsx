@@ -19,7 +19,7 @@ import o from "./planner.module.css";
 function costOf({ row: r, members }: Line, tight?: boolean) {
   if (r.kind === "slot") return { main: tight ? "비법서" : "비법서 + 실링" };
   if (r.kind === "polish" || r.kind === "tune") return { main: itemsText(r) + (!r.gold ? "" : " +\u00a0" + shortGold(r.gold)) };
-  if (r.gold === null) return { main: "가격 입력" };
+  if (r.gold === null) return { main: r.kind === "refine" || r.kind === "phase" ? "시세 없음" : "가격 입력" };
   return { main: shortGold(r.gold * members.length), rate: r.efficiency === null ? "-" : num(r.efficiency) };
 }
 

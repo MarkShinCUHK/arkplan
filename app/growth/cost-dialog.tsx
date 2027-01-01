@@ -93,14 +93,15 @@ export function CostDialog({ row, close, change, paths, partner, span, apply, li
                 ? "마력핵 직접 주입 · 변성 비용 보기"
                 : "마력핵 직접 주입 vs 주문서 비용 비교"}
             </button>}
-          {!isProgress(row.kind) &&
+          {/* Only what the market has no price for is typed by hand. */}
+          {!isProgress(row.kind) && (row.gold === null || row.manual) &&
             <form onSubmit={e => { e.preventDefault(); if (price) change(Number(price)); }}>
-              <label>{row.kind === "gem" ? "직접 입력할 1개당 골드" : "직접 입력할 총 골드"}
+              <label>{row.kind === "core" ? "코어를 바꾸는 데 드는 총 골드" : "거래소에 시세가 없어요. " + (row.kind === "gem" ? "1개 가격을" : "드는 총 골드를") + " 넣어 주세요."}
                 <input inputMode="numeric" value={price ? num(+price) : ""}
-                  placeholder="골드 직접 입력" onChange={e => setPrice(digits(e.target.value))} />
+                  placeholder="골드" onChange={e => setPrice(digits(e.target.value))} />
               </label>
               <div className={s.between}>
-                <button type="button" onClick={() => change()}><RotateCcw size={15} />시세로 복원</button>
+                {row.manual ? <button type="button" onClick={() => change()}><RotateCcw size={15} />입력 지우기</button> : <span />}
                 <button className={s.primary} disabled={!price}>적용</button>
               </div>
             </form>}

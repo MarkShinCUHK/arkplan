@@ -63,5 +63,5 @@
   .phases .cores { width: 5.1em; gap: 2px; }
   .phases .cores img { width: 16px; height: 16px; }
   /* A long name such as 위상 2 + 옵션 담기 gets a line of its own. */
-  .dialog form button:last-child { flex: 1 0 100%; white-space: nowrap; }
+  .dialog > footer button:last-child { flex: 1 0 100%; white-space: nowrap; }
 }

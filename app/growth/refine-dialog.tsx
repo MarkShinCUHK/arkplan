@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Comparison } from "@/lib/growth/cost";
 import { StageList, stageRows, StageView } from "./refine-stage";
 import { label, Modal } from "./shared";
-import { StageForm } from "./stage-form";
+import { StageFoot } from "./stage-foot";
 import type { DashboardView } from "./use-dashboard";
 import { useDraft } from "./use-draft";
 import f from "./refine.module.css";
@@ -18,7 +18,7 @@ export function RefineDialog({ d, row, close }: { d: DashboardView; row: Compari
     <div className={f.dialog}>
       <StageList rows={stageRows(paths)} picked={path.to} span={span} limit={d.limit} pick={setTo} />
       <StageView index={row.index} from={first} to={path.to} market={d.market} settings={d.editSettings} draft={draft} owned={d.owned} />
-      <StageForm d={d} path={path} from={String(first)} name={path.to + "단계까지"}
+      <StageFoot d={d} path={path} from={String(first)} name={path.to + "단계까지"}
         add={() => { if (draft.pending) d.update(draft.now); d.applyPath(path); close(); }} />
     </div>
   </Modal>;
