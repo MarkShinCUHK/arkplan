@@ -237,11 +237,11 @@
 .target { justify-content: center; color: var(--dim); gap: 5px; }
 .target span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .target select { width: 53px; padding: 0 18px 0 6px; height: 34px; border-radius: 6px; color: var(--ink); font-weight: 600; cursor: pointer; }
-.target select.coreSelect { width: 160px; text-overflow: ellipsis; }
+.target select.coreSelect { width: 196px; text-overflow: ellipsis; }
 /* A long stage name goes under the one now where the table is narrow. */
 @media (max-width: 860px) {
   .targetCore { flex-direction: column; gap: 3px; }
-  .target select.coreSelect { width: 88px; height: 30px; font-size: 12px; }
+  .target select.coreSelect { width: min(158px, 41vw); height: 30px; font-size: 12px; }
 }
 .naesilBox {
   display: grid; gap: 12px; padding: 14px 16px; margin: 4px 0 12px;

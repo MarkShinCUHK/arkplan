@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Plus, RotateCcw } from "lucide-react";
 import type { Comparison } from "@/lib/growth/cost";
 import { leadsTo } from "@/lib/growth/stages";
+import { Graded } from "./graded";
 import { digits, num, power } from "./shared";
 import type { DashboardView } from "./use-dashboard";
 import s from "./planner.module.css";
@@ -27,7 +28,7 @@ export function StageForm({ d, path, name, from, add, blocked, children }: {
     <button disabled={!typed}>적용</button>
     {path.manual && <button type="button" onClick={() => set()}><RotateCcw size={14} />시세로 되돌리기</button>}
     {children}
-    <span>{from === undefined ? d.stretch(path) : from + " → " + d.stageLabel(path, path.to) + "단계"} <b data-down={path.gain < 0 || undefined}>{path.gain < 0 ? "-" : "+"}{power(Math.abs(path.gain))}</b> ({path.percent.toFixed(2)}%)</span>
+    <span>{from === undefined ? <Graded parts={d.stretch(path)} /> : from + " → " + d.stageLabel(path, path.to) + "단계"} <b data-down={path.gain < 0 || undefined}>{path.gain < 0 ? "-" : "+"}{power(Math.abs(path.gain))}</b> ({path.percent.toFixed(2)}%)</span>
     <button type="button" className={s.primary} disabled={!!blocked} onClick={() => {
       if (typed) set(Number(typed));
       add();

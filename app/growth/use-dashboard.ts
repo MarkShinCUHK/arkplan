@@ -3,7 +3,7 @@ import { scoreModel } from "@/lib/growth/projection";
 import { coreSteps } from "@/lib/growth/dealer";
 import { type Collected, isProgress, Kind, Snapshot } from "@/lib/growth/types";
 import { allTargets, Comparison, evaluate } from "@/lib/growth/cost";
-import { infusionGoal, linesText, wantedText } from "@/lib/growth/options";
+import { type Graded, gradedText, infusionGoal, wantedLines } from "@/lib/growth/options";
 import type { Effect } from "@/lib/growth/infusion";
 import { lastPolish, polishAt } from "@/lib/growth/polish-stages";
 import { candidates } from "@/lib/growth/power";
@@ -38,7 +38,7 @@ export function formatStage(p: Snapshot["profile"], row: Pick<Comparison, "kind"
   }
   if (row.kind === "phase") {
     const { phase, goal } = infusionGoal(p, row.index, stage);
-    return phase + (goal ? " · " + linesText(goal.lines) : "");
+    return phase + (goal ? " · " + gradedText(wantedLines(goal.lines)) : "");
   }
   if (row.kind === "tune") return stage === 0 ? "지금" : stage + "줄";
   if (row.kind === "polish" && stage > lastPolish) {
@@ -49,11 +49,11 @@ export function formatStage(p: Snapshot["profile"], row: Pick<Comparison, "kind"
 }
 
 /** What a row changes, from the stage before it to its own. An infusion raises the phase, asks for better lines, or both. */
-export function formatStretch(p: Snapshot["profile"], row: Comparison) {
-  if (row.kind !== "phase") return formatStage(p, row, row.from) + " → " + formatStage(p, row, row.to);
+export function formatStretch(p: Snapshot["profile"], row: Comparison): Graded {
+  if (row.kind !== "phase") return [formatStage(p, row, row.from) + " → " + formatStage(p, row, row.to)];
   const from = infusionGoal(p, row.index, row.from), { phase, goal } = infusionGoal(p, row.index, row.to);
-  return [...from.phase === phase ? [] : ["위상 " + from.phase + " → " + phase],
-    ...goal && goal !== from.goal ? [wantedText(goal.lines)] : []].join(" · ");
+  const raised = from.phase !== phase, drawn = goal && goal !== from.goal;
+  return [raised ? "위상 " + from.phase + " → " + phase : "", raised && drawn ? " · " : "", ...drawn ? wantedLines(goal.lines) : []];
 }
 
 export type DashboardProps = {

@@ -4,7 +4,7 @@ import { allTargets, evaluate } from "../lib/growth/cost";
 import { infusionPower } from "../lib/growth/effect-power";
 import { gradeRates, infusionTime, jointTries, optionChance, pressFee, typeRates } from "../lib/growth/infusion";
 import { normalizeMarket } from "../lib/growth/market";
-import { gradesText, kindText, linesText, optionsOf, rarest, wantedText } from "../lib/growth/options";
+import { gradedText, optionsOf, rarest, shortLines, wantedLines } from "../lib/growth/options";
 import { bestValue, stagesAhead, stagesTo } from "../lib/growth/route";
 import { polishAt, polishEnd, polishItems } from "../lib/growth/polish-stages";
 import { polishOdds } from "../lib/growth/polish";
@@ -150,13 +150,16 @@ test("순위에는 위상이 오르거나 비용이 확 달라지는 단계만 �
 });
 
 test("옵션을 줄로 적을 때 같은 것은 묶고 좋은 것부터 적는다", () => {
-  assert.equal(linesText([line(1, 1), line(0, 3)]), "위력 상 + 피해 하");
-  assert.equal(linesText([line(1, 3), line(1, 3)]), "피해 상 2줄");
-  assert.equal(wantedText([line(0, 3)]), "위력 상 1줄");
-  assert.equal(wantedText([line(1, 3), line(1, 3)]), "피해 상 2줄");
-  assert.deepEqual([[line(1, 1), line(1, 3)], [line(1, 1), line(0, 3)]].map(kindText), ["피해", "옵션"]);
-  assert.equal(gradesText([line(1, 1), line(0, 3)]), "상+하");
-  assert.equal(gradesText([line(1, 3), line(0, 3)]), "상 2줄");
+  const full = (...lines: ReturnType<typeof line>[]) => gradedText(wantedLines(lines));
+  assert.equal(full(line(1, 1)), "옵션: 피해 하 × 1 급");
+  assert.equal(full(line(1, 3), line(1, 3)), "옵션: 피해 상 × 2 급");
+  assert.equal(full(line(1, 1), line(0, 3)), "옵션: 위력 상 + 피해 하 급");
+  // The grades stay numbers, so a screen can colour them.
+  assert.deepEqual(wantedLines([line(1, 1)]).filter(x => typeof x === "number"), [1]);
+  const short = (...lines: ReturnType<typeof line>[]) => { const { word, grades } = shortLines(lines); return [word, gradedText(grades)]; };
+  assert.deepEqual(short(line(1, 1), line(1, 3)), ["피해", "상+하 급"]);
+  assert.deepEqual(short(line(1, 1), line(0, 3)), ["", "상+하 급"]);
+  assert.deepEqual(short(line(1, 3), line(1, 3)), ["피해", "상 × 2 급"]);
 });
 
 test("고대가 아닌 장비는 5단계 다음에 윗등급 0단계가 이어진다", () => {

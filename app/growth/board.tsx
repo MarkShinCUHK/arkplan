@@ -2,11 +2,12 @@ import Image from "next/image";
 import { Check, ChevronRight, Pencil, Plus, X } from "lucide-react";
 import { gemPlan, type Line } from "@/lib/growth/gem-groups";
 import { total } from "@/lib/growth/plan";
-import { gradesText, infusionGoal, kindText } from "@/lib/growth/options";
+import { gradedText, infusionGoal, shortLines } from "@/lib/growth/options";
 import { lastPolish } from "@/lib/growth/polish-stages";
 import { infusionStage } from "@/lib/growth/stages";
 import { isProgress, slots, type Kind } from "@/lib/growth/types";
 import { AddButton, KindIcon } from "./result-parts";
+import { Graded } from "./graded";
 import { Grade, label, num, power } from "./shared";
 import { leftSlots, rightSlots, type Board } from "./use-board";
 import { type DashboardView, plainKind } from "./use-dashboard";
@@ -29,17 +30,18 @@ function Row({ d, line, name, place, tight }: { d: DashboardView; line: Line; na
   const wide = r.kind === "polish" && r.to > lastPolish;
   // An infusion raises the phase or draws better lines. Only what the reader put together does both at once.
   const infused = r.kind === "phase" ? infusionGoal(d.p, r.index, r.to) : undefined, level = (x: number) => infusionStage(x).phase;
-  const raised = infused && infused.phase !== level(r.from), drawn = infused?.goal?.lines;
+  const raised = infused && infused.phase !== level(r.from), drawn = infused?.goal && shortLines(infused.goal.lines);
   const stage = (x: number) => r.kind === "phase" ? String(level(x)) : r.kind === "avatar" ? d.stageLabel(r, x).replace(/ [\d.]+%$/, "") : d.stageLabel(r, x);
   const staged = (x: number) => r.kind === "avatar" && /^(영웅|전설)$/.test(stage(x)) ? <Grade name={stage(x)} /> : stage(x);
   return <li id={r.id} className={s.row} data-kind={r.kind} data-picked={!!picked} data-many={n > 1 || undefined} data-wide={wide || undefined} data-drawn={!!drawn || undefined}
     data-focus={d.focus === r.id} data-excluded={excluded || undefined}>
     <button type="button" className={s.open} onClick={() => d.edit(r, !!picked, { from: r.from, to: past ?? r.to })}
-      title={label(r) + (isProgress(r.kind) || infused?.goal ? ", " + (infused ? d.stretch(r) + ", " : "") + r.detail : "") + (r.efficiency !== null && cost.rate ? ", 전투력 1점당 " + num(r.efficiency) + " G" : "") + (n > 1 ? ", 1개에 +" + power(r.gain) + (r.gold === null ? "" : "와 " + num(r.gold) + " G") : "") + (r.manual ? ", 직접 넣은 가격" : "") + ". 누르면 다음 단계들과 비용"}>
+      title={label(r) + (isProgress(r.kind) || infused?.goal ? ", " + (infused ? gradedText(d.stretch(r)) + ", " : "") + r.detail : "") + (r.efficiency !== null && cost.rate ? ", 전투력 1점당 " + num(r.efficiency) + " G" : "") + (n > 1 ? ", 1개에 +" + power(r.gain) + (r.gold === null ? "" : "와 " + num(r.gold) + " G") : "") + (r.manual ? ", 직접 넣은 가격" : "") + ". 누르면 다음 단계들과 비용"}>
       <KindIcon kind={r.kind} size={12} />
       <b>{name}</b>
-      <span className={s.stage}>{infused ? <>{!(raised && drawn) && <i data-word>{drawn ? kindText(drawn) : "위상"}</i>}
-        {raised && <i>{level(r.from)}<ChevronRight size={12} aria-hidden="true" />{infused.phase}</i>}{raised && drawn && "\u00a0·\u00a0"}{drawn && gradesText(drawn)}</> : <>{r.from === 0 && r.kind === "tune" || <i>{staged(r.from)}<ChevronRight size={12} aria-hidden="true" /></i>}{staged(r.to)}</>}</span>
+      <span className={s.stage} data-both={(raised && !!drawn) || undefined}>{infused ? <>{raised && !drawn && <i data-word>위상</i>}
+        {raised && <i>{level(r.from)}<ChevronRight size={12} aria-hidden="true" />{infused.phase}</i>}{raised && drawn && "\u00a0·\u00a0"}
+        {drawn && <span data-long={drawn.word.length > 2 || undefined}>{!raised && <span data-word><small>옵션: </small>{drawn.word} </span>}<span><Graded parts={drawn.grades} /></span></span>}</> : <>{r.from === 0 && r.kind === "tune" || <i>{staged(r.from)}<ChevronRight size={12} aria-hidden="true" /></i>}{staged(r.to)}</>}</span>
       <em>+{power(n > 1 ? total(d.p, members).gain : r.gain)}{n > 1 && <small>1개 +{power(r.gain)}</small>}</em>
       <span className={s.cost} data-gold={!!cost.rate}>{r.manual && <Pencil size={11} aria-label="직접 넣은 가격" />}{cost.main}{n > 1 && cost.rate && <small>{shortGold(r.gold!)}</small>}</span>
       {cost.rate && <span className={s.rate} data-top={!!place || undefined}>{!!place && <strong title={"골드 대비 이득 " + place + "위"}>{place}위</strong>}{cost.rate}</span>}

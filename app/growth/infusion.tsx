@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CircleCheck, CircleHelp, RefreshCw, RotateCcw, WandSparkles } from "lucide-react";
 import { accessories, compareInfusion, coresPerTry, effectName, grades, infusionCost, infusionTime, kinds, partOf, phaseStep,
   scrollName, scrolls, type Effect, type OptionRule, type Roll } from "@/lib/growth/infusion";
-import { linesText, optionsOf, valueRule } from "@/lib/growth/options";
+import { gradedText, optionsOf, valueRule, wantedLines } from "@/lib/growth/options";
 import type { InfusionLink } from "@/lib/growth/infusion-link";
 import { cores, withSupply, type Refining } from "@/lib/growth/refine";
 import type { InfusionMarket } from "@/lib/growth/scroll-market";
@@ -137,7 +137,7 @@ function Transmute({ targets, support, relic, phase, xp, retry, stock, change, r
       </div>
       <div className={f.results} aria-live="polite">
         <div className={f.verdict}><strong>{title}</strong>
-          <span>옵션 목표 · {rule ? linesText(targets) + "과 같은 가치 이상" : targets.map(t=>(t.kind===7?"위력 또는 피해":effectName(t.kind,support))+" "+grades[t.grade]+" 이상").join(" / ") || "미선택"}</span>
+          <span>{rule ? gradedText(wantedLines(targets)) + " 이상" : "옵션 목표 · " + (targets.map(t=>(t.kind===7?"위력 또는 피해":effectName(t.kind,support))+" "+grades[t.grade]+" 이상").join(" / ") || "미선택")}</span>
         </div>
         {gain !== null && <p>지금 세 줄을 저장할 때 예상 전투력 {points(gain)}{gain<0 && " · 현재 저장 효과 유지 권장"}</p>}
         {decision && best && retry!==0 && <>
@@ -402,7 +402,7 @@ export function Infusion({ profile, initial, settings, update, active, rolling, 
           <button aria-pressed={byValue} onClick={() => { setByValue(true); setCustom({...target, effects: [...lines!, none, none].slice(0, 3)}); }}>장비창 기준</button>
           <button aria-pressed={!byValue} onClick={() => setByValue(false)}>지정 옵션만</button>
         </div>}
-        {rule ? <p className={f.meta}>{linesText(goal)} · 위상 {options!.phase}에서 세 줄의 전투력 합계가 같거나 높으면 성공</p>
+        {rule ? <p className={f.meta}>{gradedText(wantedLines(goal))} · 위상 {options!.phase}에서 세 줄의 전투력 합계가 같거나 높으면 성공</p>
           : mode !== 1 && <Options title="목표" support={support} effects={target.effects}
             set={effects => { setByValue(false); setCustom({...target, effects}); }} />}
         {byValue && canCompare && !rule && <p className={f.warning}>장비 정보를 확인할 수 없어 지정한 종류와 등급만 비교합니다.</p>}

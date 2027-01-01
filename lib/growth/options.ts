@@ -152,21 +152,24 @@ export function infusionGoal(p: Profile, id: number, to: number) {
 
 const kindNames = ["위력", "피해", "기본 공격력", "힘민지"];
 export const shortGrade = (grade: number) => grades[grade].replace("급", "");
-/** 위력 상 + 피해 하, or 피해 상 2줄. */
-export function linesText(lines: Effect[]) {
-  const counts = new Map<string, number>();
-  for (const { kind, grade } of [...lines].sort((a, b) => b.grade - a.grade || a.kind - b.kind)) {
-    const text = kindNames[kind] + " " + shortGrade(grade);
-    counts.set(text, (counts.get(text) ?? 0) + 1);
+/** A text with its grades left as numbers, so that a screen can give them their colours. */
+export type Graded = (string | number)[];
+export const gradedText = (parts: Graded) => parts.map(x => typeof x === "number" ? shortGrade(x) : x).join("");
+/** 옵션: 피해 하 × 1 급, or 옵션: 위력 상 + 피해 하 급: the lines an infusion is after. 급 says that others worth as much will do. */
+export function wantedLines(lines: Effect[]): Graded {
+  const counts = new Map<string, Effect & { n: number }>();
+  for (const x of [...lines].sort((a, b) => b.grade - a.grade || a.kind - b.kind)) {
+    const key = x.kind + "." + x.grade;
+    counts.set(key, { ...x, n: (counts.get(key)?.n ?? 0) + 1 });
   }
-  return [...counts].map(([text, n]) => n > 1 ? text + " " + n + "줄" : text).join(" + ");
+  return ["옵션: ", ...[...counts.values()].flatMap(({ kind, grade, n }, i) =>
+    [(i ? " + " : "") + kindNames[kind] + " ", grade, n > 1 || lines.length === 1 ? " × " + n : ""]), " 급"];
 }
-/** 위력 상 1줄: what an infusion is after when it is not the phase. */
-export const wantedText = (lines: Effect[]) => linesText(lines) + (lines.length === 1 ? " 1줄" : "");
-/** The kind of all lines in one short word. */
-export const kindText = (lines: Effect[]) => new Set(lines.map(x => x.kind)).size > 1 ? "옵션" : ["위력", "피해", "공격력", "힘민지"][lines[0].kind];
-/** The grades alone, for a narrow place: 상+하, or 상 2줄. */
-export function gradesText(lines: Effect[]) {
-  const all = lines.map(x => x.grade).sort((a, b) => b - a);
-  return new Set(all).size === 1 ? shortGrade(all[0]) + " " + all.length + "줄" : all.map(shortGrade).join("+");
+/** The same in a narrow place. word: the kind of all lines, nothing when they differ. grades: 상+하 급, or 상 × 2 급. */
+export function shortLines(lines: Effect[]): { word: string; grades: Graded } {
+  const all = lines.map(x => x.grade).sort((a, b) => b - a), same = new Set(all).size === 1;
+  return {
+    word: new Set(lines.map(x => x.kind)).size > 1 ? "" : ["위력", "피해", "공격력", "힘민지"][lines[0].kind],
+    grades: [...same ? [all[0], " × " + all.length] : all.flatMap((x, i) => i ? ["+", x] : [x]), " 급"]
+  };
 }

@@ -7,17 +7,15 @@ import { cores } from "@/lib/growth/refine";
 import { lastPhase, shortGrade, valued, type Options } from "@/lib/growth/options";
 import { infusionStage, infusionTo, type Span } from "@/lib/growth/stages";
 import { isRelic, slots } from "@/lib/growth/types";
-import { Grade, Modal, num, power } from "./shared";
+import { Level } from "./graded";
+import { Modal, num, power } from "./shared";
 import { StageForm } from "./stage-form";
 import type { DashboardView } from "./use-dashboard";
 import { shortGold } from "./words";
 import f from "./refine.module.css";
 import o from "./options.module.css";
 
-/** The grades of the lines have the colours of the item grades. */
-const colours = ["", "고급", "희귀", "영웅", "전설"];
 const one = (n: number) => n.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const Level = ({ grade }: { grade: number }) => <Grade name={colours[grade]}>{shortGrade(grade)}</Grade>;
 /** Two digits that matter, so a chance of one in thousands is not 0%. */
 const odds = (n: number) => (100 * n).toLocaleString("ko-KR", { maximumSignificantDigits: 2 }) + "%";
 /** An official rate as the game states it, such as 10.5%. */

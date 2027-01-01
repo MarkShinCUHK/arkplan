@@ -2,7 +2,7 @@
    A tile has no border or padding above and below: they would add to its share, and the lines of the columns would part.
    One line per upgrade. The heads name the numbers once, and every column of rows shares their edges. */
 .board {
-  --name: 104px; --stage: 48px; --gain: 58px; --cost: 58px; --rate: 66px; --add: 28px; --gap: 8px; --line-height: 22px;
+  --name: 98px; --stage: 48px; --gain: 58px; --cost: 52px; --drawn: 87px; --rate: 66px; --add: 28px; --gap: 8px; --line-height: 22px;
   flex: 1 0 auto; max-height: 732px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--gutter); font-variant-numeric: tabular-nums;
 }
 .board :is(h2, h3, p), .filter { margin: 0; }
@@ -36,12 +36,19 @@
 .row[data-kind=refine] { --cat: var(--k-refine); }
 .row[data-kind=phase] { --cat: var(--k-phase); }
 /* The grades of the lines and the stage of the next grade are words, not two numbers. The rows of one item share their edges. */
-.row[data-drawn] { --stage: 58px; }
+.row[data-drawn] { --stage: 55px; }
+.stage small { font-size: 12px; font-weight: 500; color: var(--dim); }
 .tile ul { container-type: inline-size; }
-.stage [data-word] { display: none; margin-right: 3px; }
-@container (min-width: 352px) {
-  .tile:has([data-kind=phase]) .row { --stage: 70px; }
-  .board .stage [data-word] { display: inline; }
+.stage :is([data-word], small) { display: none; }
+.stage > span { word-spacing: -1px; }
+.stage i[data-word] { margin-right: 3px; }
+/* 옵션: 피해 하 × 1 급 may reach into the free half of the gain beside it. */
+@container (min-width: 328px) { .board .stage [data-word] { display: inline; } }
+@container (max-width: 359.9px) { .stage[data-both] { font-size: 12px; word-spacing: -2px; } }
+@container (min-width: 360px) {
+  .tile:has([data-kind=phase]) .row { --stage: var(--drawn); }
+  .board .stage small { display: inline; }
+  .stage [data-long] { font-size: 12px; }
 }
 .row[data-wide] { --stage: 66px; }
 .row[data-kind=book] { --cat: var(--k-book); }
@@ -96,7 +103,7 @@
 /* A tile of one line may not ask for more than its share either. */
 @media (min-width: 1211px) { .board .tile[data-units="1"] ul { padding-block: 0 1px; } .board .tile[data-units="1"] .open { min-height: 0; } }
 @media (max-width: 1560px) {
-  .board { --name: 92px; --gain: 57px; --cost: 54px; --rate: 68px; --add: 26px; --gap: 6px; }
+  .board { --name: 92px; --gain: 57px; --cost: 50px; --drawn: 84px; --rate: 68px; --add: 26px; --gap: 6px; }
   .tile header { gap: 6px; }
   .tile header img { width: 28px; height: 28px; }
   .board .open { grid-template-columns: minmax(0, 1fr) var(--stage) var(--gain) var(--cost) var(--rate); }
@@ -104,6 +111,8 @@
   /* What one gem gives stands under what all of them give. The names here are short, so the room comes from them. */
   .row[data-kind=gem] { --gain: 62px; }
 }
+/* The narrowest width with every number on one line. */
+@media (min-width: 1421px) and (max-width: 1500px) { .board { --name: 86px; } .tile header img { width: 24px; height: 24px; } .row[data-drawn] { --stage: 60px; } }
 /* What one point costs moves under the price. */
 @media (min-width: 1211px) and (max-width: 1420px), (max-width: 1000px) {
   .board { --name: 92px; --stage: 46px; --gain: 52px; --line-height: 34px; --cost: 72px; }
@@ -115,6 +124,11 @@
   .cost:not([data-gold=true]) { grid-column: auto; white-space: normal; }
   .rate { grid-area: 2 / 4; font-size: 12px; }
   .rate:not([data-top])::before { content: "점당 "; }
+  /* These rows have two lines, so the lines wanted take both. */
+  .row[data-drawn] { --stage: 62px; }
+  .stage[data-both] { flex-wrap: wrap; }
+  .board .stage span[data-word] { display: block; }
+  .board .stage small { display: inline; }
 }
 /* A crowded third column stands in two halves. Where one is too narrow for its rows, the tiles stay one below the other. */
 .halves, .half { display: contents; }
@@ -170,7 +184,10 @@
   .board .open { grid-template-columns: 16px minmax(0, 1fr) auto; align-content: center; gap: 1px 5px; padding: 6px 0; }
   .open > span:first-child { display: inline-grid; grid-area: 1 / 1; }
   .board .open > b { grid-area: 1 / 2; }
-  .open > .stage { grid-area: 1 / 3; justify-self: end; }
+  .open > .stage { grid-area: 1 / 3; justify-self: end; text-align: right; }
+  .stage[data-both] { flex-wrap: wrap; justify-content: flex-end; max-width: 62px; }
+  .board .stage span[data-word] { display: block; }
+  .board .stage small { display: inline; }
   .board .open em { grid-area: 2 / 1 / auto / 3; text-align: left; font-size: 14px; }
   .board .open .cost { grid-area: 2 / 3; }
   .open > .rate, .board .open .cost:not([data-gold=true]) { grid-area: 3 / 1 / auto / 4; }

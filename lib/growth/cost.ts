@@ -4,7 +4,7 @@ export { expectedTries, refineCost } from "./refine";
 import { coresPerTry, infusionCost, infusionTime, pressFee } from "./infusion";
 import { drawsLines, estimate } from "./power";
 import { coreSteps } from "./dealer";
-import { infusionGoal, linesText } from "./options";
+import { gradedText, infusionGoal, wantedLines } from "./options";
 import { polishItems } from "./polish-stages";
 import { polishGroup } from "./polish";
 import { tuningOf } from "./tune";
@@ -38,7 +38,7 @@ function phaseCost(p: Profile, row: Upgrade, market: Market, owned: boolean, set
     remaining: { ...settings.stock, [material]: owned ? held : Math.max(0, held - (amount - buy)) },
     detail: "평균 " + tries.toFixed(1) + "회 · " + material + " " + Math.round(amount).toLocaleString("ko-KR") + "개" +
       (held && !owned ? " (구매 " + Math.round(buy).toLocaleString("ko-KR") + "개)" : "") +
-      (goal ? " · " + linesText(goal.lines) + " 이상이 나오면 저장" : known ? " · 저장 옵션 유지" : " · 위상 기본 효과만 반영")
+      (goal ? " · " + gradedText(wantedLines(goal.lines)) + " 이상이 나오면 저장" : known ? " · 저장 옵션 유지" : " · 위상 기본 효과만 반영")
   };
 }
 
