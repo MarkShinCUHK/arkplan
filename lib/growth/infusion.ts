@@ -6,6 +6,7 @@ export const gradeRates = [.32, .28, .24, .105, .055];
 
 export type Effect = { kind: number; grade: number };
 export type Roll = { phase: number; effects: Effect[] };
+export type OptionRule = { chance: number; accepts: (lines: Effect[]) => boolean };
 export const accessories = ["목걸이", "귀걸이", "반지"] as const;
 export type Part = typeof accessories[number];
 export function partOf(id: number): Part {
@@ -179,14 +180,15 @@ export function infusionCost(timing: ReturnType<typeof infusionTime>, stock: num
 }
 
 export function compareInfusion(current: Roll, target: Roll, scroll: Roll, confirmed: boolean,
-  stock: number, unit: number | null, price: number | null, xp: number, charge = fee) {
-  const saved = matches(current.effects, target.effects);
-  const chance = optionChance(target.effects);
+  stock: number, unit: number | null, price: number | null, xp: number, charge = fee, rule?: OptionRule) {
+  const accepts = rule?.accepts ?? ((lines: Effect[]) => matches(lines, target.effects));
+  const saved = accepts(current.effects);
+  const chance = rule?.chance ?? optionChance(target.effects);
   const timing = infusionTime(current.phase, target.phase, xp, chance, saved);
   const block = !confirmed ? "주문서 효과 확인 필요"
     : scroll.phase < current.phase ? "현재보다 위상 하락"
     : scroll.phase < target.phase ? "목표 위상 미달"
-    : !matches(scroll.effects, target.effects) ? "목표 옵션 미달" : null;
+    : !accepts(scroll.effects) ? "목표 옵션 미달" : null;
   const cost = infusionCost(timing, stock, unit, block ? null : price, charge);
   const methods = [
     { name: "직접 주입", gold: cost.direct },

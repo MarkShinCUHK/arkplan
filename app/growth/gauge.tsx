@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as Press } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as Press } from "react";
 import { ChevronsLeftRight, Gift } from "lucide-react";
 import { allCuts, barCells, barPlace, barPower } from "@/lib/growth/thresholds";
 import { num, power } from "./shared";
@@ -6,12 +6,10 @@ import g from "./gauge.module.css";
 
 /** Cells in the first of two rows on a narrow screen: ten cuts and half a cell, so no score sits on the fold. */
 const rowCells = 10.5;
-/** How long the bar takes to fill after a search. The number beside it counts for as long. */
+/** Animate the gauge only. The profile always shows the actual value. */
 export const sweep = 1200;
 /** How long both take to a corrected value, and the green part to a new plan. */
 const correction = 600;
-/** The same curve as --sweep-ease in the stylesheet, and when it has covered a share of the way. */
-const eased = (time: number) => 1 - (1 - time) ** 3;
 export const passes = (share: number) => Math.round(sweep * (1 - (1 - share) ** (1 / 3)));
 
 /** Pixels around a cut where the circle settles on it. */
@@ -89,13 +87,13 @@ export function Gauge({ now, plan, target, limit, aim, arriving, arrived }: {
       <div className={g.home} style={{ transform: `translateX(${at * 100}%)` }} data-left={wanted > from || undefined} aria-hidden="true" />
       <div className={g.tip} data-end={here === 1 || undefined} style={{ transform: `translateX(${here * 100}%)` }}>
         <b role="slider" tabIndex={aim ? 0 : undefined} aria-label="목표 전투력" aria-valuemin={Math.floor(from)} aria-valuemax={allCuts[allCuts.length - 1].cut} aria-valuenow={wanted}
-          aria-valuetext={num(wanted) + (wanted === from ? ", 지금 전투력" : short ? ", 골드로는 " + num(reached) + "까지" : "")}
+          aria-valuetext={power(wanted) + (wanted === from ? ", 지금 전투력" : short ? ", 골드로는 " + power(reached) + "까지" : "")}
           onKeyDown={aim && step} title={held ? undefined : "끌어서 목표 전투력을 정하세요"}
           onPointerDown={e => { const box = e.currentTarget.getBoundingClientRect(); hold(e, e.clientX - box.left - box.width / 2); }}>
           <ChevronsLeftRight size={13} aria-hidden="true" /></b>
         {held && <span className={g.says} style={{ translate: `-${(cell < rowCells ? cell / rowCells : (cell - rowCells) / (barCells - rowCells)) * 100}%` }}>
-          <b>{num(wanted)}</b>{wanted === from ? "지금 전투력" : stop?.label ?? ""}
-          {wanted > from && (short ? <em data-short="true">최대 {num(held.limit)}</em> : <em>+{num(wanted - from)}</em>)}</span>}
+          <b>{power(wanted)}</b>{wanted === from ? "지금 전투력" : stop?.label ?? ""}
+          {wanted > from && (short ? <em data-short="true">최대 {power(held.limit)}</em> : <em>+{power(wanted - from)}</em>)}</span>}
       </div>
     </>}
     <div className={g.cuts}>{allCuts.map(t => {
@@ -120,32 +118,4 @@ export function Gauge({ now, plan, target, limit, aim, arriving, arrived }: {
     <div className={g.row} data-here={cell < rowCells || undefined}>{bar}</div>
     <div className={g.row} data-here={cell >= rowCells || undefined}>{bar}</div>
   </div>;
-}
-
-/** Counts in step with the bar: up from zero after a search, and on from the old value when the roster check corrects it.
- *  The text React renders is always the final one. */
-export function Count({ value, run }: { value: number; run: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null), shown = useRef(run ? 0 : value);
-  useLayoutEffect(() => {
-    const node = ref.current, from = shown.current;
-    if (!node || from === value) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      shown.current = value;
-      return;
-    }
-    const start = performance.now(), length = from ? correction : sweep;
-    let frame = 0;
-    const draw = (time: number) => {
-      const t = Math.min(1, Math.max(0, time - start) / length);
-      shown.current = t < 1 ? from + (value - from) * eased(t) : value;
-      node.textContent = power(shown.current);
-      if (t < 1) frame = requestAnimationFrame(draw);
-    };
-    draw(start);
-    return () => {
-      cancelAnimationFrame(frame);
-      node.textContent = power(value);
-    };
-  }, [value]);
-  return <span ref={ref}>{power(value)}</span>;
 }

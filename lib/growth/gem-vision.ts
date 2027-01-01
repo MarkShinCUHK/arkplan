@@ -136,7 +136,20 @@ export function scalesFor(height:number, still=false) {
     list.splice(1,0,1080/Math.max(1,height-27),1080/Math.max(1,height-32));
     if (still) list.push(1107/height,1112/height);
   }
+  // Capturing the full display does not mean the game UI fills its height.
+  if (height>=1080) list.push(1080/height, .8, 2/3);
   return [...new Set(list.map(n=>Math.round(n*10000)/10000))];
+}
+
+/** Live scans can only accept a contiguous run of complete rows. A title alone
+ * is not sufficient evidence to keep trying the same zoom level. */
+export function readablePanel(reading:Reading | null) {
+  if (!reading || typeof reading.rows[0]!=="object") return false;
+  for (const row of reading.rows) {
+    if (row==="empty") break;
+    if (row==="unsure") return false;
+  }
+  return true;
 }
 
 /** Where the fields were in the last picture, relative to its row. */
@@ -206,6 +219,16 @@ export type Scan = {
   parts:[GemRow[][],GemRow[][]]; last:string; unsure:number;
 };
 export const newScan = ():Scan => ({parts:[[],[]],last:"",unsure:0});
+
+/** Prepare a replacement without changing the saved list. No readings for
+ * a family means we have no evidence that its inventory changed. */
+export function scanReplacement(gems:OwnedGem[], parts:Scan["parts"]) {
+  const read=parts.map(list=>list.flat());
+  if (!read.some(list=>list.length)) return;
+  return read.flatMap((rows,f)=>rows.length
+    ? rows.map((row,i):OwnedGem=>({...row,id:"s"+f+"-"+i}))
+    : gems.filter(g=>g.family===f));
+}
 
 /** Stitches overlapping views of the scrolling list. `still` accepts a single picture at once. */
 export function addReading(scan:Scan, reading:Reading, still=false):Scan {

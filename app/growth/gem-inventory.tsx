@@ -53,23 +53,28 @@ type Props = {
   held:[boolean,boolean];
 };
 export function GemInventory({role,worn,gems,save,active,held}:Props) {
-  const {view,share,finish,pictures}=useGemScan(gems,save);
+  const {view,share,finish,pictures,review}=useGemScan(gems,save);
   const [form,setForm]=useState<OwnedGem | "new">();
   const input=useRef<HTMLInputElement>(null);
   const live=view.mode==="live", update=view.update;
+  const pending=view.mode==="review", idle=view.mode==="idle";
   const count=(f:number)=>gems.filter(g=>g.family===f).length;
   const reading=update?.parts.map(list=>list.flat().length)??[0,0];
   const broken=families.filter((_,f)=>(update?.parts[f].length??0)>1);
 
   useEffect(()=>{
-    if (!active) return;
+    if (!active || !idle || form) return;
     function paste(event:ClipboardEvent) {
       const files=[...(event.clipboardData?.files??[])].filter(f=>f.type.startsWith("image/"));
       if (files.length) { event.preventDefault(); void pictures(files); }
     }
     window.addEventListener("paste",paste);
     return ()=>window.removeEventListener("paste",paste);
-  },[active,pictures]);
+  },[active,pictures,idle,form]);
+
+  useEffect(()=>{
+    if (!active && live) finish();
+  },[active,live,finish]);
 
   function put(gem:Draft) {
     const old=typeof form==="object" ? form : undefined;
@@ -81,10 +86,9 @@ export function GemInventory({role,worn,gems,save,active,held}:Props) {
     <div className={t.head}>
       <div><h3>보유 젬</h3>
         <p>{worn ? "장착 중인 젬 "+worn+"개는 이미 불러왔습니다. 가방에 있는 젬만 더하면 됩니다." : "장착 중인 젬이 없습니다. 가방에 있는 젬을 더해 주세요."}</p></div>
-      {!live && <div className={t.actions}>
+      {idle && !form && <div className={t.actions}>
         {canShare() && <button className={s.primary} onClick={()=>void share()}><MonitorUp size={16}/>화면 공유로 읽기</button>}
-        <button className={t.outline} disabled={view.mode==="pictures"} onClick={()=>input.current?.click()}><ImageUp size={16}/>
-          {view.mode==="pictures" ? "읽는 중" : "스크린샷"}</button>
+        <button className={t.outline} onClick={()=>input.current?.click()}><ImageUp size={16}/>스크린샷</button>
         <button className={t.outline} onClick={()=>setForm("new")}><Plus size={16}/>직접 추가</button>
         <input ref={input} type="file" accept="image/*" multiple hidden aria-label="젬 스크린샷" onChange={e=>{
           const files=[...(e.target.files??[])];
@@ -100,29 +104,39 @@ export function GemInventory({role,worn,gems,save,active,held}:Props) {
         {!update?.found ? "게임에서 아크 그리드를 열고 오른쪽 위 젬 탭을 눌러 주세요."
           : update.unsure ? "마우스와 안내창을 젬 목록 밖으로 옮겨 주세요."
           : broken.length ? "맨 위로 올린 뒤 몇 줄씩 천천히 내려 주세요."
-          : "질서와 혼돈 목록을 각각 맨 아래까지 천천히 내린 뒤 완료를 누르세요."}</p>
-      <button className={s.primary} onClick={finish}><Check size={16}/>완료</button>
+          : "질서와 혼돈 목록을 각각 맨 아래까지 천천히 내린 뒤 읽기 종료를 누르세요."}</p>
+      <button className={s.primary} onClick={finish}><Check size={16}/>읽기 종료</button>
+    </div>}
+    {view.mode==="pictures" && <p role="status">스크린샷에서 젬을 읽고 있습니다.</p>}
+    {pending && <div className={t.live}>
+      <p role="status"><b>읽은 목록으로 교체할까요?</b>
+        {families.map((name,f)=><span key={name}>{name} {count(f)}개 {reading[f] ? "→ "+reading[f]+"개" : "유지"}{f===0 && " · "}</span>)}
+      </p>
+      <div className={t.actions}>
+        <button className={t.outline} onClick={()=>review(false)}>기존 목록 유지</button>
+        <button className={s.primary} onClick={()=>review(true)}><Check size={16}/>새 목록 저장</button>
+      </div>
     </div>}
     {!live && view.message && <p className={s.over} role="alert">{view.message}</p>}
-    {!live && !!broken.length && <p className={s.over} role="alert">{broken.join("·")} 목록이 중간에 끊겨 일부가 빠지거나 겹칠 수 있습니다. 목록을 비우고 다시 읽어 주세요.</p>}
+    {!live && !!broken.length && <p className={s.over} role="alert">{broken.join("·")} 목록이 중간에 끊겨 일부가 빠지거나 겹칠 수 있습니다. {pending ? "기존 목록을 유지하고 다시 읽어 주세요." : "겹치는 부분의 스크린샷을 추가해 주세요."}</p>}
     {!live && !!update?.unsure && <p className={s.over} role="alert">{update.unsure}줄은 글자가 가려져 읽지 못했습니다. 직접 추가해 주세요.</p>}
 
     {form && <GemForm key={typeof form==="object" ? form.id : "new"} start={typeof form==="object" ? form : undefined}
       add={put} close={()=>setForm(undefined)}/>}
 
-    {!gems.length ? !live && !form && <ol className={t.steps}>
+    {!gems.length ? idle && !form && <ol className={t.steps}>
       <li><b>게임에서 젬 탭 열기</b>아크 그리드의 코어를 눌러 젬 목록을 띄웁니다. 장착을 풀 필요는 없습니다.</li>
       <li><b>게임 창 공유</b>화면 공유를 누르고 로스트아크 창을 고릅니다. 전체 화면이면 테두리 없는 창 모드로 바꿔 주세요.</li>
-      <li><b>끝까지 스크롤</b>질서와 혼돈 목록을 한 번씩 천천히 내린 뒤 완료를 누릅니다.</li>
+      <li><b>끝까지 스크롤</b>질서와 혼돈 목록을 천천히 내린 뒤 읽기를 종료하고 수량을 확인해 저장합니다.</li>
     </ol> : <details className={t.owned}>
       <summary>읽은 젬 <b>{gems.length}개</b> <span>질서 {count(0)} · 혼돈 {count(1)}</span></summary>
       <p>게임의 젬 보유 수량과 개수가 다르면 다시 읽어 주세요. 젬을 누르면 고칠 수 있습니다.</p>
-      <div className={t.ownedList}>{gems.map(g=><div key={g.id}>
+      <div className={t.ownedList} inert={!idle}>{gems.map(g=><div key={g.id}>
         <button onClick={()=>setForm(g)} title="수정" aria-label={ownedName(g)+" "+g.points+"P 수정"}><GemFace gem={g} size={26}/>
           <span><b>의지력 {g.will} · {g.points}P</b><small>{g.effects.map(e=><i key={e.name} data-good={useful(role,e.name)}>{e.name} {e.level}</i>)}</small></span></button>
         <button aria-label={ownedName(g)+" "+g.points+"P 삭제"} title="삭제" onClick={()=>save(gems.filter(x=>x!==g))}><X size={14}/></button>
       </div>)}</div>
-      <button className={t.quiet} onClick={()=>{save([]);setForm(undefined);}}><Trash2 size={14}/>목록 비우기</button>
+      <button className={t.quiet} disabled={!idle} onClick={()=>{save([]);setForm(undefined);}}><Trash2 size={14}/>목록 비우기</button>
     </details>}
     {held.some(Boolean) && <p className={t.hint}>{families.filter((_,f)=>held[f]).join("·")} 목록에 장착 중인 젬도 들어 있어 두 번 세지 않았습니다.</p>}
     <details className={t.hintBox}><summary><CircleHelp size={14}/>어떻게 읽나요?</summary>

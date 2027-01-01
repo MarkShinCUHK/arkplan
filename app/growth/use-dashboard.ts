@@ -4,6 +4,7 @@ import { coreSteps } from "@/lib/growth/dealer";
 import { type Collected, isProgress, Kind, Snapshot } from "@/lib/growth/types";
 import { allTargets, Comparison, evaluate } from "@/lib/growth/cost";
 import { infusionGoal, linesText } from "@/lib/growth/options";
+import type { Effect } from "@/lib/growth/infusion";
 import { lastPolish, polishAt } from "@/lib/growth/polish-stages";
 import { candidates } from "@/lib/growth/power";
 import { powerPlanner, suggest, total } from "@/lib/growth/plan";
@@ -57,7 +58,8 @@ export function formatStretch(p: Snapshot["profile"], row: Comparison) {
 
 export type DashboardProps = {
   settings: Refining; update: (next:Refining)=>void;
-  data: Snapshot; compare: (slot: number, phase: number) => void;
+  data: Snapshot; compare: (slot: number, phase: number, lines?: Effect[]) => void;
+  paused?: boolean;
   showPolish: (slot: number, line: number) => void;
   showGrid: () => void;
   tab?: "main" | "gems" | "grid";
@@ -314,7 +316,12 @@ export function useDashboard({ data, compare, showPolish, settings, update, show
   function reveal(row: Comparison) {
     setFocus(row.id);
     setChart(false);
-    requestAnimationFrame(() => document.getElementById(row.id)?.scrollIntoView({ block: "center" }));
+    const id = lines.find(l => l.members.some(r => r.id === row.id))?.row.id ?? row.id;
+    requestAnimationFrame(() => {
+      const item = document.getElementById(id);
+      item?.scrollIntoView({ block: "center" });
+      item?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    });
   }
 
   return {

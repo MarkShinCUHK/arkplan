@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { Check, ChevronRight, Pencil, Plus, X } from "lucide-react";
-import type { Line } from "@/lib/growth/gem-groups";
+import { gemPlan, type Line } from "@/lib/growth/gem-groups";
 import { total } from "@/lib/growth/plan";
 import { gradesText, infusionGoal } from "@/lib/growth/options";
 import { lastPolish } from "@/lib/growth/polish-stages";
@@ -46,7 +46,7 @@ function Row({ d, line, name, place, tight }: { d: DashboardView; line: Line; na
     {n === 1 && <button type="button" className={s.add} aria-pressed={!!picked} title={past ? "계획에는 " + d.stageLabel(r, past) + "까지 있어요. 누르면 빼기" : picked ? "계획에서 빼기" : excluded ? "추천에 다시 포함" : "계획에 추가"}
       aria-label={label(r) + (picked ? " 계획에서 빼기" : excluded ? " 추천에 다시 포함" : " 계획에 추가")}
       onClick={() => d.toggle(r)}>{past && stage(past).length < 3 && stage(past) !== stage(r.to) ? "~" + stage(past) : picked ? <Check size={15} /> : <Plus size={15} />}</button>}
-    {n > 1 && past && <span className={s.past} title={"계획에는 " + d.stageLabel(r, past) + "까지 있어요"}>~{stage(past)}</span>}
+    {n > 1 && !!picked && <span className={s.past} aria-live="polite">계획: {gemPlan(line, d.selected).summary}</span>}
   </li>;
 }
 

@@ -1,4 +1,4 @@
-import { gradeRates, matches, typeRates, type Effect, type Roll } from "./infusion";
+import { gradeRates, matches, typeRates, type Effect, type Roll, type OptionRule } from "./infusion";
 import { baseStacks } from "./power";
 import { projectRoll } from "./projection";
 import { dealer } from "./dealer";
@@ -48,13 +48,13 @@ const variants = typeRates.flatMap((weight,kind) => gradeRates.map((rate,grade) 
 // Enumerate the 7,770 unordered triples, restoring the multiplicity of
 // ordered draws. Unspecified lines are new draws, not retained affixes.
 export function conditionalGain(power: NonNullable<ReturnType<typeof infusionPower>>,
-  stage: number, goal: Effect[]) {
+  stage: number, goal: Effect[], rule?: OptionRule) {
   let success = 0, gain = 0, down = 0;
   for (let a=0; a<variants.length; a++) {
     for (let b=a; b<variants.length; b++) {
       for (let c=b; c<variants.length; c++) {
         const effects = [variants[a],variants[b],variants[c]];
-        if (!matches(effects,goal)) continue;
+        if (!(rule ? rule.accepts(effects) : matches(effects,goal))) continue;
         const multiplicity = a === c ? 1 : a === b || b === c ? 3 : 6;
         const chance = effects.reduce((product,v)=>product*v.probability,multiplicity);
         const delta = power({phase:Math.max(1,stage),effects});

@@ -1,4 +1,4 @@
-import { addReading, newScan, prepareSamples, readFrame, scalesFor, toGray, type Reading, type Samples, type Scan, type Tracker } from "./gem-vision";
+import { addReading, newScan, prepareSamples, readablePanel, readFrame, scalesFor, toGray, type Reading, type Samples, type Scan, type Tracker } from "./gem-vision";
 
 export type ScanRequest =
   /** Start over, or continue from the list the user already has. */
@@ -15,6 +15,7 @@ export type ScanUpdate = {
   still?:boolean;
   /** Ready for the next video frame. */
   ready?:boolean;
+  failed?:boolean;
 };
 
 const pause=60;
@@ -65,12 +66,13 @@ async function readVideo(image:CanvasImageSource, width:number, height:number) {
       tracker.anchor={x:x-left,y:y-top,score};
     }
   }
-  if (reading) {
+  if (reading) scan=addReading(scan,reading);
+  if (readablePanel(reading)) {
     frame.misses=0;
-    scan=addReading(scan,reading);
   } else if (++frame.misses>2) {
-    frame.misses=0;
-    frame.scale=(frame.scale+1)%scales.length;
+    frame={width,height,misses:0,scale:(frame.scale+1)%scales.length};
+    tracker={};
+    scan.last="";
   }
   send(!!reading);
 }
@@ -118,7 +120,7 @@ self.onmessage = (event:MessageEvent<ScanRequest>) => {
   const message=event.data;
   if (message.kind==="stop") running++;
   else if (message.kind==="reset") queue=queue.then(()=>{ running++; scan={...newScan(),...(message.parts && {parts:message.parts})}; tracker={}; });
-  else if (message.kind==="stream") queue=queue.then(()=>{ void follow(message.stream); });
+  else if (message.kind==="stream") queue=queue.then(()=>{ void follow(message.stream).catch(()=>send(false,{failed:true})); });
   else if (message.kind==="still") queue=queue.then(()=>readStill(message.image));
   else queue=queue.then(async()=>{
     await readVideo(message.image,message.image.width,message.image.height);
@@ -126,4 +128,5 @@ self.onmessage = (event:MessageEvent<ScanRequest>) => {
     await new Promise(next=>setTimeout(next,pause));
     post({parts:scan.parts,unsure:scan.unsure,found:!!tracker.anchor,ready:true});
   });
+  queue=queue.catch(()=>send(false,{failed:true}));
 };

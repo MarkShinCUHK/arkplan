@@ -150,6 +150,9 @@
   .sum strong { font-size: 18px; line-height: 22px; }
   .sum b { font-size: 14px; }
   .sum em { font-size: 13px; }
-  .dock .show { width: 112px; }
+  .dock .show { width: 114px; font-size: 13px; white-space: nowrap; }
+  .dock .sum[data-quick] { gap: 3px; }
+  .dock .sum[data-quick] button:not(.find) { font-size: 12px; }
+  .sum > span:only-child { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .sheet, .veil { transition-duration: 1ms; } .body { transition-delay: 0s; } }

@@ -11,19 +11,26 @@ import s from "./planner.module.css";
 export function StageForm({ d, path, name, from, add, children }: {
   d: DashboardView; path: Comparison; name: string; /** The stage now. Without it the row says itself what it changes. */ from?: string; add: () => void; children?: ReactNode;
 }) {
-  const [typed, setTyped] = useState<string>();
+  const [drafts, setDrafts] = useState<Record<number, string | undefined>>({});
+  const typed = drafts[path.to];
   const price = typed ?? path.gold?.toString() ?? "", planned = d.selected.get(path.id) ?? 0;
   function set(gold?: number) {
     d.setPrice(path, gold);
-    setTyped(undefined);
+    setDrafts(prev => ({ ...prev, [path.to]: undefined }));
   }
-  return <form onSubmit={e => { e.preventDefault(); if (price) set(Number(price)); }}>
+  return <form onSubmit={e => { e.preventDefault(); if (typed) set(Number(typed)); }}>
     <label>{name} 골드 직접 입력
-      <input inputMode="numeric" value={price ? num(+price) : ""} placeholder="골드" onChange={e => setTyped(digits(e.target.value))} /></label>
-    <button disabled={!price || typed === undefined}>적용</button>
+      <input inputMode="numeric" value={price ? num(+price) : ""} placeholder="골드" onChange={e => {
+        const value = digits(e.target.value);
+        setDrafts(prev => ({ ...prev, [path.to]: value }));
+      }} /></label>
+    <button disabled={!typed}>적용</button>
     {path.manual && <button type="button" onClick={() => set()}><RotateCcw size={14} />시세로 되돌리기</button>}
     {children}
     <span>{from === undefined ? d.stretch(path) : from + " → " + d.stageLabel(path, path.to) + "단계"} <b>+{power(path.gain)}</b> ({path.percent.toFixed(2)}%)</span>
-    <button type="button" className={s.primary} onClick={add}><Plus size={16} />{name}{leadsTo(path.kind, path.to, planned) && "만"} 담기</button>
+    <button type="button" className={s.primary} onClick={() => {
+      if (typed) set(Number(typed));
+      add();
+    }}><Plus size={16} />{typed ? num(+typed) + " G로" : name + (leadsTo(path.kind, path.to, planned) ? "만" : "")} 담기</button>
   </form>;
 }

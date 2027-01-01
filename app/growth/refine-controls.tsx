@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { CircleAlert, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { supplyGroups, tuners, typeStock, withSupply, type Supply } from "@/lib/growth/refine";
 import type { Market } from "@/lib/growth/types";
 import { digits, num } from "./shared";
@@ -16,7 +16,7 @@ export const short = (k: Supply) => k.replace(/생명의 |루멘테르 |위대�
 const everything = supplyGroups.map(g => g.name);
 
 /** Beside "가진 재료" until an amount is typed in, 0 included. */
-export const StockMissing = () => <span className={f.ask}><CircleAlert size={14} aria-hidden="true" />입력 필요!</span>;
+export const StockMissing = () => <span className={f.ask}>0개 기준</span>;
 
 /** Nothing is calculated while amounts are typed, only when this is pressed. */
 export function Calculate({ draft: { pending, percent, calculate }, after }: { draft: Draft; after?: () => void }) {

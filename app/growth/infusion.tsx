@@ -3,7 +3,9 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { CircleCheck, CircleHelp, RefreshCw, RotateCcw, WandSparkles } from "lucide-react";
 import { accessories, compareInfusion, coresPerTry, effectName, grades, infusionCost, infusionTime, kinds, partOf, phaseStep,
-  scrollName, scrolls, type Effect, type Roll } from "@/lib/growth/infusion";
+  scrollName, scrolls, type Effect, type OptionRule, type Roll } from "@/lib/growth/infusion";
+import { linesText, optionsOf, valueRule } from "@/lib/growth/options";
+import type { InfusionLink } from "@/lib/growth/infusion-link";
 import { cores, withSupply, type Refining } from "@/lib/growth/refine";
 import type { InfusionMarket } from "@/lib/growth/scroll-market";
 import { isRelic, slots, type Profile } from "@/lib/growth/types";
@@ -87,7 +89,8 @@ function EffectLabels({ effects, support }: { effects: Effect[]; support: boolea
     <span key={i}>{effectName(e.kind, support)} <b data-grade={e.grade}>{grades[e.grade]}</b></span>)}</div>;
 }
 
-function Transmute({ targets, support, relic, phase, xp, retry, stock, change, rate, setRate, power }: {
+function Transmute({ targets, support, relic, phase, xp, retry, stock, change, rate, setRate, power, rule }: {
+  rule?: OptionRule;
   targets: Effect[]; support: boolean; relic: boolean; phase: number; xp: number;
   retry: number | null; stock: string; change: (v:string)=>void; rate: string; setRate: (v:string)=>void;
   power: ReturnType<typeof infusionPower>;
@@ -98,8 +101,8 @@ function Transmute({ targets, support, relic, phase, xp, retry, stock, change, r
   const complete = draft.every(e=>e.kind >= 0 && e.grade >= 0);
   const price = Number(rate) || null;
   const shop = price && retry !== null ? limit : 0;
-  const decision = complete && targets.length ? transmute(draft,targets,remaining,+stock,shop,price,relic,retry) : null;
-  const best = decision && transmute(draft,targets,remaining,+stock,shop,price,relic,null);
+  const decision = complete && targets.length ? transmute(draft,targets,remaining,+stock,shop,price,relic,retry,rule) : null;
+  const best = decision && transmute(draft,targets,remaining,+stock,shop,price,relic,null,rule);
   const gain = power && complete ? power({phase:Math.max(1,phase),effects:draft}) : null;
   const move = decision?.move;
   const title = !targets.length ? "목표 옵션을 먼저 선택하세요" :
@@ -133,7 +136,7 @@ function Transmute({ targets, support, relic, phase, xp, retry, stock, change, r
       </div>
       <div className={f.results} aria-live="polite">
         <div className={f.verdict}><strong>{title}</strong>
-          <span>옵션 목표 · {targets.map(t=>(t.kind===7?"위력 또는 피해":effectName(t.kind,support))+" "+grades[t.grade]+" 이상").join(" / ") || "미선택"}</span>
+          <span>옵션 목표 · {rule ? linesText(targets) + "과 같은 가치 이상" : targets.map(t=>(t.kind===7?"위력 또는 피해":effectName(t.kind,support))+" "+grades[t.grade]+" 이상").join(" / ") || "미선택"}</span>
         </div>
         {gain !== null && <p>지금 세 줄을 저장할 때 예상 전투력 {points(gain)}{gain<0 && " · 현재 저장 효과 유지 권장"}</p>}
         {decision && best && retry!==0 && <>
@@ -173,7 +176,7 @@ function Info({ close }: { close: () => void }) {
       <p>보유분 소진 후 구매는 보유 마력핵으로 가능한 횟수까지만 주입하고, 목표에 못 미치면 같은 가격에 주문서를 사는 경우입니다. 주문서를 사용하면 저장된 세 줄과 위상이 교체되고 위상 경험치는 초기화됩니다.</p>
       <h3>성공 기준</h3>
       <p>줄마다 종류와 등급, 위상 즉시 상승이 독립이라고 가정합니다. 중복 옵션은 허용하되 한 줄은 한 조건에만 씁니다. 옵션은 순서와 무관하며, 선택한 등급 이상이면 성공입니다.</p>
-      <p>목표 옵션이 나오면 저장하고, 이후에는 덮어쓰지 않고 남은 위상만 올립니다. 종류가 다른 더 좋은 조합은 자동으로 인정하지 않습니다. 변성은 아직 저장하지 않은 세 줄에서만 따로 계산합니다.</p>
+      <p>목표 옵션이 나오면 저장하고, 이후에는 덮어쓰지 않고 남은 위상만 올립니다. 장비창의 전투력 합계 기준은 종류가 달라도 같은 가치 이상이면 성공입니다. 지정 옵션 기준은 선택한 종류와 최소 등급을 모두 만족해야 합니다. 변성은 아직 저장하지 않은 세 줄에서만 따로 계산합니다.</p>
       <p>장비 정보가 확인되면 딜러와 서포터 모두 같은 위상에서 옵션 교체 전후의 전투력을 비교합니다. 옵션 수치는 공개 장비 데이터와 로아베스팅 1위상 표 기준입니다. 단계당 기초 수치의 15%를 더하고 표시 단위로 버리므로 실제 전투력과 조금 다를 수 있습니다.</p>
       <p>위상 경험치는 직접 입력하지 않으면 0입니다. 미주입은 첫 주입으로 1단계가 된다고 가정합니다. 이미 목표인 경우에는 비용이 들지 않습니다.</p>
       <h3>주문서와 시세</h3>
@@ -188,10 +191,12 @@ function Info({ close }: { close: () => void }) {
   </Modal>;
 }
 
-export function Infusion({ profile, initialSlot, initialPhase, settings, update }: {
-  profile?: Profile; initialSlot?: number; initialPhase?: number;
+export function Infusion({ profile, initial, settings, update }: {
+  profile?: Profile; initial?: InfusionLink;
   settings: Refining; update: (next: Refining) => void;
 }) {
+  const initialSlot = initial?.slot, initialPhase = initial?.phase, lines = initial?.lines;
+  const hasLines = !!lines?.length;
   const [market, setMarket] = useState<InfusionMarket>();
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -203,9 +208,11 @@ export function Infusion({ profile, initialSlot, initialPhase, settings, update 
   const [xp, setXp] = useState("");
   const [from, setFrom] = useState<number>();
   const [scrollOverride, setScrollOverride] = useState("");
-  const [mode, setMode] = useState(initialPhase ? 1 : 0);
+  const [mode, setMode] = useState(() => !initialPhase ? 0 : !hasLines ? 1 :
+    profile?.gear.find(g => g.id === initialSlot)?.phase === initialPhase ? 2 : 0);
+  const [byValue, setByValue] = useState(hasLines);
   const [custom, setCustom] = useState<Roll | undefined>(() =>
-    initialPhase ? {...scrolls[tier - 1], phase: initialPhase} : undefined);
+    initialPhase ? { phase: initialPhase, effects: hasLines ? [...lines, none, none].slice(0, 3) : scrolls[tier - 1].effects } : undefined);
   const [edited, setEdited] = useState<Roll>();
   const [checked, setChecked] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -231,12 +238,17 @@ export function Infusion({ profile, initialSlot, initialPhase, settings, update 
   const core = settings.prices[material] ?? quote ?? null;
   const price = !canBuy ? null : scrollOverride ? Number(scrollOverride) || null : market?.prices[scrollName(part, tier)] ?? null;
   const currentEffects = from === undefined ? gear?.effects : undefined;
+  const goal = useMemo(()=>target.effects.filter(e=>e.kind >= 0),[target]);
+  const canCompare = mode !== 1 && goal.length > 0;
+  const options = hasLines && slot === initialSlot && profile ? optionsOf(profile, slot) : null;
+  const rule = useMemo(() => byValue && canCompare && options ? valueRule(options, goal) : undefined,
+    [byValue, canCompare, options, goal]);
   const comparison = useMemo(() => {
     const effects = mode === 1 ? [] : target.effects.filter(e => e.kind >= 0);
     return compareInfusion({phase, effects: currentEffects ?? []},
       {phase: mode === 2 ? 0 : target.phase, effects}, scroll, checked || known, owned,
-      core, price, Number(xp), charge);
-  }, [phase, currentEffects, mode, target, scroll, checked, known, owned, core, price, xp, charge]);
+      core, price, Number(xp), charge, rule);
+  }, [phase, currentEffects, mode, target, scroll, checked, known, owned, core, price, xp, charge, rule]);
   const c = comparison;
   const achieved = c.tries === 0;
   const noGoal = mode === 2 && target.effects.every(e => e.kind < 0);
@@ -246,10 +258,8 @@ export function Infusion({ profile, initialSlot, initialPhase, settings, update 
   const simple = infusionTime(phase, nextLevel, Number(xp), 1, true);
   const nextCost = infusionCost(simple, owned, core, null, charge).direct;
   const optionCost = infusionCost(infusionTime(phase,phase,0,c.chance,c.saved), owned, core, null, charge).direct;
-  const goal = useMemo(()=>target.effects.filter(e=>e.kind >= 0),[target]);
-  const canCompare = mode !== 1 && goal.length > 0;
-  const outcome = useMemo(()=>power && canCompare && !c.saved ? conditionalGain(power,phase,goal) : null,
-    [power,canCompare,c.saved,phase,goal]);
+  const outcome = useMemo(()=>power && canCompare && !c.saved ? conditionalGain(power,phase,goal,rule) : null,
+    [power,canCompare,c.saved,phase,goal,rule]);
   const optionGain = outcome?.gain ?? null;
   const phaseGain = power && currentEffects && phase < 11 ? power({phase:nextLevel,effects:currentEffects}) : null;
   const scrollGain = power && canBuy && (checked || known) ? power(scroll) : null;
@@ -283,7 +293,7 @@ export function Infusion({ profile, initialSlot, initialPhase, settings, update 
   }
   function switchSlot(next: number) {
     if (next === slot) return;
-    setSlot(next); setFrom(undefined); setXp("");
+    setSlot(next); setFrom(undefined); setXp(""); setByValue(false);
     if (partOf(next) !== part || (next <= 10) !== canBuy) switchScroll(tier);
   }
   const headline = noGoal ? "목표 옵션을 골라 주세요" : achieved ? "이미 목표 달성" :
@@ -365,7 +375,7 @@ export function Infusion({ profile, initialSlot, initialPhase, settings, update 
         </div></>}
         <div className={s.between}>
           <h3>비교 목표</h3>
-          {canBuy && <button className={f.restore} onClick={() => { setCustom(undefined); setMode(0); }}>
+          {canBuy && <button className={f.restore} onClick={() => { setCustom(undefined); setMode(0); setByValue(false); }}>
             <RotateCcw size={14} />주문서와 동일하게
           </button>}
         </div>
@@ -377,11 +387,17 @@ export function Infusion({ profile, initialSlot, initialPhase, settings, update 
             {phases.slice(1).map(n => <option key={n} value={n}>{n}단계 이상</option>)}
           </select>
         </label>}
-        {mode !== 1 && <Options title="목표" support={support} effects={target.effects}
-          set={effects => setCustom({...target, effects})} />}
+        {mode !== 1 && options && <div className={s.segment + " " + f.modes} role="group" aria-label="옵션 성공 기준">
+          <button aria-pressed={byValue} onClick={() => { setByValue(true); setCustom({...target, effects: [...lines!, none, none].slice(0, 3)}); }}>장비창 기준</button>
+          <button aria-pressed={!byValue} onClick={() => setByValue(false)}>지정 옵션만</button>
+        </div>}
+        {rule ? <p className={f.meta}>{linesText(goal)} · 위상 {options!.phase}에서 세 줄의 전투력 합계가 같거나 높으면 성공</p>
+          : mode !== 1 && <Options title="목표" support={support} effects={target.effects}
+            set={effects => { setByValue(false); setCustom({...target, effects}); }} />}
+        {byValue && canCompare && !rule && <p className={f.warning}>장비 정보를 확인할 수 없어 지정한 종류와 등급만 비교합니다.</p>}
         <div className={f.presets}>
-          <button onClick={() => { setMode(2); setCustom({...target, effects: [{kind:0,grade:4},none,none]}); }}>위력 최상급 1줄</button>
-          <button onClick={() => { setMode(2); setCustom({...target, effects: [{kind:7,grade:3},{kind:7,grade:3},none]}); }}>위력 또는 피해 상급 이상 2줄</button>
+          <button onClick={() => { setByValue(false); setMode(2); setCustom({...target, effects: [{kind:0,grade:4},none,none]}); }}>위력 최상급 1줄</button>
+          <button onClick={() => { setByValue(false); setMode(2); setCustom({...target, effects: [{kind:7,grade:3},{kind:7,grade:3},none]}); }}>위력 또는 피해 상급 이상 2줄</button>
         </div>
         <button className={s.primary} aria-expanded={pending} onClick={()=>{
           setPending(!pending);
@@ -394,7 +410,7 @@ export function Infusion({ profile, initialSlot, initialPhase, settings, update 
       <div className={f.results} aria-live="polite">
         <div className={f.verdict}>
           <strong>{negativeScroll && !achieved && c.winner?.name.includes("구매") ? "구매 시 전투력 하락 주의" : headline}</strong>
-          {!achieved && !noGoal && <span>{modes[mode]} · {mode === 1 ? "옵션 무관" : "종류 일치, 선택 등급 이상"} · 변성 제외</span>}
+          {!noGoal && <span>{modes[mode]} · {mode === 1 ? "옵션 무관" : rule ? "장비창 전투력 합계 이상" : "종류 일치, 선택 등급 이상"} · 변성 제외</span>}
           {!negativeScroll && !noGoal && !achieved && c.winner && !!c.difference && !loading &&
             <span>다음으로 저렴한 방법보다 평균 {num(c.difference)} G 절약</span>}
           {achieved && !noGoal && <span>추가 비용 0 G</span>}
@@ -441,7 +457,7 @@ export function Infusion({ profile, initialSlot, initialPhase, settings, update 
         <p>보유 마력핵은 0 G로 계산합니다. {canBuy ? "주문서를 쓰면 기존 옵션과 위상이 바뀌고 경험치가 초기화됩니다." : "이 부위는 주문서 비교 대상이 아닙니다."}</p>
       </div>
     </div>
-    {pending && <Transmute key={slot} targets={canCompare ? goal : []} support={support} relic={relic}
+    {pending && <Transmute key={slot} targets={canCompare ? goal : []} rule={rule} support={support} relic={relic}
       phase={phase} xp={+xp} retry={optionCost} stock={controllers[controllerIndex]}
       change={v=>setControllers(controllers.map((n,i)=>i===controllerIndex?v:n))}
       rate={crystals} setRate={setCrystals} power={power} />}

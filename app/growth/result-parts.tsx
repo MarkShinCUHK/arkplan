@@ -5,14 +5,14 @@ import { checklist } from "@/lib/growth/checklist";
 import { optionsOf } from "@/lib/growth/options";
 import { drawsLines } from "@/lib/growth/power";
 import type { Kind, Profile } from "@/lib/growth/types";
-import type { Line } from "@/lib/growth/gem-groups";
+import { gemPlan, type Line } from "@/lib/growth/gem-groups";
 import { entries, rewardSteps } from "@/lib/growth/thresholds";
 import { CostDialog } from "./cost-dialog";
 import { InfusionDialog } from "./infusion-dialog";
 import { NaesilPanel } from "./naesil-panel";
 import { RefineDialog } from "./refine-dialog";
 import { forget, togglePin, useRecent } from "./recent";
-import { label, Modal, num, power, symbols } from "./shared";
+import { label, Modal, power, symbols } from "./shared";
 import { partner } from "./use-board";
 import type { DashboardView } from "./use-dashboard";
 import s from "./planner.module.css";
@@ -39,7 +39,7 @@ export function NameLink({ p }: { p: Profile }) {
 /** The stop the page talks about: the one picked, otherwise the next. */
 export function goalOf({ p, target, next }: DashboardView) {
   return target !== null && target > p.power
-    ? { cut: target, label: [...entries, ...rewardSteps].find(x => x.cut === target)?.label ?? "전투력 " + num(target) }
+    ? { cut: target, label: [...entries, ...rewardSteps].find(x => x.cut === target)?.label ?? "전투력 " + power(target) }
     : next && { cut: next.cut, label: next.label };
 }
 
@@ -65,9 +65,9 @@ export function Missed({ d, children, className }: { d: DashboardView; className
   const todo = checklist(d.p, d.collection).filter(i => i.status === "todo");
   return <>
     <button type="button" className={className} onClick={() => setOpen(true)}>
-      {children ? children(todo.length, todo.map(i => i.name)) : <><CircleAlert size={15} />놓친 것 <b>{todo.length}</b></>}
+      {children ? children(todo.length, todo.map(i => i.name)) : <><CircleAlert size={15} />놓친 내실 <b>{todo.length}개</b></>}
     </button>
-    {open && <Modal title="놓친 것 점검" size="full" onClose={() => setOpen(false)}>
+    {open && <Modal title="놓친 내실" size="full" onClose={() => setOpen(false)}>
       <div className={t.sheetBody}><NaesilPanel profile={d.p} collection={d.collection} checking={d.checking} /></div>
     </Modal>}
   </>;
@@ -78,21 +78,22 @@ export function AddButton({ d, line, className }: { d: DashboardView; line: Line
   if (n === 1) return <button type="button" className={className} aria-pressed={!!picked.length}
     aria-label={label(r) + (picked.length ? " 계획에서 빼기" : " 계획에 추가")} title={picked.length ? "계획에서 빼기" : "계획에 추가"}
     onClick={() => d.toggle(r)}>{picked.length ? <Check size={16} /> : <Plus size={16} />}</button>;
+  const { addTo } = gemPlan(line, d.selected);
   return <span className={t.counter} role="group" aria-label={r.name + " 계획에 추가한 개수"} data-picked={!!picked.length}>
     <button type="button" aria-label="1개 빼기" disabled={!picked.length} onClick={() => d.toggle(picked[picked.length - 1])}><Minus size={14} /></button>
     <b aria-live="polite">{picked.length}<small>/{n}</small></b>
-    <button type="button" aria-label="1개 추가" disabled={picked.length === n}
-      onClick={() => d.pin(members.find(m => !d.selected.has(m.id))!)}><Plus size={14} /></button>
+    <button type="button" aria-label={addTo + "레벨 1개 추가"} title={addTo + "레벨 1개 추가"} disabled={picked.length === n}
+      onClick={() => d.pin({ ...members.find(m => !d.selected.has(m.id))!, to: addTo })}><Plus size={14} /></button>
   </span>;
 }
 
-export function Details({ d }: { d: DashboardView }) {
+export function Details({ d, paused }: { d: DashboardView; paused?: boolean }) {
   const { editingRow: r } = d;
   if (!r) return null;
   const close = () => d.setEditing("");
   if (r.kind === "refine") return <RefineDialog key={r.id} d={d} row={r} close={close} />;
   const options = r.kind === "phase" && drawsLines(d.p) && optionsOf(d.p, r.index);
-  if (options) return <InfusionDialog key={r.id} d={d} row={r} options={options} close={close} />;
+  if (options) return <InfusionDialog key={r.id} d={d} row={r} options={options} close={close} paused={paused} />;
   const other = d.groups.find(g => (r.kind === "polish" || r.kind === "tune") && g[0].kind === partner[r.kind] && g[0].index === r.index);
   return <CostDialog key={r.id} row={r} partner={other ? d.pathsOf(other[0]) : []} close={close} limit={d.limit} compare={d.compare} showPolish={d.showPolish}
     data={d.data} reuse={d.reuse} deepCraft={d.settings.deepCraft} paths={d.editingPaths} span={d.editSpan}

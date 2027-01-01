@@ -1,5 +1,5 @@
 import { infusionPower } from "./effect-power";
-import { grades, gradeRates, jointTries, typeRates, type Effect } from "./infusion";
+import { grades, gradeRates, jointTries, typeRates, type Effect, type OptionRule } from "./infusion";
 import { infusionStage, infusionTo } from "./stages";
 import type { Profile } from "./types";
 
@@ -26,6 +26,7 @@ export type Options = {
   now: number;
   /** The number of a set of lines, from the least worth up. 0 when it is no better than the lines worn. */
   rankOf: (lines: Effect[]) => number;
+  rankForComparison: (lines: Effect[]) => number;
   goalOf: (rank: number) => OptionGoal;
   /** The stages to plan with. Each goes at most one phase further than the one before, and never asks for worse lines. */
   stages: number[];
@@ -33,6 +34,18 @@ export type Options = {
 /** A goal that takes more infusions than this on average is never planned with, unless the reader picks it. */
 export const rarest = 10000;
 export const lastPhase = 11;
+
+/** The popup and the standalone calculator must accept the same set of rolls. */
+export function valueRule(options: Options, lines: Effect[]): OptionRule | undefined {
+  if (!lines.length || lines.some(x => !valued.includes(x.kind))) return;
+  const rank = options.rankForComparison(lines);
+  if (!rank) return;
+  const { least, chance } = options.goalOf(rank);
+  return {
+    chance,
+    accepts: roll => roll.reduce((sum, x) => sum + (options.worth[x.kind]?.[x.grade] ?? 0), 0) >= least - 1e-6
+  };
+}
 /** Stages further apart than this in infusions get one more between them. */
 const gap = 1.5;
 
@@ -115,8 +128,9 @@ function solve(p: Profile, id: number): Options | null {
     way.push(to);
   }
   const stages = way.slice(1).map(x => infusionTo(x.to, x.rank));
-  return { phase, worth, now, goalOf, stages, rankOf(lines) {
-    const rank = ranks.get(nameOf(lines.filter(x => valued.includes(x.kind)))) ?? 0;
+  const rankForComparison = (lines: Effect[]) => ranks.get(nameOf(lines.filter(x => valued.includes(x.kind)))) ?? 0;
+  return { phase, worth, now, goalOf, stages, rankForComparison, rankOf(lines) {
+    const rank = rankForComparison(lines);
     return rank && order[rank - 1].value >= now + .01 ? rank : 0;
   } };
 }

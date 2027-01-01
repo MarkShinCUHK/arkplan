@@ -18,7 +18,7 @@ export function RefineDialog({ d, row, close }: { d: DashboardView; row: Compari
     <div className={f.dialog}>
       <StageList rows={stageRows(paths)} picked={path.to} span={span} limit={d.limit} pick={setTo} />
       <StageView index={row.index} from={first} to={path.to} market={d.market} settings={d.editSettings} draft={draft} owned={d.owned} />
-      <StageForm key={path.to} d={d} path={path} from={String(first)} name={path.to + "단계까지"}
+      <StageForm d={d} path={path} from={String(first)} name={path.to + "단계까지"}
         add={() => { if (draft.pending) d.update(draft.now); d.applyPath(path); close(); }} />
     </div>
   </Modal>;

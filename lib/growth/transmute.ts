@@ -1,4 +1,4 @@
-import { gradeRates, matches, type Effect, typeRates } from "./infusion";
+import { gradeRates, matches, type Effect, type OptionRule, typeRates } from "./infusion";
 
 type Move = { line: number; field: "kind" | "grade" };
 type Decision = { move: Move | null; probability: number; used: number; bought: number };
@@ -6,7 +6,7 @@ type Decision = { move: Move | null; probability: number; used: number; bought: 
 // Optimize the six selectable cells of a *pending* roll. Re-evaluate after
 // each outcome, stopping on success or if the remaining rolls cannot help.
 export function transmute(lines: Effect[], targets: Effect[], remaining: number, stock: number,
-  purchaseLimit: number, crystalPrice: number | null, relic: boolean, retryGold: number | null) {
+  purchaseLimit: number, crystalPrice: number | null, relic: boolean, retryGold: number | null, rule?: OptionRule) {
   const budget = Math.min(remaining, 3, stock + (crystalPrice === null ? 0 : purchaseLimit));
   const unit = crystalPrice === null ? 0 : crystalPrice * (relic ? 100 : 35) / 95;
   const memo = new Map<string, Decision>();
@@ -15,7 +15,7 @@ export function transmute(lines: Effect[], targets: Effect[], remaining: number,
     const key = left + ":" + current.map(e => e.kind * 5 + e.grade).join(",");
     const known = memo.get(key);
     if (known) return known;
-    const done = matches(current, targets);
+    const done = rule ? rule.accepts(current) : matches(current, targets);
     let best: Decision = {move: null, probability: done ? 1 : 0, used: 0, bought: 0};
     if (left > 0 && !done) {
       for (let line = 0; line < current.length; line++) {

@@ -28,9 +28,9 @@ const filters = { all: "전체", gold: "골드", progress: "내실" };
 
 /** One table row for a group of gems, wired to the plan. */
 function gemLineOf(d: DashboardView, line: Line) {
-  const { p, focus, selected, changes, category, edit, pin, toggle, pickedOf, plannedPast, aim } = d;
+  const { p, focus, selected, changes, category, edit, pin, toggle, pickedOf, aim } = d;
   const { row, members } = line, picked = pickedOf(line);
-  return <GemLine key={row.id} line={line} picked={picked.length} source={category(row)} past={plannedPast(line)}
+  return <GemLine key={row.id} line={line} picked={picked.length} source={category(row)} selected={selected}
     gain={members.length > 1 ? total(p, members).gain : row.gain}
     pending={members.some(r => !!changes[r.id])} focused={members.some(r => r.id === focus)}
     edit={() => edit(row)} aim={to => aim(line, to)}

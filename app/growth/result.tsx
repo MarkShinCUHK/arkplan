@@ -3,7 +3,7 @@ import { ChevronRight, PackageOpen, Pencil, RotateCcw } from "lucide-react";
 import { bestValue, openRaids, planRoute, stagesAhead, type RouteStep } from "@/lib/growth/route";
 import { Comparisons, GemsView, GridView } from "./dashboard-parts";
 import { PowerSteps, type Goal } from "./goal";
-import { Count, Gauge } from "./gauge";
+import { Gauge } from "./gauge";
 import { Equipment } from "./board";
 import { aimAt, Dock, DockOpening, type Change } from "./dock";
 import { Details, goalOf, KindIcon, limitOf, Missed, NameLink, Portrait, PowerNote } from "./result-parts";
@@ -29,15 +29,15 @@ function Hero({ d, change, arriving, arrived }: { d: DashboardView; change: Chan
       <div>
         <h1><NameLink p={p} /></h1>
         <p>{p.server} · {p.job} · {power(p.level)}</p>
-        <strong><Count value={p.power} run={arriving} /></strong>
+        <strong>{power(p.power)}</strong>
         <PowerNote d={d} />
       </div>
     </div>
     {d.tab === "main" && <>
       <div className={s.say}>
         <h2>{!stop ? "모든 구간을 넘었어요" : reached ? <>{stop.label} <em>도달 예상</em></>
-          : unreachable ? <>{stop.label}까지 <mark data-short="true">{num(Math.ceil(unreachable.short))}</mark> 모자라요</>
-          : <>{stop.label}까지 <mark>{num(Math.ceil(stop.cut - p.power))}</mark> 남았어요</>}</h2>
+          : unreachable ? <>{stop.label}까지 <mark data-short="true">{power(unreachable.short)}</mark> 모자라요</>
+          : <>{stop.label}까지 <mark>{power(stop.cut - p.power)}</mark> 남았어요</>}</h2>
         <p>{unreachable ? <>{limitOf(d)} <b>{power(unreachable.maximum)}</b>까지 올릴 수 있어요</>
           : open.length ? <>지금 갈 수 있는 곳 <b>{open.map(r => r.name + " " + r.difficulty).join(", ")}</b></> : "아직 입장할 수 있는 2부 레이드가 없어요"}</p>
         <Missed d={d} />
@@ -152,6 +152,6 @@ export function Result(props: DashboardProps) {
       {board.table ? <Comparisons d={d} /> : <Equipment d={d} board={board} places={places} />}
     </>}
     <Dock key={tab} d={d} change={d.changeGoal} ahead={ahead} steps={steps} joined={joined} setJoined={setJoined} diff={diff} drop={drop} restore={restore} />
-    <Details d={d} />
+    <Details d={d} paused={props.paused} />
   </div>;
 }

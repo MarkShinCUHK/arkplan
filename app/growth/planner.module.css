@@ -532,13 +532,21 @@
 .ytick small { white-space: nowrap; position: absolute; right: calc(100% + 10px); transform: translateY(-50%); }
 .axis { text-align: center; font-size: 12px; font-weight: bold; color: var(--dim); margin: 40px 0 16px; }
 .plot .dot {
-  position: absolute; width: 19px; height: 19px; background: var(--solid); color: var(--on-solid);
-  border: 1px solid var(--paper); border-radius: 50%; transform: translate(-50%,50%); font-size: 11px; padding: 0;
+  position: absolute; width: 26px; height: 26px; background: var(--solid); color: var(--on-solid);
+  border: 2px solid var(--paper); border-radius: 50%; transform: translate(-50%,50%); font-size: 13px; padding: 0;
 }
 .plot .dot[data-kind=book] { background: #8254bb; }
 .plot .dot[data-kind=gem] { background: #008467; }
 .plot .dot[data-kind=phase] { background: #be6322; }
 .chart strong small { margin-left: 10px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.chart .between > strong { word-break: keep-all; }
+.chart .segment { flex: none; }
+.chart .segment button { white-space: nowrap; min-width: 48px; }
+@media (max-width: 560px) {
+  .chart strong small { display: block; margin: 3px 0 0; }
+  .chart .segment button { height: 36px; }
+  .chart .key { margin-top: 8px; }
+}
 .key { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
 .key li { display: inline-flex; align-items: center; gap: 6px; }
 .key i { width: 11px; height: 11px; border-radius: 50%; }
@@ -550,15 +558,13 @@
 :is(.key i, .chart .plot .dot)[data-kind=core] { background: var(--k-core); }
 .chart .plot .dot { color: var(--on-kind); }
 .key b { color: var(--brand); }
-.chart .dot small { position: absolute; left: calc(100% + 4px); white-space: nowrap; font-size: 12px; font-weight: 650; color: var(--ink); pointer-events: none; }
-.chart .dot small[data-side=left] { left: auto; right: calc(100% + 4px); }
-.chart .dot small:is([data-side=top], [data-side=bottom]) { left: 50%; transform: translateX(-50%); }
-.chart .dot small[data-side=top] { bottom: calc(100% + 1px); }
-.chart .dot small[data-side=bottom] { top: calc(100% + 1px); }
+.chart .plot .dot[data-kind=mixed] { background: var(--ink); color: var(--paper); }
+.chart .key button { height: 32px; font-size: 14px; padding: 0 4px; }
 .plot .dot[aria-pressed=true] { outline: 2px solid var(--ink); z-index: 2; }
 .graphItems { border-top: 1px solid var(--line); padding-top: 8px; }
-.graphItems button { display: flex; width: 100%; gap: 12px; height: auto; min-height: 36px; text-align: left; }
-.graphItems button b { margin-right: auto; }
+.graphItems button { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0,1fr)); width: 100%; gap: 12px; height: auto; min-height: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.graphItems button b { text-align: left; }
+.graphItems button + button { border-top: 1px solid var(--line); }
 .graphItems strong, .bars b { color: var(--mint); }
 .bars button { display: grid; width: 100%; grid-template-columns: 150px 1fr 80px; text-align: left; height: auto; min-height: 38px; }
 .bars b { text-align: right; }
@@ -605,7 +611,9 @@
   .table tr[data-picked=true] td:first-child { background: var(--blue); }
   .chart, .bars { padding: 14px; }
   .plot { height: 270px; margin: 28px 16px 0 44px; }
-  .graphItems button { padding: 6px 0; font-size: 12px; gap: 6px; }
+  .graphItems button { padding: 8px 0; font-size: 14px; gap: 4px 8px; grid-template-columns: minmax(0, 1fr) auto; }
+  .graphItems button strong { text-align: left; }
+  .plot .dot { width: 30px; height: 30px; }
   .bars button { grid-template-columns: 104px 1fr 58px; padding: 4px 0; font-size: 12px; }
   .segment button { font-size: 12px; padding: 0 8px; gap: 4px; }
   .segment button svg { width: 14px; }

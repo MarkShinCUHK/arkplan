@@ -161,7 +161,7 @@ export function Dock({ d, change, ahead, steps, joined, setJoined, diff, drop, r
             <i aria-hidden="true" /><span>같은 부위</span> 모아보기</button>
           {(planned || !!d.goal[d.goal.mode]) && <button type="button" className={s.clear} onClick={clear} title="계획 비우기" aria-label="계획 비우기"><RotateCcw size={16} /></button>}
           <button type="button" className={s.show} data-planned={planned} aria-expanded={open} aria-controls="upgrade-route" onClick={() => setOpen(!open)}>
-            {open ? "접기" : "자세히 보기"}{open ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
+            {open ? "접기" : planned ? "계획 상세" : "목표·예산 변경"}{open ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
           </button>
         </div>
       </div>

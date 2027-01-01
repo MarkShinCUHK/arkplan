@@ -11,6 +11,8 @@ import { Craft } from "./craft";
 import { StandaloneGems } from "./gems-tab";
 import { initialRefining } from "@/lib/growth/refine";
 import { Infusion } from "./infusion";
+import { decodeInfusion, encodeInfusion, type InfusionLink } from "@/lib/growth/infusion-link";
+import type { Effect } from "@/lib/growth/infusion";
 import { Polish } from "./polish";
 import type { Snapshot } from "@/lib/growth/types";
 import { Logo } from "./logo";
@@ -30,11 +32,13 @@ const noticeKey = "arkplan-notice-dealer-score-v1";
 
 type ViewId = "home" | "main" | "gems" | "grid" | "infuse" | "polish" | "craft";
 
-function syncUrlWith(next: ViewId, charName?: string, replace = false) {
+function syncUrlWith(next: ViewId, charName?: string, replace = false, request?: InfusionLink) {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
   // Links from the time of the design drafts still carry one.
   url.searchParams.delete("look");
+  if (next === "infuse" && request && charName) url.searchParams.set("infusion", encodeInfusion(request));
+  else url.searchParams.delete("infusion");
   if (charName) url.searchParams.set("name", charName);
   else url.searchParams.delete("name");
   const param = charName
@@ -123,7 +127,7 @@ function Basis({ onClose }: { onClose: () => void }) {
 type Loaded = { data: Snapshot; version: number };
 
 /** `link` is what the address names, so the server already draws that screen instead of the home screen. */
-export default function GrowthPlanner({ link, night }: { link: { name: string; tool: string }; night: boolean }) {
+export default function GrowthPlanner({ link, night }: { link: { name: string; tool: string; infusion?: string }; night: boolean }) {
   const linked = viewFrom(link.tool, !!link.name);
   const [dark, setDark] = useState(night);
   const [info, setInfo] = useState(false);
@@ -137,7 +141,8 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
   const [view, setView] = useState<ViewId>(linked);
   const [polish, setPolish] = useState<{ slot?: number; line?: number } | undefined>(linked === "polish" ? {} : undefined);
   const [refining, setRefining] = useState(initialRefining);
-  const [tool, setTool] = useState<{ slot?: number; phase?: number; version: number } | undefined>(linked === "infuse" ? { version: 1 } : undefined);
+  const [tool, setTool] = useState<{ request?: InfusionLink; version: number } | undefined>(() =>
+    linked === "infuse" ? { request: link.name ? decodeInfusion(link.infusion ?? null) : undefined, version: 1 } : undefined);
   const { check, verify } = useCharacterCheck(name.trim());
   const profile = check?.status === "ready" ? check.data.profile : undefined;
   const named = loaded?.data.profile.name ?? (opening || undefined);
@@ -208,7 +213,10 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     const params = new URLSearchParams(window.location.search);
     const target = params.get("name")?.trim() ?? "";
     const next = viewFrom(params.get("tool"), !!target);
-    if (next === "infuse") setTool(prev => prev ?? { version: 1 });
+    if (next === "infuse") {
+      const request = target ? decodeInfusion(params.get("infusion")) : undefined;
+      setTool(prev => ({ request, version: (prev?.version ?? 0) + 1 }));
+    } else if (target !== named) setTool(undefined);
     if (next === "polish") setPolish(prev => prev ?? {});
     if (!target) {
       stopOpening();
@@ -272,17 +280,21 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     const result = await verify(true);
     setBusy(false);
     if (result?.status !== "ready") return;
-    if (loaded && loaded.data.profile.name !== result.data.profile.name) setRefining(initialRefining);
+    if (loaded && loaded.data.profile.name !== result.data.profile.name) {
+      setRefining(initialRefining);
+      setTool(view === "infuse" ? { version: 1 } : undefined);
+    }
     const nextView = loaded || view === "grid" ? view : "main";
     setView(nextView);
     syncUrlWith(nextView, result.data.profile.name);
     setLoaded(prev => ({ data: result.data, version: (prev?.version ?? 0) + 1 }));
   }
 
-  function compare(slot?: number, phase?: number) {
-    setTool(prev => !prev || slot ? { slot, phase, version: (prev?.version ?? 0) + 1 } : prev);
+  function compare(slot?: number, phase?: number, lines: Effect[] = []) {
+    const request = slot && phase ? { slot, phase, lines } : undefined;
+    if (!tool || request || tool.request) setTool({ request, version: (tool?.version ?? 0) + 1 });
     setView("infuse");
-    syncUrlWith("infuse", named);
+    syncUrlWith("infuse", named, false, request);
     if (slot) requestAnimationFrame(() => document.getElementById("tools")?.scrollIntoView({block: "start"}));
   }
 
@@ -305,7 +317,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
   const feedback = (
     <div className={s.feedback} id="name-feedback" role="status" aria-live="polite">
       {check?.status === "checking" && <span data-quiet="true"><LoaderCircle size={15} />캐릭터 확인 중</span>}
-      {check?.status === "error" && <span className={s.over}>{check.message}</span>}
+      {check?.status === "error" && <span className={s.over}>{check.message}{loaded && " 현재 표시 중: " + loaded.data.profile.name}</span>}
       {!loaded && found}
     </div>
   );
@@ -386,7 +398,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
         {view!=="craft" && pet.prompt}
         {view==="craft" && <Craft/>}
         {(loaded || view !== "home") && <div hidden={view !== "main" && view !== "gems" && view !== "grid"}>
-          {loaded ? <Result key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} compare={compare} checking={pet.checking} collection={pet.collection}
+          {loaded ? <Result key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} compare={compare} paused={view !== "main"} checking={pet.checking} collection={pet.collection}
             settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" || view === "grid" ? view : "main"}
             showGrid={() => { setView("grid"); syncUrl("grid"); }} />
             : opening ? <ResultOpening name={opening} />
@@ -403,9 +415,9 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
             initialSlot={polish.slot} initialLine={polish.line} settings={refining} update={setRefining}
             key={[character?.name, polish.slot, polish.line].join(":")} />
         </div>}
-        {tool && (loaded || view !== "home") && <div hidden={view !== "infuse"}>
+        {tool && !opening && (loaded || view !== "home") && <div hidden={view !== "infuse"}>
           <Infusion key={tool.version + ":" + (character?.name ?? "")} profile={character} settings={refining} update={setRefining}
-            initialSlot={tool.slot} initialPhase={tool.phase} />
+            initial={tool.request} />
         </div>}
       </main>
       {notice && <Notice hidden={hidden} dismiss={dismiss} />}

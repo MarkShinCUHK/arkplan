@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { test } from "node:test";
-import { addReading, newScan, prepareSamples, readFrame, scalesFor, scanned, toGray, type GemRow, type Gray, type Reading } from "../lib/growth/gem-vision";
+import { addReading, newScan, prepareSamples, readablePanel, readFrame, scalesFor, scanned, scanReplacement, toGray, type GemRow, type Gray, type Reading } from "../lib/growth/gem-vision";
 import { gemKinds } from "../lib/growth/grid-roll";
 
 /** Plain 8-bit RGBA PNG, enough for the sample sheet. */
@@ -95,4 +95,24 @@ test("겹치는 화면을 이어 붙이고 똑같은 젬의 개수를 지킴",()
 test("창 크기별로 알맞은 배율부터 시도",()=>{
   assert.deepEqual([1080,1440,2160,1106,1471].map(h=>scalesFor(h)[0]),[1,.75,.5,1,.75]);
   assert.ok(scalesFor(900)[0]===1.2 && scalesFor(720,true).includes(Math.round(1112/720*10000)/10000));
+  assert.ok(scalesFor(1350).includes(.8) && scalesFor(1620).includes(.6667));
+});
+
+test("계열만 찾았거나 읽을 수 없는 줄이 있으면 공유 배율을 고정하지 않는다",()=>{
+  const item=gem(0,4,5,0,3,1,3);
+  assert.equal(readablePanel(null),false);
+  assert.equal(readablePanel({family:0,rows:["empty",item]}),false);
+  assert.equal(readablePanel({family:0,rows:[item,"unsure"]}),false);
+  assert.equal(readablePanel({family:0,rows:[item,"empty"]}),true);
+});
+
+test("공유 종료 후 교체안은 원본을 바꾸지 않고 읽지 못한 계열은 유지",()=>{
+  const item=gem(0,4,5,0,3,1,3), chaos={...item,id:"keep",family:1 as const};
+  const old=[...Array.from({length:30},(_,i)=>({...item,id:String(i)})),chaos];
+  const before=structuredClone(old);
+  assert.equal(scanReplacement(old,[[],[]]),undefined);
+  const next=scanReplacement(old,[[[item,item]],[]]);
+  assert.deepEqual(next?.map(g=>g.id),["s0-0","s0-1","keep"]);
+  assert.deepEqual(next?.at(-1),chaos);
+  assert.deepEqual(old,before);
 });
