@@ -3,7 +3,7 @@ import { scoreModel } from "@/lib/growth/projection";
 import { coreSteps } from "@/lib/growth/dealer";
 import { type Collected, isProgress, Kind, Snapshot } from "@/lib/growth/types";
 import { allTargets, Comparison, evaluate } from "@/lib/growth/cost";
-import { infusionGoal, linesText } from "@/lib/growth/options";
+import { infusionGoal, linesText, wantedText } from "@/lib/growth/options";
 import type { Effect } from "@/lib/growth/infusion";
 import { lastPolish, polishAt } from "@/lib/growth/polish-stages";
 import { candidates } from "@/lib/growth/power";
@@ -53,12 +53,12 @@ export function formatStretch(p: Snapshot["profile"], row: Comparison) {
   if (row.kind !== "phase") return formatStage(p, row, row.from) + " → " + formatStage(p, row, row.to);
   const from = infusionGoal(p, row.index, row.from), { phase, goal } = infusionGoal(p, row.index, row.to);
   return [...from.phase === phase ? [] : ["위상 " + from.phase + " → " + phase],
-    ...goal && goal !== from.goal ? ["옵션 " + linesText(goal.lines)] : []].join(" · ");
+    ...goal && goal !== from.goal ? [wantedText(goal.lines)] : []].join(" · ");
 }
 
 export type DashboardProps = {
   settings: Refining; update: (next:Refining)=>void;
-  data: Snapshot; compare: (slot: number, phase: number, lines?: Effect[]) => void;
+  data: Snapshot; compare: (slot: number, phase: number, lines?: Effect[], exact?: boolean) => void;
   paused?: boolean;
   showPolish: (slot: number, line: number) => void;
   showGrid: () => void;

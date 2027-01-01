@@ -35,8 +35,14 @@
 .row[data-kind=avatar] { --cat: var(--k-avatar); --stage: 66px; }
 .row[data-kind=refine] { --cat: var(--k-refine); }
 .row[data-kind=phase] { --cat: var(--k-phase); }
-/* The grades of the lines and the stage of the next grade are words, not two numbers. */
+/* The grades of the lines and the stage of the next grade are words, not two numbers. The rows of one item share their edges. */
 .row[data-drawn] { --stage: 58px; }
+.tile ul { container-type: inline-size; }
+.stage [data-word] { display: none; margin-right: 3px; }
+@container (min-width: 352px) {
+  .tile:has([data-kind=phase]) .row { --stage: 70px; }
+  .board .stage [data-word] { display: inline; }
+}
 .row[data-wide] { --stage: 66px; }
 .row[data-kind=book] { --cat: var(--k-book); }
 .row[data-kind=gem] { --cat: var(--k-gem); }

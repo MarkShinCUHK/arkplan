@@ -36,12 +36,12 @@ export function stagesTo(group: Comparison[], row: Comparison) {
   return stages;
 }
 
-/** Stages of an infusion that are worth telling apart: the next phase, or lines that take three times the gold. */
+/** Stages of an infusion that are worth telling apart: the next phase, the lines to have before it, or lines that take three times the gold. */
 function apart(stages: Comparison[], at?: Comparison) {
   let phase = infusionStage(at?.to ?? stages[0]?.from ?? 0).phase, gold = at?.gold ?? 0;
-  return stages.filter(r => {
-    const next = infusionStage(r.to).phase;
-    if (next === phase && r.gold! < 3 * gold || at && !leadsTo(r.kind, at.to, r.to)) return false;
+  return stages.filter((r, i) => {
+    const next = infusionStage(r.to).phase, last = i + 1 < stages.length && infusionStage(stages[i + 1].to).phase > next;
+    if (next === phase && r.gold! < 3 * gold && !last || at && !leadsTo(r.kind, at.to, r.to)) return false;
     phase = next; gold = r.gold!;
     return true;
   });

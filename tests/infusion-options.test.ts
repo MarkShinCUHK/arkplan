@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { allTargets, evaluate } from "../lib/growth/cost";
 import { infusionPower } from "../lib/growth/effect-power";
-import { gradeRates, infusionTime, jointTries, typeRates } from "../lib/growth/infusion";
+import { gradeRates, infusionTime, jointTries, optionChance, typeRates } from "../lib/growth/infusion";
 import { normalizeMarket } from "../lib/growth/market";
-import { gradesText, linesText, optionsOf, rarest } from "../lib/growth/options";
+import { gradesText, kindText, linesText, optionsOf, rarest, wantedText } from "../lib/growth/options";
 import { bestValue, stagesAhead, stagesTo } from "../lib/growth/route";
 import { polishAt, polishEnd, polishItems } from "../lib/growth/polish-stages";
 import { polishOdds } from "../lib/growth/polish";
@@ -59,6 +59,33 @@ test("줄을 누른 순서는 상관없고, 지금 옵션보다 좋지 않으면
   ranks.slice(1).forEach((r, i) => { assert.ok(r > ranks[i]); assert.ok(goalOf(r).chance < goalOf(ranks[i]).chance); });
 });
 
+test("고른 옵션만 기다리면 지금 옵션과 상관없이 그 옵션이 나올 확률로 횟수와 비용을 센다", () => {
+  const p = support(), { rankForComparison, goalOf, worth, now } = optionsOf(p, 35)!;
+  const value = (x: { kind: number; grade: number }) => worth[x.kind]?.[x.grade] ?? 0;
+  // The first is worse than what is worn.
+  for (const lines of [[line(0, 0)], [line(0, 3)], [line(1, 1), line(0, 3)], [line(1, 2), line(1, 0)]]) {
+    const rank = rankForComparison(lines, true), goal = goalOf(rank);
+    let chance = 0, sum = 0;
+    for (const a of each) for (const b of each) for (const c of each) {
+      const roll = [a, b, c], good = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
+        .some(order => lines.every((x, i) => roll[order[i]].kind === x.kind && roll[order[i]].grade >= x.grade));
+      if (good) { const n = a.chance * b.chance * c.chance; chance += n; sum += n * (value(a) + value(b) + value(c)); }
+    }
+    assert.ok(goal.exact && !goalOf(rankForComparison(lines)).exact);
+    near(goal.chance, chance, 1e-12);
+    near(goal.chance, optionChance(lines), 1e-12);
+    near(goal.mean, sum / chance, 1e-6);
+    // The same lines are one way to be worth as much, so waiting for them alone takes longer.
+    assert.ok(goal.chance <= goalOf(rankForComparison(lines)).chance);
+    const from = p.gear.find(g => g.id === 35)!.phase, [row] = rowsOf(p, 35, [infusionTo(from, rank)]);
+    near(row.gold!, 1 / chance * (3000 + 10 * 800), 1);
+    // Combat power is a product, so a large change is not quite the sum of its lines.
+    near(row.gain, goal.mean - now, .1 + .005 * Math.abs(goal.mean - now));
+  }
+  assert.ok(value(line(0, 0)) < now && rowsOf(p, 35, [infusionTo(6, rankForComparison([line(0, 0)], true))])[0].gold! > 0);
+  assert.equal(rankForComparison([], true), 0);
+});
+
 test("위상과 옵션을 함께 노리는 횟수는 둘 중 늦게 끝나는 쪽이라 따로 더한 것보다 적다", () => {
   for (const [from, to, chance] of [[1, 5, 1 / 62], [0, 1, .2], [3, 3, .05], [5, 11, 1 / 3000], [0, 4, .01]]) {
     near(jointTries(from, to, chance), infusionTime(from, to, 0, chance).tries, 1e-6);
@@ -92,7 +119,7 @@ test("가진 마력핵은 먼저 쓰고 누르는 골드는 그대로 든다", (
   near(held.remaining!["보구 마력핵"], 1e9 - 10 * tries, 1);
 });
 
-test("계획이 고르는 단계는 위상을 하나씩 올리고, 옵션 기준은 낮아지지 않는다", () => {
+test("계획이 고르는 단계는 위상을 하나 올리거나 옵션 기준을 높이고, 둘을 한꺼번에 하지 않는다", () => {
   const p = support();
   for (const id of [6, 7, 26, 35, 37]) {
     const { stages, goalOf } = optionsOf(p, id)!, rows = priced(p, "phase-" + id), from = p.gear.find(g => g.id === id)!.phase;
@@ -101,7 +128,8 @@ test("계획이 고르는 단계는 위상을 하나씩 올리고, 옵션 기준
     let last = from;
     rows.forEach((r, i) => {
       assert.ok(leadsTo("phase", last, r.to));
-      assert.ok(infusionStage(r.to).phase - infusionStage(last).phase <= 1);
+      const a = infusionStage(last), b = infusionStage(r.to);
+      assert.ok(b.phase - a.phase === 1 && a.rank === b.rank || a.phase === b.phase && b.rank > a.rank);
       if (i) { assert.ok(r.gold! > rows[i - 1].gold!); assert.ok(r.gain > rows[i - 1].gain); }
       const { rank } = infusionStage(r.to);
       if (rank) assert.ok(goalOf(rank).chance >= 1 / rarest);
@@ -126,6 +154,9 @@ test("순위에는 위상이 오르거나 비용이 확 달라지는 단계만 �
 test("옵션을 줄로 적을 때 같은 것은 묶고 좋은 것부터 적는다", () => {
   assert.equal(linesText([line(1, 1), line(0, 3)]), "위력 상 + 피해 하");
   assert.equal(linesText([line(1, 3), line(1, 3)]), "피해 상 2줄");
+  assert.equal(wantedText([line(0, 3)]), "위력 상 1줄");
+  assert.equal(wantedText([line(1, 3), line(1, 3)]), "피해 상 2줄");
+  assert.deepEqual([[line(1, 1), line(1, 3)], [line(1, 1), line(0, 3)]].map(kindText), ["피해", "옵션"]);
   assert.equal(gradesText([line(1, 1), line(0, 3)]), "상+하");
   assert.equal(gradesText([line(1, 3), line(0, 3)]), "상 2줄");
 });

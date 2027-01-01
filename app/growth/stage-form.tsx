@@ -8,8 +8,8 @@ import s from "./planner.module.css";
 
 /** The foot of a popup with stages: the price of the chosen one typed by hand, what it gives, and the way into the plan.
  * name says up to where, such as 13단계까지. */
-export function StageForm({ d, path, name, from, add, children }: {
-  d: DashboardView; path: Comparison; name: string; /** The stage now. Without it the row says itself what it changes. */ from?: string; add: () => void; children?: ReactNode;
+export function StageForm({ d, path, name, from, add, blocked, children }: {
+  d: DashboardView; path: Comparison; name: string; /** The stage now. Without it the row says itself what it changes. */ from?: string; add: () => void; /** Shown for its price alone. */ blocked?: boolean; children?: ReactNode;
 }) {
   const [drafts, setDrafts] = useState<Record<number, string | undefined>>({});
   const typed = drafts[path.to];
@@ -27,8 +27,8 @@ export function StageForm({ d, path, name, from, add, children }: {
     <button disabled={!typed}>적용</button>
     {path.manual && <button type="button" onClick={() => set()}><RotateCcw size={14} />시세로 되돌리기</button>}
     {children}
-    <span>{from === undefined ? d.stretch(path) : from + " → " + d.stageLabel(path, path.to) + "단계"} <b>+{power(path.gain)}</b> ({path.percent.toFixed(2)}%)</span>
-    <button type="button" className={s.primary} onClick={() => {
+    <span>{from === undefined ? d.stretch(path) : from + " → " + d.stageLabel(path, path.to) + "단계"} <b data-down={path.gain < 0 || undefined}>{path.gain < 0 ? "-" : "+"}{power(Math.abs(path.gain))}</b> ({path.percent.toFixed(2)}%)</span>
+    <button type="button" className={s.primary} disabled={blocked} onClick={() => {
       if (typed) set(Number(typed));
       add();
     }}><Plus size={16} />{typed ? num(+typed) + " G로" : name + (leadsTo(path.kind, path.to, planned) ? "만" : "")} 담기</button>

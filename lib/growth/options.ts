@@ -1,5 +1,5 @@
 import { infusionPower } from "./effect-power";
-import { grades, gradeRates, jointTries, typeRates, type Effect, type OptionRule } from "./infusion";
+import { grades, gradeRates, jointTries, matches, typeRates, type Effect, type OptionRule } from "./infusion";
 import { infusionStage, infusionTo } from "./stages";
 import type { Profile } from "./types";
 
@@ -8,8 +8,9 @@ export const valued = [0, 1, 2, 3];
 /** How many lines of each kind and grade a roll holds on average. */
 export type Mix = number[][];
 export type OptionGoal = {
-  /** The lines asked for. Any three lines worth as much together will do. */
   lines: Effect[];
+  /** Only these lines will do, each in its grade or a better one. Otherwise any three lines worth as much together will. */
+  exact: boolean;
   /** What a roll has to be worth. */
   least: number;
   /** Of one infusion. */
@@ -26,9 +27,10 @@ export type Options = {
   now: number;
   /** The number of a set of lines, from the least worth up. 0 when it is no better than the lines worn. */
   rankOf: (lines: Effect[]) => number;
-  rankForComparison: (lines: Effect[]) => number;
+  /** The same whatever is worn. exact: for these very lines, one number up. */
+  rankForComparison: (lines: Effect[], exact?: boolean) => number;
   goalOf: (rank: number) => OptionGoal;
-  /** The stages to plan with. Each goes at most one phase further than the one before, and never asks for worse lines. */
+  /** The stages to plan with. Each goes one phase further than the one before, or asks for better lines. */
   stages: number[];
 };
 /** A goal that takes more infusions than this on average is never planned with, unless the reader picks it. */
@@ -74,18 +76,21 @@ function solve(p: Profile, id: number): Options | null {
   const start = (i: number) => { while (i && order[i - 1].value >= order[i].value - 1e-6) i--; return i; };
   let reach = 0;
   for (let i = order.length - 1; i >= 0; i--) order[i].reach = reach += order[i].chance;
-  const ranks = new Map(order.map((r, i) => [nameOf(r.lines), i + 1]));
+  // Two numbers for each: one for anything worth as much, the next for the lines themselves.
+  const ranks = new Map(order.map((r, i) => [nameOf(r.lines), 2 * (i + 1)]));
   const goals = new Map<number, OptionGoal>();
   function goalOf(rank: number) {
     let goal = goals.get(rank);
     if (!goal) {
-      const from = start(rank - 1), chance = order[from].reach, mix = worth.map(x => x.map(() => 0));
+      const own = (rank >> 1) - 1, exact = rank % 2 === 1, from = start(own), { lines } = order[own], mix = worth.map(x => x.map(() => 0));
+      const good = exact ? order.filter(r => matches(r.lines, lines)) : order.slice(from);
+      const chance = exact ? good.reduce((sum, r) => sum + r.chance, 0) : order[from].reach;
       let sum = 0;
-      for (const roll of order.slice(from)) {
+      for (const roll of good) {
         sum += roll.chance * roll.value;
         for (const { kind, grade } of roll.lines) mix[kind][grade] += roll.chance / chance;
       }
-      goals.set(rank, goal = { lines: order[rank - 1].lines, least: order[from].value, chance, mix, mean: sum / chance });
+      goals.set(rank, goal = { lines, exact, least: order[from].value, chance, mix, mean: sum / chance });
     }
     return goal;
   }
@@ -95,7 +100,7 @@ function solve(p: Profile, id: number): Options | null {
   order.forEach((r, i) => {
     if (r.value < now + .01 || r.reach * rarest < 1 || r.lines.some(x => x.kind > 1 || !x.grade)) return;
     const time = Math.floor(-2 * Math.log2(r.reach)), words = plain(r.lines);
-    if ((rungs.get(time)?.words ?? Infinity) > words) rungs.set(time, { rank: i + 1, words });
+    if ((rungs.get(time)?.words ?? Infinity) > words) rungs.set(time, { rank: 2 * (i + 1), words });
   });
   const goalsUp = [0, ...[...rungs.values()].map(r => r.rank).sort((a, b) => a - b)];
   // Lines grow with the phase, all at nearly the same rate.
@@ -107,31 +112,33 @@ function solve(p: Profile, id: number): Options | null {
   const at = (to: number, rank: number) => ({ to, rank, tries: jointTries(gear.phase, to, rank ? goalOf(rank).chance : undefined),
     gain: grown[to].bare + grown[to].scale * (rank ? goalOf(rank).mean : now) });
   type Stage = ReturnType<typeof at>;
-  const further = (last: Stage, to: number, most = Infinity) => goalsUp
-    .filter(rank => rank <= most && (rank > last.rank || to > last.to && rank === last.rank)).map(rank => at(to, rank));
+  const better = (last: Stage, most = Infinity) => goalsUp.filter(rank => rank > last.rank && rank <= most).map(rank => at(last.to, rank));
   const steepest = (from: Stage, all: Stage[]) => {
     const rate = (x: Stage) => (x.gain - from.gain) / Math.max(x.tries - from.tries, 1e-9);
     return all.reduce((a, b) => rate(b) > rate(a) ? b : a);
   };
-  /** Always on to what gives the most for one more infusion. */
+  /** Always on to what gives the most for one more infusion: the next phase, or better lines at this one. */
   const way: Stage[] = [at(gear.phase, 0)];
   for (;;) {
-    const last = way.at(-1)!, next = [last.to, last.to + 1].filter(to => to && to <= lastPhase).flatMap(to => further(last, to));
+    const last = way.at(-1)!, next = [...last.to < lastPhase ? [at(last.to + 1, last.rank)] : [], ...last.to ? better(last) : []];
     if (!next.length) break;
     const to = steepest(last, next);
     // A small budget may not reach that far, so a long way gets a stop in between.
     for (let from = last; from.tries && to.tries > gap * from.tries;) {
-      const stops = [from.to, to.to].flatMap(x => further(from, x, to.rank)).filter(x => x.tries * gap <= to.tries * 1.0001 && x.tries >= from.tries * gap && x.gain < to.gain);
+      const stops = better(from, to.to === from.to ? to.rank : 0).filter(x => x.tries * gap <= to.tries * 1.0001 && x.tries >= from.tries * gap && x.gain < to.gain);
       if (!stops.length) break;
       way.push(from = steepest(from, stops));
     }
     way.push(to);
   }
   const stages = way.slice(1).map(x => infusionTo(x.to, x.rank));
-  const rankForComparison = (lines: Effect[]) => ranks.get(nameOf(lines.filter(x => valued.includes(x.kind)))) ?? 0;
+  const rankForComparison = (lines: Effect[], exact = false) => {
+    const rank = ranks.get(nameOf(lines.filter(x => valued.includes(x.kind)))) ?? 0;
+    return rank && rank + Number(exact);
+  };
   return { phase, worth, now, goalOf, stages, rankForComparison, rankOf(lines) {
     const rank = rankForComparison(lines);
-    return rank && order[rank - 1].value >= now + .01 ? rank : 0;
+    return rank && goalOf(rank).least >= now + .01 ? rank : 0;
   } };
 }
 
@@ -161,6 +168,10 @@ export function linesText(lines: Effect[]) {
   }
   return [...counts].map(([text, n]) => n > 1 ? text + " " + n + "줄" : text).join(" + ");
 }
+/** 위력 상 1줄: what an infusion is after when it is not the phase. */
+export const wantedText = (lines: Effect[]) => linesText(lines) + (lines.length === 1 ? " 1줄" : "");
+/** The kind of all lines in one short word. */
+export const kindText = (lines: Effect[]) => new Set(lines.map(x => x.kind)).size > 1 ? "옵션" : ["위력", "피해", "공격력", "힘민지"][lines[0].kind];
 /** The grades alone, for a narrow place: 상+하, or 상 2줄. */
 export function gradesText(lines: Effect[]) {
   const all = lines.map(x => x.grade).sort((a, b) => b - a);

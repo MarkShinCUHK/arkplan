@@ -38,7 +38,7 @@ function phaseCost(p: Profile, row: Upgrade, market: Market, owned: boolean, set
     remaining: { ...settings.stock, [material]: owned ? held : Math.max(0, held - (amount - buy)) },
     detail: "평균 " + tries.toFixed(1) + "회 · " + material + " " + Math.round(amount).toLocaleString("ko-KR") + "개" +
       (held && !owned ? " (구매 " + Math.round(buy).toLocaleString("ko-KR") + "개)" : "") +
-      (goal ? " · " + linesText(goal.lines) + "만큼 좋은 옵션이 나오면 저장" : known ? " · 저장 옵션 유지" : " · 위상 기본 효과만 반영")
+      (goal ? " · " + linesText(goal.lines) + (goal.exact ? " 이상이 나오면 저장" : "만큼 좋은 옵션이 나오면 저장") : known ? " · 저장 옵션 유지" : " · 위상 기본 효과만 반영")
   };
 }
 

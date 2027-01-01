@@ -21,6 +21,7 @@
 .ask { color:var(--dim); font-weight:500; white-space:nowrap; }
 @media (prefers-reduced-motion:reduce) { .stages button[data-span]::before, .span[data-span]::before { animation:none; opacity:.6; } .ask { animation:none; } }
 .up { color:var(--mint); }
+.up[data-down], .dialog form > span b[data-down] { color:var(--red); }
 .stage { container-type:inline-size; min-width:0; display:flex; flex-direction:column; gap:10px; font-variant-numeric:tabular-nums; }
 .stage > p { color:var(--dim); font-size:.8125rem; }
 .stage > .warn { color:var(--red); }

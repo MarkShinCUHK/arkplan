@@ -213,7 +213,7 @@ export function Infusion({ profile, initial, settings, update, active, rolling, 
   const [scrollOverride, setScrollOverride] = useState("");
   const [mode, setMode] = useState(() => !initialPhase ? 0 : !hasLines ? 1 :
     profile?.gear.find(g => g.id === initialSlot)?.phase === initialPhase ? 2 : 0);
-  const [byValue, setByValue] = useState(hasLines);
+  const [byValue, setByValue] = useState(hasLines && !initial?.exact);
   const [custom, setCustom] = useState<Roll | undefined>(() =>
     initialPhase ? { phase: initialPhase, effects: hasLines ? [...lines, none, none].slice(0, 3) : scrolls[tier - 1].effects } : undefined);
   const [edited, setEdited] = useState<Roll>();
