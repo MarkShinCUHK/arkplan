@@ -68,7 +68,8 @@ export type Table = {
 
 export function transmuteTable(worth: Worth, saved: Effect[]): Table {
   const line = Array.from({ length: faces }, (_, f) => worth[Math.floor(f / grades)]?.[f % grades] ?? 0);
-  const floor = saved.reduce((sum, x) => sum + line[faceOf(x)], 0);
+  // A saved line that is not chosen yet counts as nothing.
+  const floor = saved.reduce((sum, x) => sum + (worth[x.kind]?.[x.grade] ?? 0), 0);
   const ends = [new Float64Array(size)], moves = [new Int8Array(size).fill(-1)], used = [new Float64Array(size)];
   for (let at = 0; at < size; at++) ends[0][at] = Math.max(0, split(at).reduce((sum, f) => sum + line[f], 0) - floor);
   for (let left = 1; left <= mostRerolls; left++) {

@@ -78,6 +78,16 @@ test("더 돌릴 수 없거나 얻을 게 없으면 저장·재주입·제어기
   close(transmuteAdvice(table, [e(0, 4), e(0, 4), e(0, 4)], 0).beaten, 0, 1e-12);
 });
 
+test("저장된 옵션을 고르지 않았거나 고르는 중이면 그 줄은 없는 것으로 봄", () => {
+  const blank = e(-1, -1), sum = total(lines) + table.floor;
+  for (const now of [[blank, blank, blank], [e(0, -1), e(-1, 4), blank]]) {
+    const open = transmuteTable(worth, now);
+    assert.equal(open.floor, 0);
+    close(transmuteAdvice(open, lines, 3).save, sum, 1e-9);
+  }
+  close(transmuteTable(worth, [e(0, 2), blank, e(3, -1)]).floor, worth[0][2], 1e-9);
+});
+
 test("귀걸이·반지는 저장된 옵션과 위상으로 어느 쪽인지 고름", () => {
   const gear = (id: number, phase: number, effects: Effect[]) => ({ id, phase, effects });
   const p = { gear: [gear(9, 2, lines), gear(10, 3, saved), gear(26, 1, saved)] } as unknown as Profile;
