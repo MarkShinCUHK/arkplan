@@ -1,7 +1,7 @@
 import { gemCost } from "./gems";
 import { bestCosts, cores, initialRefining, type Refining, type RefinementCost } from "./refine";
 export { expectedTries, refineCost } from "./refine";
-import { coresPerTry, fee, infusionCost, infusionTime } from "./infusion";
+import { coresPerTry, infusionCost, infusionTime, pressFee } from "./infusion";
 import { drawsLines, estimate } from "./power";
 import { coreSteps } from "./dealer";
 import { infusionGoal, linesText } from "./options";
@@ -24,7 +24,7 @@ function phaseCost(p: Profile, row: Upgrade, market: Market, owned: boolean, set
   const special = isRelic(row.index);
   const material = cores[Number(special)];
   const price = settings.prices[material] ?? market.prices[material];
-  const charge = special ? 3000 : fee;
+  const charge = pressFee(special);
   const { phase, goal } = infusionGoal(p, row.index, row.to);
   const timing = phaseTime(row.from, phase, goal?.chance), { tries } = timing, amount = tries * coresPerTry;
   const held = settings.stock[material] ?? 0;
@@ -38,7 +38,7 @@ function phaseCost(p: Profile, row: Upgrade, market: Market, owned: boolean, set
     remaining: { ...settings.stock, [material]: owned ? held : Math.max(0, held - (amount - buy)) },
     detail: "평균 " + tries.toFixed(1) + "회 · " + material + " " + Math.round(amount).toLocaleString("ko-KR") + "개" +
       (held && !owned ? " (구매 " + Math.round(buy).toLocaleString("ko-KR") + "개)" : "") +
-      (goal ? " · " + linesText(goal.lines) + (goal.exact ? " 이상이 나오면 저장" : "만큼 좋은 옵션이 나오면 저장") : known ? " · 저장 옵션 유지" : " · 위상 기본 효과만 반영")
+      (goal ? " · " + linesText(goal.lines) + " 이상이 나오면 저장" : known ? " · 저장 옵션 유지" : " · 위상 기본 효과만 반영")
   };
 }
 

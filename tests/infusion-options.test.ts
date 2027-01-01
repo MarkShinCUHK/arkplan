@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { allTargets, evaluate } from "../lib/growth/cost";
 import { infusionPower } from "../lib/growth/effect-power";
-import { gradeRates, infusionTime, jointTries, optionChance, typeRates } from "../lib/growth/infusion";
+import { gradeRates, infusionTime, jointTries, optionChance, pressFee, typeRates } from "../lib/growth/infusion";
 import { normalizeMarket } from "../lib/growth/market";
 import { gradesText, kindText, linesText, optionsOf, rarest, wantedText } from "../lib/growth/options";
 import { bestValue, stagesAhead, stagesTo } from "../lib/growth/route";
@@ -59,31 +59,29 @@ test("줄을 누른 순서는 상관없고, 지금 옵션보다 좋지 않으면
   ranks.slice(1).forEach((r, i) => { assert.ok(r > ranks[i]); assert.ok(goalOf(r).chance < goalOf(ranks[i]).chance); });
 });
 
-test("고른 옵션만 기다리면 지금 옵션과 상관없이 그 옵션이 나올 확률로 횟수와 비용을 센다", () => {
-  const p = support(), { rankForComparison, goalOf, worth, now } = optionsOf(p, 35)!;
+test("고른 옵션 이상이 나올 확률은 지금 옵션과 상관없고, 비용은 1회 비용에 횟수를 곱한 값이다", () => {
+  const p = support(), { rankForComparison, rankOf, goalOf, worth, now } = optionsOf(p, 35)!;
   const value = (x: { kind: number; grade: number }) => worth[x.kind]?.[x.grade] ?? 0;
   // The first is worse than what is worn.
   for (const lines of [[line(0, 0)], [line(0, 3)], [line(1, 1), line(0, 3)], [line(1, 2), line(1, 0)]]) {
-    const rank = rankForComparison(lines, true), goal = goalOf(rank);
+    const rank = rankForComparison(lines), goal = goalOf(rank), least = lines.reduce((n, x) => n + value(x), 0);
     let chance = 0, sum = 0;
     for (const a of each) for (const b of each) for (const c of each) {
-      const roll = [a, b, c], good = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
-        .some(order => lines.every((x, i) => roll[order[i]].kind === x.kind && roll[order[i]].grade >= x.grade));
-      if (good) { const n = a.chance * b.chance * c.chance; chance += n; sum += n * (value(a) + value(b) + value(c)); }
+      const total = value(a) + value(b) + value(c), n = a.chance * b.chance * c.chance;
+      if (total >= least - 1e-9) { chance += n; sum += n * total; }
     }
-    assert.ok(goal.exact && !goalOf(rankForComparison(lines)).exact);
-    near(goal.chance, chance, 1e-12);
-    near(goal.chance, optionChance(lines), 1e-12);
+    near(goal.chance, chance, 1e-9);
     near(goal.mean, sum / chance, 1e-6);
-    // The same lines are one way to be worth as much, so waiting for them alone takes longer.
-    assert.ok(goal.chance <= goalOf(rankForComparison(lines)).chance);
+    // The lines themselves, each in its grade or a better one, are only some of the ways.
+    assert.ok(goal.chance >= optionChance(lines) - 1e-12);
     const from = p.gear.find(g => g.id === 35)!.phase, [row] = rowsOf(p, 35, [infusionTo(from, rank)]);
-    near(row.gold!, 1 / chance * (3000 + 10 * 800), 1);
+    near(row.gold!, 1 / chance * (pressFee(true) + 10 * 800), 1);
     // Combat power is a product, so a large change is not quite the sum of its lines.
-    near(row.gain, goal.mean - now, .1 + .005 * Math.abs(goal.mean - now));
+    near(row.gain, goal.mean - now, .1 + .01 * Math.abs(goal.mean - now));
   }
-  assert.ok(value(line(0, 0)) < now && rowsOf(p, 35, [infusionTo(6, rankForComparison([line(0, 0)], true))])[0].gold! > 0);
-  assert.equal(rankForComparison([], true), 0);
+  assert.ok(value(line(0, 0)) < now && rankOf([line(0, 0)]) === 0 && rankForComparison([line(0, 0)]) > 0);
+  assert.equal(rankForComparison([]), 0);
+  assert.deepEqual([pressFee(false), pressFee(true)], [1000, 3000]);
 });
 
 test("위상과 옵션을 함께 노리는 횟수는 둘 중 늦게 끝나는 쪽이라 따로 더한 것보다 적다", () => {

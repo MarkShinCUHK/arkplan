@@ -122,6 +122,8 @@ export function jointTries(from: number, to: number, chance?: number) {
 
 export const coresPerTry = 10;
 export const fee = 1000;
+/** Gold of one press. Every press also takes ten cores. https://lostark.game.onstove.com/GameGuide/Pages/마력%20주입 */
+export const pressFee = (relic: boolean) => relic ? 3000 : fee;
 
 export function infusionTime(from: number, to: number, xp: number, chance: number, saved = false) {
   if (!(chance > 0 && chance <= 1)) throw new RangeError("Invalid infusion chance");

@@ -58,7 +58,7 @@ export function formatStretch(p: Snapshot["profile"], row: Comparison) {
 
 export type DashboardProps = {
   settings: Refining; update: (next:Refining)=>void;
-  data: Snapshot; compare: (slot: number, phase: number, lines?: Effect[], exact?: boolean) => void;
+  data: Snapshot; compare: (slot: number, phase: number, lines?: Effect[]) => void;
   paused?: boolean;
   showPolish: (slot: number, line: number) => void;
   showGrid: () => void;

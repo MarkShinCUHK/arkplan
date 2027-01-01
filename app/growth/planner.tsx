@@ -296,8 +296,8 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     setLoaded(prev => ({ data: result.data, version: (prev?.version ?? 0) + 1 }));
   }
 
-  function compare(slot?: number, phase?: number, lines: Effect[] = [], exact = false) {
-    const request = slot && phase ? { slot, phase, lines, ...exact && { exact } } : undefined;
+  function compare(slot?: number, phase?: number, lines: Effect[] = []) {
+    const request = slot && phase ? { slot, phase, lines } : undefined;
     if (!tool || request || tool.request) setTool({ request, version: (tool?.version ?? 0) + 1 });
     setView("infuse");
     if (request) setRolling(false);

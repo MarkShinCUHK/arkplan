@@ -18,7 +18,6 @@ test("장비창 링크는 같은 줄과 최하 등급을 보존하고 잘못된 
   for (const lines of [[], [top], [top, top, { kind: 0, grade: 0 }]]) {
     const request = { slot: 6, phase: 11, lines };
     assert.deepEqual(decodeInfusion(encodeInfusion(request)), request);
-    assert.deepEqual(decodeInfusion(encodeInfusion({ ...request, exact: true })), { ...request, exact: true });
   }
   for (const value of ["", "0.1", "6.0", "26.12", "6.1.45", "10.2.04.04.04.04", "6.2.x"]) {
     assert.equal(decodeInfusion(value), undefined);

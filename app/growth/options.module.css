@@ -7,12 +7,6 @@
 .dialog p { margin: 0; font-size: .8125rem; line-height: 1.6; color: var(--dim); }
 .dialog p b { color: var(--ink); }
 
-/* As high with its switch as without, so choosing the first line moves nothing. */
-.top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; min-height: 34px; }
-.dialog .top [role=group] button { height: 28px; padding: 0 10px; }
-.top button b { margin-left: 3px; font-variant-numeric: tabular-nums; }
-.reach h3 { align-self: center; }
-
 .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .slots > * { display: flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: var(--radius); font-size: .875rem; }
 .slots > span { border: 1px dashed var(--border); color: var(--dim); }
@@ -27,9 +21,10 @@
 .wanted :is(thead th:first-child, tbody th) { width: 23%; padding: 0 12px; text-align: left; }
 .wanted tbody th { background: var(--soft); font-size: .8125rem; font-weight: 650; }
 .wanted td { height: clamp(38px, 6.6dvh, 58px); padding: 0; }
-.dialog .wanted td button { flex-direction: column; justify-content: center; width: 100%; height: 100%; padding: 0; gap: 0; line-height: 1.25; border-radius: 0; color: var(--ink); font-size: .9375rem; font-weight: 500; }
-.wanted td small { font-size: .75rem; font-weight: 500; color: var(--dim); }
-.wanted thead small { margin-left: 2px; font-size: .75rem; font-weight: 500; }
+.dialog .wanted td button { justify-content: center; width: 100%; height: 100%; padding: 0; border-radius: 0; color: var(--ink); font-size: .9375rem; font-weight: 500; }
+.wanted th small { margin-left: 5px; font-size: .75rem; font-weight: 500; color: var(--dim); }
+.wanted tbody th small { float: right; margin: 0; line-height: 1.6; }
+.wanted p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
 .wanted td[data-worn], .worn { background: color-mix(in srgb, var(--dim) 22%, transparent); }
 .dialog .wanted td button[aria-pressed=true] { background: var(--blue); box-shadow: inset 0 0 0 2px var(--solid); font-weight: 750; }
 .dialog .wanted td button:disabled { cursor: default; opacity: 1; }
@@ -38,22 +33,35 @@
 .worn { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border: 1px solid var(--line); vertical-align: -2px; }
 
 .dialog .phases.phases { display: grid; grid-auto-rows: minmax(var(--row), 1fr); }
-.dialog .phases.phases > * { height: auto; grid-template-columns: 1.1fr .9fr 1fr 1fr; font-size: .875rem; }
+.dialog .phases.phases > * { height: auto; grid-template-columns: 1fr 1.05fr .8fr 1.05fr 1fr; font-size: .875rem; }
 .dialog .phases.phases > div { font-size: .8125rem; }
+.cores { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; vertical-align: middle; }
+.cores :is(i, b) { font: inherit; }
+/* The pictures stand below each other whatever the number. */
+.phases .cores { width: 5.7em; }
+.phases .cores b { margin-left: auto; }
+.cores img { border-radius: 4px; background: #25272e; }
+.press { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 20px; margin: 0; font-size: .8125rem; }
+.press > div { display: flex; align-items: center; gap: 8px; }
+.press dt { color: var(--dim); }
+.press dd { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-size: .875rem; font-weight: 700; }
+.press dd[data-over] { color: var(--red); }
+
 .dialog .phases.phases button:disabled { color: var(--dim); opacity: 1; }
 
 @media (max-width: 860px) {
   .dialog.dialog { display: flex; flex-direction: column; gap: 20px; }
   .dialog > section { display: flex; flex-direction: column; gap: 8px; }
-  .reach h3 { align-self: start; }
   .slots > * { font-size: .75rem; }
   .dialog .slots button { padding: 0 4px; gap: 3px; white-space: normal; line-height: 1.2; }
   .wanted :is(thead th:first-child, tbody th) { width: 25%; padding: 0 6px; font-size: .75rem; }
   .wanted td { height: 40px; }
   .dialog .wanted td button { font-size: .8125rem; line-height: 1.2; }
-  .wanted thead small { display: block; margin: 0; }
+  .wanted th small, .wanted tbody th small { display: block; float: none; margin: 0; }
   .dialog .phases.phases { max-height: none; }
   .dialog .phases.phases > * { font-size: .8125rem; }
+  .phases .cores { width: 5.1em; gap: 2px; }
+  .phases .cores img { width: 16px; height: 16px; }
   /* A long name such as 위상 2 + 옵션 담기 gets a line of its own. */
   .dialog form button:last-child { flex: 1 0 100%; white-space: nowrap; }
 }
