@@ -32,7 +32,10 @@ const noticeKey = "arkplan-notice-dealer-score-v1";
 
 type ViewId = "home" | "main" | "gems" | "grid" | "infuse" | "polish" | "craft";
 
-function syncUrlWith(next: ViewId, charName?: string, replace = false, request?: InfusionLink) {
+/** The infusion menu has a second page with an address of its own. */
+const rollingKey = "transmute";
+
+function syncUrlWith(next: ViewId | typeof rollingKey, charName?: string, replace = false, request?: InfusionLink) {
   if (typeof window === "undefined") return;
   const url = new URL(window.location.href);
   // Links from the time of the design drafts still carry one.
@@ -53,6 +56,7 @@ function syncUrlWith(next: ViewId, charName?: string, replace = false, request?:
 
 function viewFrom(key: string | null, hasName: boolean): ViewId {
   if (key === "gems" || key === "grid" || key === "infuse" || key === "polish" || key === "craft") return key;
+  if (key === rollingKey) return "infuse";
   if (key === "refine") return "main";
   return hasName ? "main" : "home";
 }
@@ -143,6 +147,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
   const [refining, setRefining] = useState(initialRefining);
   const [tool, setTool] = useState<{ request?: InfusionLink; version: number } | undefined>(() =>
     linked === "infuse" ? { request: link.name ? decodeInfusion(link.infusion ?? null) : undefined, version: 1 } : undefined);
+  const [rolling, setRolling] = useState(link.tool === rollingKey);
   const { check, verify } = useCharacterCheck(name.trim());
   const profile = check?.status === "ready" ? check.data.profile : undefined;
   const named = loaded?.data.profile.name ?? (opening || undefined);
@@ -213,6 +218,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     const params = new URLSearchParams(window.location.search);
     const target = params.get("name")?.trim() ?? "";
     const next = viewFrom(params.get("tool"), !!target);
+    setRolling(params.get("tool") === rollingKey);
     if (next === "infuse") {
       const request = target ? decodeInfusion(params.get("infusion")) : undefined;
       setTool(prev => ({ request, version: (prev?.version ?? 0) + 1 }));
@@ -286,7 +292,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     }
     const nextView = loaded || view === "grid" ? view : "main";
     setView(nextView);
-    syncUrlWith(nextView, result.data.profile.name);
+    syncUrlWith(nextView === "infuse" && rolling ? rollingKey : nextView, result.data.profile.name);
     setLoaded(prev => ({ data: result.data, version: (prev?.version ?? 0) + 1 }));
   }
 
@@ -294,7 +300,8 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     const request = slot && phase ? { slot, phase, lines } : undefined;
     if (!tool || request || tool.request) setTool({ request, version: (tool?.version ?? 0) + 1 });
     setView("infuse");
-    syncUrlWith("infuse", named, false, request);
+    if (request) setRolling(false);
+    syncUrlWith(rolling && !request ? rollingKey : "infuse", named, false, request);
     if (slot) requestAnimationFrame(() => document.getElementById("tools")?.scrollIntoView({block: "start"}));
   }
 
@@ -417,7 +424,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
         </div>}
         {tool && !opening && (loaded || view !== "home") && <div hidden={view !== "infuse"}>
           <Infusion key={tool.version + ":" + (character?.name ?? "")} profile={character} settings={refining} update={setRefining}
-            initial={tool.request} />
+            initial={tool.request} active={view === "infuse"} rolling={rolling} setRolling={next => { setRolling(next); syncUrlWith(next ? rollingKey : "infuse", named); }} />
         </div>}
       </main>
       {notice && <Notice hidden={hidden} dismiss={dismiss} />}

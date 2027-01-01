@@ -12,6 +12,7 @@ import { isRelic, slots, type Profile } from "@/lib/growth/types";
 import { conditionalGain, infusionPower } from "@/lib/growth/effect-power";
 import { transmute, transmutePhase } from "@/lib/growth/transmute";
 import { digits, Modal, ModelLink, num } from "./shared";
+import { TransmuteTab } from "./transmute-tab";
 import s from "./planner.module.css";
 import f from "./infusion.module.css";
 
@@ -191,8 +192,10 @@ function Info({ close }: { close: () => void }) {
   </Modal>;
 }
 
-export function Infusion({ profile, initial, settings, update }: {
-  profile?: Profile; initial?: InfusionLink;
+export function Infusion({ profile, initial, settings, update, active, rolling, setRolling }: {
+  profile?: Profile; initial?: InfusionLink; active: boolean;
+  /** Shows which cell to transmute instead of what infusions cost. */
+  rolling: boolean; setRolling: (next: boolean) => void;
   settings: Refining; update: (next: Refining) => void;
 }) {
   const initialSlot = initial?.slot, initialPhase = initial?.phase, lines = initial?.lines;
@@ -300,9 +303,17 @@ export function Infusion({ profile, initial, settings, update }: {
     !canBuy ? "직접 주입 비용" : c.block ? c.block : loading ? "시세 조회 중" : !c.winner ? "가격 입력 필요" :
     c.difference === 0 ? "비용 같음" : c.winner.name + " 유리";
 
+  const tabs = <div className={s.segment + " " + f.tabs} role="group" aria-label="마력 주입 메뉴">
+    <button aria-pressed={!rolling} onClick={() => setRolling(false)}>주입 비용</button>
+    <button aria-pressed={rolling} onClick={() => setRolling(true)}>변성 추천</button>
+  </div>;
+  if (rolling) return <section className={f.root + " " + f.rolling} aria-label="마력 변성 추천">
+    <div className={f.top}><h2><WandSparkles size={21} />마력 주입 · 변성</h2>{tabs}</div>
+    <TransmuteTab profile={profile} active={active} />
+  </section>;
   return <section className={s.quick + " " + f.root} aria-label="장신구 마력 주입 비교">
     <div className={s.between}>
-      <h2><WandSparkles size={21} />마력 주입 · 변성</h2>
+      <div className={f.top}><h2><WandSparkles size={21} />마력 주입 · 변성</h2>{tabs}</div>
       <div className={f.actions}>
         <button className={s.icon} title="시세 새로고침" aria-label="시세 새로고침" disabled={loading}
           onClick={() => { setLoading(true); setRefresh(n => n+1); }}><RefreshCw size={17} /></button>

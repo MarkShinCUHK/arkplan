@@ -1,31 +1,10 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
-import { inflateSync } from "node:zlib";
 import { test } from "node:test";
-import { addReading, newScan, prepareSamples, readablePanel, readFrame, scalesFor, scanned, scanReplacement, toGray, type GemRow, type Gray, type Reading } from "../lib/growth/gem-vision";
+import { addReading, newScan, prepareSamples, readablePanel, readFrame, scalesFor, scanned, scanReplacement, type GemRow, type Gray, type Reading } from "../lib/growth/gem-vision";
 import { gemKinds } from "../lib/growth/grid-roll";
+import { decode } from "./png";
 
-/** Plain 8-bit RGBA PNG, enough for the sample sheet. */
-function decode(file:Buffer) {
-  const width=file.readUInt32BE(16), height=file.readUInt32BE(20), chunks:Buffer[]=[];
-  assert.deepEqual([file[24],file[25],file[28]],[8,6,0]);
-  for (let at=8;at<file.length;) {
-    const size=file.readUInt32BE(at);
-    if (file.toString("latin1",at+4,at+8)==="IDAT") chunks.push(file.subarray(at+8,at+8+size));
-    at+=size+12;
-  }
-  const raw=inflateSync(Buffer.concat(chunks)), line=width*4, out=new Uint8ClampedArray(line*height);
-  for (let y=0;y<height;y++) {
-    const filter=raw[y*(line+1)];
-    for (let x=0;x<line;x++) {
-      const a=x<4?0:out[y*line+x-4], b=y?out[(y-1)*line+x]:0, c=x<4||!y?0:out[(y-1)*line+x-4];
-      const p=a+b-c, [pa,pb,pc]=[Math.abs(p-a),Math.abs(p-b),Math.abs(p-c)];
-      const add=[0,a,b,(a+b)>>1,pa<=pb&&pa<=pc?a:pb<=pc?b:c][filter];
-      out[y*line+x]=(raw[y*(line+1)+1+x]+add)&255;
-    }
-  }
-  return toGray(out,width,height);
-}
 const sheet=decode(readFileSync(new URL("../public/arkgrid/gem-text-ko.png",import.meta.url)));
 const samples=prepareSamples(sheet);
 

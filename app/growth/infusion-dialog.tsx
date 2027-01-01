@@ -56,7 +56,7 @@ function Phases({ from, to, rows, span, limit, pick }: {
 }) {
   const within = (phase: number) => !!span && phase > infusionStage(span.from).phase && phase <= infusionStage(span.to).phase;
   return <div className={f.stages + " " + o.phases} style={{ "--rows": rows.length } as React.CSSProperties} role="group" aria-label="위상 고르기">
-    <div><span>위상</span><span>평균 횟수</span><span>평균 비용</span><span>전투력</span></div>
+    <div><span>위상</span><span>평균 주입 횟수</span><span>평균 비용</span><span>전투력</span></div>
     {rows.map(({ phase, tries, row }) => <button key={phase} type="button" disabled={!row} aria-pressed={phase === to} data-span={within(phase) || undefined} onClick={() => pick(phase)}>
       <span>{phase === from ? from + " 그대로" : from + " → " + phase}</span>
       <span>{row ? num(tries) + "회" : "-"}</span>
@@ -88,7 +88,7 @@ export function InfusionDialog({ d, row, options, close, paused }: { d: Dashboar
     <div className={f.dialog + " " + o.dialog}>
       <Wanted options={options} worn={gear.effects ?? []} support={p.role === "support"} lines={lines} change={setLines} />
       <section className={o.reach}>
-        <h3>어느 위상까지 <small>{rank ? "고른 옵션이 나올 때까지 함께" : "지금 옵션은 그대로"}</small></h3>
+        <h3>어느 위상까지 <small>{rank ? "위상과 고른 옵션이 둘 다 될 때까지" : "지금 옵션은 그대로 두고 위상만"}</small></h3>
         <Phases from={gear.phase} to={at?.phase ?? 0} rows={rows} span={span} limit={d.limit} pick={setPicked} />
         {at && path && <p>평균 <b>{at.tries.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}회</b> 누르고 {special ? "보구" : "장신구"} 마력핵 {num(at.tries * coresPerTry)}개를 써요.
           {!!rank && alone >= 1 && ` 위상만 올려도 ${num(alone)}회라, 옵션 때문에 더 누르는 건 ${num(at.tries - alone)}회예요.`} 변성은 넣지 않았어요.</p>}
