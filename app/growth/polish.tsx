@@ -7,15 +7,16 @@ import { tuners, withSupply, type Refining } from "@/lib/growth/refine";
 import { categories, slots, type Market, type Profile } from "@/lib/growth/types";
 import { amount, NumberField, percent } from "./infusion";
 import { Grade, num } from "./shared";
+import { ToolTitle } from "./tool-title";
 import s from "./planner.module.css";
 import f from "./infusion.module.css";
 
 const slotIds = [0,34,1,2,3,4,5,36,35,37,6,7,8,9,10,26];
 const signed = (n: number | null) => n === null ? "미산정" : (n > 0 ? "+" : "") + amount(n);
-type Props = { profile?: Profile; market?: Market; initialSlot?: number; initialLine?: number;
+type Props = { alone: boolean; profile?: Profile; market?: Market; initialSlot?: number; initialLine?: number;
   settings: Refining; update: (next: Refining) => void };
 
-export function Polish({profile, market, initialSlot, initialLine, settings, update}: Props) {
+export function Polish({alone, profile, market, initialSlot, initialLine, settings, update}: Props) {
   const [id,setId] = useState(initialSlot ?? profile?.gear.find(g=>g.grade === "고대")?.id ?? 0);
   const [line,setLine] = useState(initialLine ?? 1);
   const [role,setRole] = useState(profile?.role ?? "dealer");
@@ -76,7 +77,7 @@ export function Polish({profile, market, initialSlot, initialLine, settings, upd
     <option key={i} value={i}>{i===6 ? "번뜩임 " : ""}+{x}{o.suffix}</option>);
   return <section className={s.quick + " " + f.root} aria-label="고대 연마">
     <div className={s.between}>
-      <h2><Sparkles size={20}/>고대 연마</h2>
+      <ToolTitle topic="polish" alone={alone}><Sparkles size={20}/>고대 연마</ToolTitle>
       {profile ? <b className={f.meta}>{profile.name} · {support ? "서포터" : "딜러"}</b> :
         <div className={s.segment}>
           <button aria-pressed={!support} onClick={()=>setRole("dealer")}>딜러</button>

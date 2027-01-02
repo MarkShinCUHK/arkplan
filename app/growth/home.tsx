@@ -20,7 +20,7 @@ type Props = { search: ReactNode; feedback: ReactNode; open: (name: string) => v
 function Tools({ tool }: Pick<Props, "tool">) {
   return <ul className={c.tools}>{toolList.map(x => <li key={x.id}>
     {/* A link, so that it opens in a new tab and a search engine finds the calculator. */}
-    <a href={"/?tool=" + x.id} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); tool(x.id); }}><KindIcon kind={x.kind} size={18} />
+    <a href={"/" + x.id} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); tool(x.id); }}><KindIcon kind={x.kind} size={18} />
       <span><b>{x.label}</b><small>{x.desc}</small></span><ChevronRight size={16} /></a>
   </li>)}</ul>;
 }

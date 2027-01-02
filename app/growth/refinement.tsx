@@ -7,6 +7,7 @@ import { StageList, StageView } from "./refine-stage";
 import { normalizeMarket } from "@/lib/growth/market";
 import type { Market } from "@/lib/growth/types";
 import { Modal, num } from "./shared";
+import { ToolTitle } from "./tool-title";
 import { useDraft } from "./use-draft";
 import f from "./refine.module.css";
 import s from "./planner.module.css";
@@ -45,7 +46,7 @@ export function Refinement({settings, update}: {settings: Refining; update:(v:Re
   return (
     <section className={f.tool}>
       <div className={s.between}>
-        <h2><Hammer size={21} />슬롯 재련</h2>
+        <ToolTitle topic="refine" alone><Hammer size={21} />슬롯 재련</ToolTitle>
         <div className={f.toolButtons}>
           <button type="button" className={f.stock} onClick={() => setSupplies(true)}><PackageOpen size={16} />가진 재료와 가격</button>
           <button className={s.icon} title="재련 조건 초기화" aria-label="재련 조건 초기화"

@@ -473,16 +473,22 @@
 }
 .toolbox::-webkit-scrollbar { display: none; }
 .toolbox[data-dashboard=true] { width: 100%; margin-top: 14px; }
-.toolbox button {
+.lookup p a { white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.toolTitle { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.toolTitle h1 { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 750; }
+.toolTitle a { font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.toolbox :is(button, a) {
   height: 44px; margin-bottom: -1px; border-bottom: 3px solid transparent;
   border-radius: 0; padding: 0 16px; white-space: nowrap; flex: none;
 }
-.toolbox button[aria-pressed=true] { color: var(--brand); border-color: currentColor; }
+.toolbox a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; color: var(--dim); transition: color 150ms ease, background-color 150ms ease; }
+.toolbox a:hover { color: var(--brand); background: var(--blue); text-decoration: none; }
+.toolbox :is([aria-pressed=true], [aria-current]) { color: var(--brand); border-color: currentColor; }
 @media(max-width: 650px) {
-  .toolbox button { font-size: 13px; padding: 0 12px; gap: 5px; }
+  .toolbox :is(button, a) { font-size: 13px; padding: 0 12px; gap: 5px; }
 }
 .quick { padding: 26px 0; }
-.quick h2 svg { color: var(--brand); }
+.quick h2 svg, .quick .toolTitle svg { color: var(--brand); }
 .part { display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; padding: 4px; background: var(--line); border-radius: 7px; }
 .part button { font-size: 14px; padding: 0; }
 .part button[aria-pressed=true] { background: var(--paper); color: var(--brand); box-shadow: 0 1px 3px #1020391a; }

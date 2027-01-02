@@ -18,9 +18,11 @@ import type { Snapshot } from "@/lib/growth/types";
 import { Logo } from "./logo";
 import { Home } from "./home";
 import { Result, ResultOpening } from "./result";
-import type { ToolId } from "./tools";
-import { remember } from "./recent";
+import { GuideLink } from "./tool-title";
+import { toolList, transmute, type ToolId } from "./tools";
 import { unofficial } from "../site";
+import { pageTitle } from "../page-meta";
+import { remember } from "./recent";
 import { AdBottom, AdReturn, AdSides, useAds } from "./ads";
 import ad from "./ads.module.css";
 import s from "./planner.module.css";
@@ -36,23 +38,21 @@ const noticeKey = "arkplan-notice-dealer-score-v1";
 type ViewId = "home" | "main" | "gems" | "grid" | "infuse" | "polish" | "craft";
 
 /** The infusion menu has a second page with an address of its own. */
-const rollingKey = "transmute";
+const rollingKey = transmute.id;
+type Place = ViewId | typeof rollingKey;
 
-function syncUrlWith(next: ViewId | typeof rollingKey, charName?: string, replace = false, request?: InfusionLink) {
+/** A calculator has a path of its own, a character stands in the query of the first page. */
+function addressOf(next: Place, charName?: string, request?: InfusionLink) {
+  if (!charName) return next === "home" ? "/" : "/" + (next === "main" ? "refine" : next);
+  const query = new URLSearchParams({ name: charName });
+  if (next !== "main" && next !== "home") query.set("tool", next);
+  if (next === "infuse" && request) query.set("infusion", encodeInfusion(request));
+  return "/?" + query;
+}
+
+function syncUrlWith(next: Place, charName?: string, replace = false, request?: InfusionLink) {
   if (typeof window === "undefined") return;
-  const url = new URL(window.location.href);
-  // Links from the time of the design drafts still carry one.
-  url.searchParams.delete("look");
-  if (next === "infuse" && request && charName) url.searchParams.set("infusion", encodeInfusion(request));
-  else url.searchParams.delete("infusion");
-  if (charName) url.searchParams.set("name", charName);
-  else url.searchParams.delete("name");
-  const param = charName
-    ? (next === "main" || next === "home" ? null : next)
-    : (next === "main" ? "refine" : next === "home" ? null : next);
-  if (param) url.searchParams.set("tool", param);
-  else url.searchParams.delete("tool");
-  const target = url.pathname + url.search + url.hash;
+  const target = addressOf(next, charName, request);
   if (replace) window.history.replaceState(null, "", target);
   else window.history.pushState(null, "", target);
 }
@@ -134,6 +134,8 @@ function Basis({ onClose }: { onClose: () => void }) {
   );
 }
 
+const icons = { refine: Hammer, gems: Gem, grid: Layers3, infuse: WandSparkles, polish: Sparkles, craft: Factory };
+
 type Loaded = { data: Snapshot; version: number };
 
 /** `link` is what the address names, so the server already draws that screen instead of the home screen. */
@@ -151,6 +153,9 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
   const [view, setView] = useState<ViewId>(linked);
   const [polish, setPolish] = useState<{ slot?: number; line?: number } | undefined>(linked === "polish" ? {} : undefined);
   const [refining, setRefining] = useState(initialRefining);
+  // Stays once opened, so its numbers are kept, but is no hidden part of the other calculators.
+  const [refined, setRefined] = useState(linked === "main");
+  if (view === "main" && !refined) setRefined(true);
   const [tool, setTool] = useState<{ request?: InfusionLink; version: number } | undefined>(() =>
     linked === "infuse" ? { request: link.name ? decodeInfusion(link.infusion ?? null) : undefined, version: 1 } : undefined);
   const [rolling, setRolling] = useState(link.tool === rollingKey);
@@ -165,13 +170,12 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     syncUrlWith(next, named, replace);
   }
 
-  function openStandaloneTool(id: ToolId) {
-    if (id === "refine") setView("main");
-    else if (id === "gems" || id === "grid") setView(id);
-    else if (id === "infuse") compare();
-    else if (id === "polish") showPolish();
-    else setView("craft");
-    syncUrlWith(id === "refine" ? "main" : id, named);
+  function openTool(id: ToolId) {
+    if (id === "infuse") return compare();
+    if (id === "polish") return showPolish();
+    const next = id === "refine" ? "main" : id;
+    setView(next);
+    syncUrl(next);
   }
 
   function stopOpening() {
@@ -224,10 +228,10 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
 
   // Back and forward: the address decides which character and which menu are shown.
   const followAddress = useEffectEvent(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(window.location.search), key = window.location.pathname.slice(1) || params.get("tool");
     const target = params.get("name")?.trim() ?? "";
-    const next = viewFrom(params.get("tool"), !!target);
-    setRolling(params.get("tool") === rollingKey);
+    const next = viewFrom(key, !!target);
+    setRolling(key === rollingKey);
     if (next === "infuse") {
       const request = target ? decodeInfusion(params.get("infusion")) : undefined;
       setTool(prev => ({ request, version: (prev?.version ?? 0) + 1 }));
@@ -269,11 +273,15 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     };
   }, []);
 
+  // The address changes without a new page, so the title of the tab has to follow by hand.
+  const place = named || view === "home" ? undefined : view === "infuse" && rolling ? rollingKey : view === "main" ? "refine" : view;
+  useEffect(() => { document.title = pageTitle(place); }, [place]);
+
   // On a narrow screen the chosen menu can lie outside the strip.
   const menu = useRef<HTMLDivElement>(null);
   const menuShown = !!loaded || view !== "home";
   useEffect(() => {
-    const strip = menu.current, chosen = strip?.querySelector("[aria-pressed=true]");
+    const strip = menu.current, chosen = strip?.querySelector("[aria-pressed=true], [aria-current]");
     if (!strip || !chosen) return;
     const a = strip.getBoundingClientRect(), b = chosen.getBoundingClientRect();
     if (b.left < a.left || b.right > a.right) strip.scrollLeft += b.left + b.width / 2 - a.left - a.width / 2;
@@ -358,24 +366,17 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
     {!named && <button type="button" className={s.backHome} onClick={goHome}>
       <ArrowLeft size={16} />검색으로
     </button>}
-    <button aria-pressed={view === "main"} onClick={() => { setView("main"); syncUrl("main"); }}>
-      {named ? <><TrendingUp size={17} />스펙업 비교</> : <><Hammer size={17} />슬롯 재련</>}
-    </button>
-    <button aria-pressed={view === "gems"} onClick={() => { setView("gems"); syncUrl("gems"); }}>
-      <Gem size={17} />{named ? "보석" : "보석 합성"}
-    </button>
-    <button aria-pressed={view === "grid"} onClick={() => { setView("grid"); syncUrl("grid"); }}>
-      <Layers3 size={17} />아크 그리드
-    </button>
-    <button aria-pressed={view === "infuse"} onClick={() => compare()}>
-      <WandSparkles size={17} />마력 주입
-    </button>
-    <button aria-pressed={view === "polish"} onClick={() => showPolish()}>
-      <Sparkles size={17} />고대 연마
-    </button>
-    <button aria-pressed={view === "craft"} onClick={() => { setView("craft"); syncUrl("craft"); }}>
-      <Factory size={17}/>영지 제작
-    </button>
+    {toolList.map(({ id, label }) => {
+      const chosen = viewFrom(id, true) === view, Icon = named && id === "refine" ? TrendingUp : icons[id];
+      const open = () => openTool(id);
+      if (named) return <button key={id} type="button" aria-pressed={chosen} onClick={open}><Icon size={17} />{id === "refine" ? "스펙업 비교" : id === "gems" ? "보석" : label}</button>;
+      // Without a character every calculator is a page, so the menu is made of links.
+      return <a key={id} href={"/" + id} aria-current={chosen ? "page" : undefined} onClick={e => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        open();
+      }}><Icon size={17} />{label}</a>;
+    })}
   </div>;
 
   return (
@@ -409,11 +410,11 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
       {ads === "tools" && <AdSides />}
       <main className={s.shell}>
         {!loaded && view === "home" && <Home search={searchForm} feedback={feedback}
-          open={openCharacter} tool={openStandaloneTool} accuracy={() => setNotice(true)} typed={!!name.trim()} found={profile} checking={check?.status === "checking"} ads={ads === "home"} />}
+          open={openCharacter} tool={openTool} accuracy={() => setNotice(true)} typed={!!name.trim()} found={profile} checking={check?.status === "checking"} ads={ads === "home"} />}
         {loaded && feedback}
         {!named && menuStrip}
         {view!=="craft" && pet.prompt}
-        {view==="craft" && <Craft/>}
+        {view==="craft" && <Craft alone={!named} />}
         {(loaded || view !== "home") && <div hidden={view !== "main" && view !== "gems" && view !== "grid"}>
           {loaded ? <Result key={loaded.version} data={{...loaded.data,profile:pet.profile??loaded.data.profile}} compare={compare} paused={view !== "main"} checking={pet.checking} collection={pet.collection}
             settings={refining} update={setRefining} showPolish={showPolish} tab={view === "gems" || view === "grid" ? view : "main"}
@@ -421,19 +422,19 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
             : opening ? <ResultOpening name={opening} />
             : view === "grid" ? <section className={s.lookup}>
               <h1>아크 그리드</h1>
-              <p>보유 젬으로 전투력이 가장 높은 배치를 찾고, 젬 가공과 코어 활성화의 골드 효율을 비교합니다.</p>
+              <p>보유 젬으로 전투력이 가장 높은 배치를 찾고, 젬 가공과 코어 활성화의 골드 효율을 비교합니다. <GuideLink topic="grid" /></p>
               {searchForm}
               {feedback}
             </section>
-            : view === "gems" ? <StandaloneGems /> : <Refinement settings={refining} update={setRefining} />}
+            : view === "gems" ? <StandaloneGems /> : refined && <Refinement settings={refining} update={setRefining} />}
         </div>}
         {polish && (loaded || view !== "home") && <div hidden={view !== "polish"}>
-          <Polish profile={character} market={loaded?.data.market ?? (check?.status === "ready" ? check.data.market : undefined)}
+          <Polish alone={!named} profile={character} market={loaded?.data.market ?? (check?.status === "ready" ? check.data.market : undefined)}
             initialSlot={polish.slot} initialLine={polish.line} settings={refining} update={setRefining}
             key={[character?.name, polish.slot, polish.line].join(":")} />
         </div>}
         {tool && !opening && (loaded || view !== "home") && <div hidden={view !== "infuse"}>
-          <Infusion key={tool.version + ":" + (character?.name ?? "")} profile={character} settings={refining} update={setRefining}
+          <Infusion alone={!named} key={tool.version + ":" + (character?.name ?? "")} profile={character} settings={refining} update={setRefining}
             initial={tool.request} active={view === "infuse"} rolling={rolling} setRolling={next => { setRolling(next); syncUrlWith(next ? rollingKey : "infuse", named); }} />
         </div>}
       </main>

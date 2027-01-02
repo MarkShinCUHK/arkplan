@@ -4,6 +4,7 @@ import { gemName, normalizeMarket } from "@/lib/growth/market";
 import type { Market } from "@/lib/growth/types";
 import { digits, num } from "./shared";
 import { money } from "./refine-controls";
+import { ToolTitle } from "./tool-title";
 import s from "./planner.module.css";
 import f from "./infusion.module.css";
 
@@ -84,7 +85,7 @@ export function StandaloneGems() {
   return (
     <section className={s.quick + " " + f.root} aria-label="보석 합성 계산">
       <div className={s.between}>
-        <h2><Gem size={20} />보석 합성 · 시세 비교</h2>
+        <ToolTitle topic="gems" alone><Gem size={20} />보석 합성 · 시세 비교</ToolTitle>
         <button className={s.icon} title="입력 초기화" aria-label="입력 초기화"
           onClick={() => { setTarget(10); setDeepCraft(false); setCustom({}); }}>
           <RotateCcw size={16} />

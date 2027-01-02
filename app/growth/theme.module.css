@@ -48,13 +48,13 @@
 .site.site [id="tools"][data-dashboard=true] button[aria-pressed=true] { color: #ff974f; }
 @media (max-width: 700px) {
   .site.site [id="tools"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
-  .site.site [id="tools"] button, .site.site [id="tools"][data-dashboard=true] button {
+  .site.site [id="tools"] :is(button, a), .site.site [id="tools"][data-dashboard=true] button {
     min-height: 40px; height: auto; padding: 0 2px; gap: 4px; font-size: 13px;
   }
   .site.site [id="tools"][data-dashboard=false] button:first-child { grid-column: 1 / -1; justify-self: start; }
 }
 @media (max-width: 335px) {
-  .site.site [id="tools"] button svg { display: none; }
+  .site.site [id="tools"] :is(button, a) svg { display: none; }
 }
 @media (max-width: 1340px) {
   .site.site > header > div { flex-wrap: wrap; padding-block: 8px 0; }

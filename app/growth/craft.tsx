@@ -4,6 +4,7 @@ import { craftOptions, recipes } from "@/lib/growth/craft";
 import type { Market } from "@/lib/growth/types";
 import { digits, num } from "./shared";
 import { money } from "./refine-controls";
+import { ToolTitle } from "./tool-title";
 import s from "./planner.module.css";
 import f from "./craft.module.css";
 
@@ -11,7 +12,7 @@ type Feed = Market & {crystalTime:string|null};
 type Field = "amount" | "crystals" | "price" | "bundle" | "fee" | "runs";
 const defaults:Record<Field,string>={amount:"100",crystals:"",price:"",bundle:"",fee:"",runs:""};
 
-export function Craft() {
+export function Craft({ alone }: { alone: boolean }) {
   const [market,setMarket]=useState<Feed|null>();
   const [id,setId]=useState(0);
   const [v,set]=useState(defaults);
@@ -46,7 +47,7 @@ export function Craft() {
   }
   return <section className={s.quick}>
     <div className={s.between}>
-      <h2><Factory size={20}/>영지 제작</h2>
+      <ToolTitle topic="craft" alone={alone}><Factory size={20}/>영지 제작</ToolTitle>
       <button className={s.icon} aria-label="제작 조건 초기화" title="제작 조건 초기화" onClick={()=>set(defaults)}><RotateCcw size={17}/></button>
     </div>
     <div className={f.items}>{recipes.map((r,i)=>

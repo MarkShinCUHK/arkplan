@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { pageMeta } from "../page-meta";
 import { PlainPage } from "../plain-page";
 import { unofficial } from "../site";
 import c from "./privacy.module.css";
 
-export const metadata: Metadata = {
-  title: "개인정보 안내 | 로테크 loatech", alternates: { canonical: "/privacy" },
-  description: "로테크가 브라우저에 남기는 것과 캐릭터를 조회할 때 보내는 것을 알려 드립니다."
-};
+export const metadata: Metadata = pageMeta({
+  title: "개인정보 안내 | 로테크", text: "로테크가 브라우저에 남기는 것과 캐릭터를 조회할 때 보내는 것을 알려 드립니다.", path: "/privacy", card: "home"
+});
 
 /* Every line describes what the code does now. Change it together with what is kept (recent.ts, grid-tab.tsx, the theme
    cookie), the servers a page loads from, and before any ad or visitor count goes in. */

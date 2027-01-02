@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { JsonLd, trail } from "../../json-ld";
+import { pageMeta } from "../../page-meta";
 import { PlainPage } from "../../plain-page";
 import { contents } from "../contents";
 import { guidePath, topics } from "../topics";
@@ -14,7 +16,7 @@ async function opened({ params }: Props) {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const topic = await opened(props);
-  return topic ? { title: topic.title + " | 로테크 loatech", description: "로스트아크 " + topic.desc + ".", alternates: { canonical: guidePath(topic) } } : {};
+  return topic ? pageMeta({ title: topic.search + " | 로테크", text: topic.desc, path: guidePath(topic), card: "tool" in topic ? topic.tool : "home" }) : {};
 }
 
 export default async function Guide(props: Props) {
@@ -22,11 +24,12 @@ export default async function Guide(props: Props) {
   if (!topic) notFound();
   const Content = contents[topic.id];
   return <PlainPage title={topic.title} wide>
+    <JsonLd data={[trail(["계산 방법", "/guide"], ...(topic === topics[0] ? [] : [[topic.label, guidePath(topic)] as [string, string]]))]} />
     <div className={c.guide}>
       <nav aria-label="계산 방법">{topics.map(x => <a key={x.id} href={guidePath(x)} aria-current={x.id === topic.id ? "page" : undefined}>{x.label}</a>)}</nav>
       <article>
         <Content />
-        {"tool" in topic && <p className={c.open}><a href={"/?tool=" + topic.tool}>{topic.label} 계산기 열기</a></p>}
+        {"tool" in topic && <p className={c.open}><a href={"/" + topic.tool}>{topic.label} 계산기 열기</a></p>}
       </article>
     </div>
   </PlainPage>;

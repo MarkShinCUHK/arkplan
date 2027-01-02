@@ -4,7 +4,7 @@
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 .top .tabs button { height: 34px; padding: 0 16px; font-size: 15px; }
 .rolling { padding: 12px 0 14px; }
-.rolling h2 svg { color: var(--brand); }
+.rolling h2 svg, .rolling h1 svg { color: var(--brand); }
 .slots {
   display: grid; grid-template-columns: repeat(8,minmax(0,1fr));
   gap: 6px; margin: 18px 0;

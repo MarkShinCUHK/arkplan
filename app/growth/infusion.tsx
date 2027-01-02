@@ -13,6 +13,7 @@ import { conditionalGain, infusionPower } from "@/lib/growth/effect-power";
 import { transmute, transmutePhase } from "@/lib/growth/transmute";
 import { digits, Modal, ModelLink, num } from "./shared";
 import { bare, phaseName } from "./words";
+import { ToolTitle } from "./tool-title";
 import { TransmuteTab } from "./transmute-tab";
 import s from "./planner.module.css";
 import f from "./infusion.module.css";
@@ -193,8 +194,8 @@ function Info({ close }: { close: () => void }) {
   </Modal>;
 }
 
-export function Infusion({ profile, initial, settings, update, active, rolling, setRolling }: {
-  profile?: Profile; initial?: InfusionLink; active: boolean;
+export function Infusion({ alone, profile, initial, settings, update, active, rolling, setRolling }: {
+  alone: boolean; profile?: Profile; initial?: InfusionLink; active: boolean;
   /** Shows which cell to transmute instead of what infusions cost. */
   rolling: boolean; setRolling: (next: boolean) => void;
   settings: Refining; update: (next: Refining) => void;
@@ -309,12 +310,12 @@ export function Infusion({ profile, initial, settings, update, active, rolling, 
     <button aria-pressed={rolling} onClick={() => setRolling(true)}>변성 추천</button>
   </div>;
   if (rolling) return <section className={f.root + " " + f.rolling} aria-label="마력 변성 추천">
-    <div className={f.top}><h2><WandSparkles size={21} />마력 주입 · 변성</h2>{tabs}</div>
+    <div className={f.top}><ToolTitle topic="infuse" alone={alone}><WandSparkles size={21} />마력 주입 · 변성</ToolTitle>{tabs}</div>
     <TransmuteTab profile={profile} active={active} />
   </section>;
   return <section className={s.quick + " " + f.root} aria-label="장신구 마력 주입 비교">
     <div className={s.between}>
-      <div className={f.top}><h2><WandSparkles size={21} />마력 주입 · 변성</h2>{tabs}</div>
+      <div className={f.top}><ToolTitle topic="infuse" alone={alone}><WandSparkles size={21} />마력 주입 · 변성</ToolTitle>{tabs}</div>
       <div className={f.actions}>
         <button className={s.icon} title="시세 새로고침" aria-label="시세 새로고침" disabled={loading}
           onClick={() => { setLoading(true); setRefresh(n => n+1); }}><RefreshCw size={17} /></button>

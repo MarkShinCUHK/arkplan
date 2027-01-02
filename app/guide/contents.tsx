@@ -12,7 +12,6 @@ import type { TopicId } from "./topics";
 import c from "./guide.module.css";
 
 /* Plain links: next/link throws on a click in the built site (vinext), though it works on the dev server. */
-/* eslint-disable @next/next/no-html-link-for-pages */
 
 /* Every number below comes from the code that the calculators use, so a page cannot fall behind them. */
 
@@ -110,7 +109,7 @@ export const contents: Record<TopicId, () => ReactNode> = {
     <h2>위상과 옵션은 함께 진행됩니다</h2>
     <p>주입할 때마다 위상이 오를 확률은 위상 4까지 {percent(phaseStep(1).jump)}, 7까지 {percent(phaseStep(5).jump)}, 그 뒤로는 {percent(phaseStep(8).jump)}입니다. 실패해도 경험치가 쌓여 언젠가는 오릅니다. 원하는 옵션이 나오면 저장해 두고 위상만 계속 올릴 수 있습니다. 그래서 두 가지를 모두 이루는 횟수는 둘을 더한 것보다 적습니다.</p>
     <h2>변성</h2>
-    <p>새로 나온 줄은 저장하기 전에 변성으로 종류나 등급을 바꿀 수 있습니다. 어느 칸을 바꾸는 게 나은지는 <a href="/?tool=transmute">변성 추천</a>에서 알려 줍니다.</p>
+    <p>새로 나온 줄은 저장하기 전에 변성으로 종류나 등급을 바꿀 수 있습니다. 어느 칸을 바꾸는 게 나은지는 <a href="/transmute">변성 추천</a>에서 알려 줍니다.</p>
     <p className={c.note}>옵션 확률은 {source("https://lostark.game.onstove.com/Probability/마력%20주입", "공식 확률표")}를 씁니다.</p>
   </>} side={<div className={c.tables}>
     <Table title="옵션 종류" head={["종류", "한 줄 확률"]} rows={kinds.map((x, i) => [x, percent(typeRates[i])])} />
