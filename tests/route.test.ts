@@ -4,7 +4,7 @@ import { allTargets, type Comparison } from "../lib/growth/cost";
 import { normalizeMarket } from "../lib/growth/market";
 import { total } from "../lib/growth/plan";
 import { candidates } from "../lib/growth/power";
-import { bestValue, freeCost, joinAhead, joinSteps, nextStop, openRaids, planRoute, stagesAhead, stagesTo, type RouteStep } from "../lib/growth/route";
+import { bestValue, everyStage, freeCost, joinAhead, joinSteps, nextStop, openRaids, planRoute, stagesAhead, stagesTo, type RouteStep } from "../lib/growth/route";
 import { allCuts, barCells, barPlace, barPower, entries, rewardSteps } from "../lib/growth/thresholds";
 import { inSpan, openingStage } from "../lib/growth/stages";
 import type { Profile } from "../lib/growth/types";
@@ -185,6 +185,19 @@ test("더 올릴 수 있는 것에는 남은 단계가 모두 한 단계씩 나�
   // What a line promises is what the plan gains once it is added.
   const next = left.find(l => l.row.id === "refine-1")!, before = total(profile, [picked]).power;
   assert.ok(Math.abs(total(profile, [picked, all[1][0]]).power - before - next.row.gain) < .005 + 1e-9);
+});
+
+test("분류를 고르면 한 부위의 남은 단계가 끝까지 한 단계씩 나온다", () => {
+  const group = rising("refine-0", [100, 250, 450, 700, 1000]), stages = everyStage(group);
+  assert.deepEqual(stages.map(r => [r.from, r.to]), group.map((r, i) => [i ? group[i - 1].to : r.from, r.to]));
+  assert.deepEqual(stages.map(r => r.gold), [100, 150, 200, 250, 300]);
+  assert.ok(Math.abs(stages.reduce((n, r) => n + r.gain, 0) - group.at(-1)!.gain) < .005 * group.length);
+  // What the plan offers on top of nothing is the same list.
+  assert.deepEqual(stagesAhead(profile, [group], []).map(l => [l.row.to, l.row.gold]).sort((a, b) => a[0]! - b[0]!), stages.map(r => [r.to, r.gold]));
+  // Without a price the stages stay, and so do those that take materials.
+  assert.deepEqual(everyStage(group.map(r => ({ ...r, gold: null, value: null }))).map(r => [r.to, r.gold, r.efficiency]), group.map(r => [r.to, null, null]));
+  const slot = groups.find(g => g[0].kind === "slot" && g.length > 1)!;
+  assert.deepEqual(everyStage(slot).map(r => r.to), slot.map(r => r.to));
 });
 
 test("비싼 단계 뒤에 싼 단계가 있어도 한 부위의 단계는 순서대로 나온다", () => {

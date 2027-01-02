@@ -93,11 +93,58 @@
 
 .filter { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; font-size: 14px; }
 .filter button { font-size: 13px; }
-/* One box around what is left, so a last row that is not full still ends where the others do. */
-.board[data-filtered=true] { flex: none; max-height: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); background: var(--paper); border-top: 1px solid var(--ink); }
-.board[data-filtered=true] .column { display: contents; }
-.board[data-filtered=true] :is(.head, .tile[data-empty], .tile:has(> .grid)) { display: none; }
-.board[data-filtered=true] .tile { min-height: 52px; }
+.filter > span { color: var(--dim); font-size: 13px; }
+
+/* A category: its items side by side, each with every stage it has left. At most eight in a row, like the two columns of the equipment window;
+   four where a stage is described in words. Items in one row end on one line. */
+.ladders {
+  --most: 8; --least: 168px; --step: 24px; --plus: 18px; font-variant-numeric: tabular-nums;
+  display: grid; gap: 10px 8px; grid-template-columns: repeat(auto-fit, minmax(max(min(100%, var(--least)), (100% - (var(--most) - 1) * 8px) / var(--most)), 1fr));
+}
+.ladders:is([data-kind=phase], [data-kind=tune], [data-kind=gem], [data-kind=avatar], [data-kind=core]) { --most: 4; --least: 280px; }
+.ladders :is(h3, p) { margin: 0; }
+.ladder { container-type: inline-size; min-width: 0; padding: 6px 2px 4px 6px; background: var(--paper); border-top: 1px solid var(--ink); }
+.ladder header { display: flex; align-items: center; gap: 7px; min-width: 0; height: 32px; }
+.ladder header img { flex: none; border-radius: 4px; background: #25272e; }
+.ladder header > div { flex: 1; min-width: 0; }
+.ladders h3 { font-size: 13px; line-height: 16px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ladder header p { font-size: 12px; line-height: 15px; color: var(--dim); }
+.ladder header > div:has([role=group]) { display: flex; align-items: center; justify-content: space-between; }
+.ladder ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto auto auto auto var(--plus); justify-content: space-between; gap: 0 4px; font-size: 12px; }
+.ladder li, .ladders li > button:first-child { display: grid; grid-template-columns: subgrid; align-items: center; }
+.ladder li { grid-column: 1 / -1; min-height: var(--step); border-radius: 4px; }
+.ladder li:first-child { min-height: 18px; color: var(--dim); }
+.ladder li:first-child > span { white-space: nowrap; }
+.ladder li > :not(:first-child), .ladders li > button > :not(:first-child) { justify-self: end; text-align: right; white-space: nowrap; }
+.ladders li > button { height: auto; min-height: var(--step); padding: 0; border-radius: 4px; background: none; color: var(--ink); font-size: 12px; font-weight: 500; text-align: left; }
+.ladders li > button:first-child { --press: .99; grid-column: 1 / 5; justify-content: stretch; gap: 0 4px; }
+.ladders li > button > b { font-weight: 650; white-space: nowrap; }
+.ladder li i { display: none; align-items: center; font-style: normal; font-weight: 500; color: var(--dim); }
+.ladder em { font-style: normal; font-weight: 750; color: var(--mint); }
+.ladder li > button > span:nth-child(3) { color: var(--dim); }
+.ladder li > button > span[data-gold=true] { font-weight: 650; color: var(--ink); }
+.ladder li > span:nth-child(3):last-child, .ladder li > button > span:nth-child(3):last-child { grid-column: span 2; }
+.ladder li > button > span:nth-child(4) { color: var(--dim); }
+.ladder li > button > span[data-top] { font-weight: 800; color: var(--brand); }
+.ladder strong { display: none; margin-right: 4px; }
+.ladders li > button:last-child { width: var(--plus); justify-self: end; justify-content: center; color: var(--dim); }
+.ladders li > button:last-child[aria-pressed=true] { background: var(--solid); color: var(--on-solid); font-weight: 750; }
+.ladder li[data-picked] { background: var(--blue); }
+/* Words take the room that is left, on a second line where that is too little. */
+.ladders[data-kind=phase] ul { grid-template-columns: minmax(0, 1fr) auto auto auto var(--plus); }
+.ladders[data-kind=phase] li > button > b { white-space: normal; }
+@container (max-width: 199.9px) { .ladders li > button, .ladder li:first-child { letter-spacing: -.035em; } .ladders .ladder ul, .ladders li > button:first-child { column-gap: 3px; } }
+@container (min-width: 200px) { .ladder li i { display: inline-flex; } }
+@container (min-width: 280px) { .ladders .ladder ul, .ladders li > button { font-size: 13px; } .ladder strong { display: inline; } }
+@media (hover: hover) {
+  .ladder li:not(:first-child, [data-picked]):hover { background: var(--soft); }
+  .ladders li > button:first-child:hover { background: none; color: var(--ink); }
+  .ladders li > button:last-child:hover:not(:disabled) { background: var(--solid-hover); color: var(--on-solid); }
+}
+@media (min-width: 1061px) and (max-height: 800px) { .ladders { --step: 19px; } .ladder header { height: 30px; } .ladder li:first-child { min-height: 16px; } .filter:has(+ .ladders) { padding-bottom: 4px; } }
+@media (max-width: 1420px) { .ladders { --most: 4; } }
+@media (max-width: 760px) { .ladders { --step: 34px; --plus: 22px; gap: 8px 6px; } }
+@media (max-width: 380px) { .ladders { --least: 100%; } }
 
 @media (min-width: 1061px) and (max-height: 800px) { .board { --line-height: 21px; } .tile ul { padding-block: 1px 2px; } .head { padding-bottom: 3px; } }
 /* A tile of one line may not ask for more than its share either. */
@@ -195,7 +242,6 @@
 }
 @media (max-width: 520px) {
   .board { --add: 34px; }
-  .board[data-filtered=true] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board { --gutter: 5px; }
   .tile { padding-inline: 5px 2px; }
 }

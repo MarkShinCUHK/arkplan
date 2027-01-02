@@ -47,6 +47,19 @@ function apart(stages: Comparison[], at?: Comparison) {
   });
 }
 
+/** Every stage one item has left, each with what it alone adds and costs, whatever the plan holds. An avatar is bought at the grade wanted. */
+export function everyStage(group: Comparison[]): Comparison[] {
+  if (atOnce(group[0].kind)) return group;
+  const priced = group.filter(r => r.gold !== null), known = priced.length ? priced : group;
+  const less = (a: number | null, b: number | null | undefined) => a === null || b === null ? null : a - (b ?? 0);
+  const way = stagesTo(known, known.at(-1)!);
+  return (group[0].kind === "phase" && priced.length ? apart(way) : way).map((r, i, { [i - 1]: last }) => {
+    const gain = Math.round((r.gain - (last?.gain ?? 0)) * 100) / 100, value = less(r.value, last?.value);
+    return { ...r, from: last?.to ?? r.from, gain, gold: less(r.gold, last?.gold), value, items: r.items && r.items - (last?.items ?? 0),
+      efficiency: value === null || gain <= 0 || isProgress(r.kind) ? null : value / gain };
+  });
+}
+
 /** What gold can still raise once the plan is done, one stage a line and the most for its gold first. Gold, value, gain and
  * efficiency of a row belong to its stage alone, the gain measured on top of the plan. A dear stage with cheaper ones behind
  * it is placed by what they come to together, so the stages of one item never change places. Equal gems share a line. */

@@ -1,10 +1,11 @@
 import Image from "next/image";
 import { Check, ChevronRight, Pencil, Plus, X } from "lucide-react";
 import { gemPlan, type Line } from "@/lib/growth/gem-groups";
+import { everyStage } from "@/lib/growth/route";
 import { total } from "@/lib/growth/plan";
 import { gradedText, infusionGoal, shortLines } from "@/lib/growth/options";
 import { lastPolish } from "@/lib/growth/polish-stages";
-import { infusionStage } from "@/lib/growth/stages";
+import { atOnce, infusionStage, leadsTo } from "@/lib/growth/stages";
 import { isProgress, slots, type Kind } from "@/lib/growth/types";
 import { AddButton, KindIcon } from "./result-parts";
 import { Graded } from "./graded";
@@ -100,7 +101,7 @@ function fillColumn(units: number[]) {
 
 /** Everything the character can raise besides equipment. When that is more than the equipment beside it,
  * the column splits into two halves: engravings, and the rest. */
-function Others({ all, split, ...rest }: Shared & { all: Line[]; split: boolean }) {
+function Others({ all, ...rest }: Shared & { all: Line[] }) {
   const { p, swap, showGrid } = rest.d;
   const of = (kind: Kind) => all.filter(l => l.row.kind === kind);
   const avatars = of("avatar"), gems = of("gem");
@@ -123,7 +124,7 @@ function Others({ all, split, ...rest }: Shared & { all: Line[]; split: boolean 
     </button>
   </section> : <Tile key="grid" {...shared} units={units} title="아크 그리드" lines={of("core")} empty="장착한 코어 정보가 없습니다" /> });
   const tiles = [...first, ...second];
-  if (split && sum(tiles.map(x => x.units)) > columnUnits) return <div className={s.halves}>
+  if (sum(tiles.map(x => x.units)) > columnUnits) return <div className={s.halves}>
     {([["각인", first], ["보석 · 기타", second]] as const).map(([title, items]) => {
       const units = fillColumn(items.map(x => x.half));
       return <div key={title} className={s.half}><Head title={title} tight />{items.map((x, i) => x.draw(units[i], { ...rest, tight: true }))}</div>;
@@ -133,21 +134,79 @@ function Others({ all, split, ...rest }: Shared & { all: Line[]; split: boolean 
   return <>{tiles.map((x, i) => x.draw(units[i], rest))}</>;
 }
 
-/** Every upgrade where it sits in the equipment window of the game. */
+const ofGear: Kind[] = ["refine", "phase", "polish", "tune"], slotOrder = [...leftSlots, ...rightSlots];
+
+/** One item and every stage it has left, one below the other. Adding a stage adds the ones before it. */
+function Ladder({ d, line, place }: { d: DashboardView; line: Line; place?: number }) {
+  const { row: first, members } = line, { p, selected } = d, { kind, index } = first, n = members.length;
+  const stages = everyStage(d.groups.find(g => g[0].id === first.id)!);
+  const gear = ofGear.includes(kind) ? p.gear.find(g => g.id === index) : undefined, e = kind === "slot" || kind === "book" ? p.engravings[index] : undefined;
+  const title = gear ? slots[gear.id] : e ? e.name : kind === "gem" ? first.from + "레벨 보석" : first.name;
+  const reaches = (to: number, id: string) => { const at = selected.get(id); return at === to || at !== undefined && !atOnce(kind) && leadsTo(kind, to, at); };
+  function press(i: number) {
+    const { to } = stages[i], before = atOnce(kind) ? undefined : stages[i - 1]?.to, open = members.filter(m => !reaches(to, m.id));
+    // Of equal gems the one the plan has already brought to the stage before goes on.
+    if (open.length) return d.pin({ ...(open.find(m => selected.get(m.id) === before) ?? open[0]), to });
+    const last = members[n - 1];
+    if (before === undefined) d.toggle(last); else d.pin({ ...last, to: before });
+  }
+  return <section className={s.ladder} id={first.id}>
+    <header>
+      {gear?.icon && <Image unoptimized src={gear.icon} width={28} height={28} alt="" className={o.graded} data-grade={gear.grade} />}
+      <div><h3>{title}</h3>{n > 1 ? <AddButton d={d} line={line} /> : <p>{gear ? <><Grade name={gear.grade} /> {kind === "phase" ? phaseName(gear.phase) : kind === "refine" ? "+" + gear.refine : gear.phase ? "" : "+" + gear.refine}</>
+        : e ? kind === "slot" ? "슬롯 " + e.slot : "각인서 " + e.book : ""}</p>}</div>
+    </header>
+    <ul>
+      <li aria-hidden="true"><span>단계</span><span>전투력</span><span>비용</span>{!isProgress(kind) && <span>1점당</span>}</li>
+      {stages.map((r, i) => {
+        const held = members.filter(m => reaches(r.to, m.id)).length, cost = costOf({ row: r, members: [r] }, true), to = d.stageLabel(r, r.to);
+        return <li key={r.to} data-picked={!!held || undefined}>
+          <button type="button" onClick={() => d.edit(first, selected.has(first.id), { from: r.from, to: r.to })}
+            title={label(first) + " " + gradedText(d.stretch(r)) + ", +" + power(r.gain) + (r.gold === null ? "" : ", " + num(r.gold) + " G") + ". 누르면 자세히"}>
+            <b>{kind === "phase" ? <Graded parts={d.stretch(r)} /> : <>{kind !== "tune" && <i>{d.stageLabel(r, r.from)}<ChevronRight size={11} aria-hidden="true" /></i>}{to.replace(/ [\d.]+%$/, "")}</>}</b>
+            <em>+{power(r.gain)}</em>
+            <span data-gold={!!cost.rate}>{cost.main.replace(/^장비 /, "")}</span>
+            {cost.rate && <span data-top={!!place && !i || undefined}>{!!place && !i && <strong title={"골드 대비 이득 " + place + "위"}>{place}위</strong>}{cost.rate}</span>}
+          </button>
+          <button type="button" aria-pressed={!!held} title={held === n ? "여기부터 빼기" : to + "까지 담기"} aria-label={label(first) + " " + to + (held === n ? "부터 계획에서 빼기" : "까지 담기")} onClick={() => press(i)}>
+            {held === n ? <Check size={14} /> : held || <Plus size={14} />}</button>
+        </li>;
+      })}
+    </ul>
+  </section>;
+}
+
+/** What a category has nothing left to raise of, so that a missing name explains itself. */
+function finishedOf(d: DashboardView, kind: Kind, lines: Line[]) {
+  const left = (index: number) => lines.some(l => l.row.index === index), { engravings, gear } = d.p;
+  if (kind === "slot" || kind === "book") return engravings.filter((_, i) => !left(i)).map(e => e.name);
+  if (kind !== "refine" && kind !== "phase") return [];
+  return (kind === "refine" ? leftSlots : rightSlots).filter(id => !left(id) && gear.some(g => g.id === id && g.grade !== "에스더")).map(id => slots[id]);
+}
+
+/** Every upgrade where it sits in the equipment window of the game. A category shows all the stages of its items instead. */
 export function Equipment({ d, board, places }: Shared & { board: Board }) {
   const { mark, sums } = board;
-  const all = mark ? board.all.filter(l => l.row.kind === mark) : board.shown;
+  const all = board.shown;
   const gear = (id: number) => <Gear key={id} id={id} d={d} all={all} places={places} />;
   const focus = sums.find(x => x.kind === mark);
+  if (focus) {
+    const { kind } = focus, lines = board.all.filter(l => l.row.kind === kind), done = finishedOf(d, kind, lines);
+    if (ofGear.includes(kind)) lines.sort((a, b) => slotOrder.indexOf(a.row.index) - slotOrder.indexOf(b.row.index));
+    return <>
+      <div className={s.filter}>
+        <b>{plainKind[kind]} {focus.count}개</b> 모두 한 단계씩 올리면 <em>+{power(focus.gain)}</em>
+        {!!done.length && <span>다 올린 것: {done.join(", ")}</span>}
+        <button type="button" onClick={() => board.setMark("")}>전체 보기<X size={14} /></button>
+      </div>
+      <div className={s.ladders} data-kind={kind}>{lines.map(l => <Ladder key={l.row.id} d={d} line={l} place={places.get(l.row.id)} />)}</div>
+    </>;
+  }
   return <>
-    {focus && <div className={s.filter}>
-      <b>{plainKind[focus.kind]} {focus.count}개</b> 모두 한 단계씩 올리면 <em>+{power(focus.gain)}</em>
-      <button type="button" onClick={() => board.setMark("")}>전체 보기<X size={14} /></button>
-    </div>}
-    <div className={s.board} data-filtered={!!mark}>
+    <div className={s.board} data-filtered="false">
       <div className={s.column}><Head title="무기 · 방어구" />{leftSlots.map(gear)}</div>
       <div className={s.column}><Head title="장신구 · 보구" />{rightSlots.map(gear)}</div>
-      <div className={s.column}><Head title="각인 · 보석 · 기타" sure /><Others d={d} all={all} places={places} split={!mark} /></div>
+      <div className={s.column}><Head title="각인 · 보석 · 기타" sure /><Others d={d} all={all} places={places} /></div>
     </div>
   </>;
 }
