@@ -15,7 +15,7 @@ const unknown = wanted.filter(x => !listed.includes(x));
 if (unknown.length) throw new Error("Not in the sitemap: " + unknown.join(", "));
 
 const body = JSON.stringify({ host, key: indexNowKey, keyLocation: site + "/" + indexNowKey + ".txt", urlList: wanted.length ? wanted : listed });
-for (const endpoint of ["https://searchadvisor.naver.com/indexnow", "https://www.bing.com/indexnow"]) {
-  const answer = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json; charset=utf-8" }, body });
-  console.log(endpoint, answer.status, answer.ok ? "received" : await answer.text());
-}
+// One message is enough: the search engines that take part pass it on to each other.
+const answer = await fetch("https://api.indexnow.org/indexnow", { method: "POST", headers: { "content-type": "application/json; charset=utf-8" }, body });
+console.log((wanted.length || listed.length) + " pages", answer.status, answer.ok ? "received" : await answer.text());
+if (!answer.ok) process.exitCode = 1;
