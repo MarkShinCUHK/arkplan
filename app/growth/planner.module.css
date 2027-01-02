@@ -93,8 +93,13 @@
 .header .shell { min-height: 72px; gap: 38px; }
 .header .brand { color: var(--ink); font-size: 21px; font-weight: 850; gap: 9px; white-space: nowrap; padding: 0; }
 .brand svg { color: var(--brand); }
-.header nav { margin-left: auto; gap: 8px; font-size: 13px; }
-.header nav a { color: var(--dim); font-weight: 600; padding: 0 8px; }
+.header nav { margin-left: auto; gap: 8px; font-size: 13px; white-space: nowrap; }
+.header nav a {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 6px;
+  color: var(--dim); font-weight: 600; white-space: nowrap; transition: color 150ms ease, background-color 150ms ease;
+}
+.header nav a:hover { color: var(--brand); background: var(--blue); text-decoration: none; }
+.header nav a:hover .popIcon { color: var(--brand); opacity: 1; }
 .search { position: relative; width: 410px; max-width: 42%; gap: 8px; }
 .query { position: relative; width: 100%; min-width: 0; }
 .query svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--dim); }
@@ -585,6 +590,14 @@
   .table .expand { margin-left: 0; padding: 0; }
   .table .expand .popIcon { display: none; }
 }
+/* Name, menu, search and nav on one row: the words stay whole, the search gives way. */
+@media (min-width: 1341px) {
+  .header .toolbox, .header form + nav { flex: none; }
+}
+@media (min-width: 1341px) and (max-width: 1500px) {
+  .header form + nav { gap: 0; }
+  .header form + nav .popIcon { display: none; }
+}
 @media (max-width: 1060px) {
   .portrait { width: 54px; height: 54px; }
   .header .shell { gap: 20px; }
@@ -593,7 +606,7 @@
   .shell { width: calc(100% - 28px); }
   .header .shell { flex-wrap: wrap; padding: 10px 0 12px; gap: 9px; }
   .header nav { gap: 3px; }
-  .header nav button { padding: 0 6px; }
+  .header nav :is(button, a) { padding: 0 6px; }
   .raids, .lookup .raids { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 8px; margin: 0 0 16px; }
   .standing { overflow: hidden; text-overflow: ellipsis; }
   .lookup .raids { margin: 4px 0 0; }
@@ -685,8 +698,12 @@
   .chart .between { font-size: 12px; }
   .xtick, .ytick { font-size: 12px; }
 }
+@media (max-width: 480px) {
+  .header nav { gap: 0; }
+  .header nav .popIcon { display: none; }
+}
 @media (max-width: 380px) {
-  .header nav button span { display: none; }
+  .header nav :is(button, a:not(:only-child)) span { display: none; }
   .firstSearch { grid-template-columns: 100%; }
   .shortcuts button { font-size: 12px; }
   .modal > div { padding: 14px; }

@@ -7,7 +7,7 @@ import { lastPhase } from "@/lib/growth/options";
 import { polishPool } from "@/lib/growth/polish";
 import { expectedTries, recipe } from "@/lib/growth/refine";
 import { difficulties, entries, entrySource, raids, rewardRule, rewards, rewardSources } from "@/lib/growth/thresholds";
-import { unofficial } from "../site";
+import { ask, unofficial } from "../site";
 import { num, Pair, percent, source, Table, times } from "./parts";
 import { CraftPrices, GemPrices, InfuseCost, RefineCost } from "./priced";
 import type { TopicId } from "./topics";
@@ -172,6 +172,8 @@ export const contents: Record<TopicId, () => ReactNode> = {
       <li>골드로 살 수 없는 재료가 드는 항목은 골드 추천에 섞지 않습니다.</li>
       <li>캐릭터 정보를 서버에 모아 두지 않습니다. 자세한 내용은 <a href="/privacy">개인정보 안내</a>에 있습니다.</li>
     </ul>
+    <h2>문의</h2>
+    <p>숫자가 이상하거나 고쳤으면 하는 점이 있으면 <a href={ask} target="_blank" rel="noreferrer">카카오톡 오픈채팅</a>으로 알려 주세요. 캐릭터명과 화면 캡처를 함께 보내면 원인을 찾기 쉽습니다.</p>
     <h2>로스트아크와의 관계</h2>
     <p>{unofficial} 로스트아크의 이름과 이미지에 대한 권리는 스마일게이트에 있습니다.</p>
   </>} side={<Table title="계산에 쓰는 자료" head={["내용", "출처"]} text={2} rows={[

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { ArrowLeft } from "lucide-react";
+import { AskLink } from "./ask-link";
 import { Logo } from "./growth/logo";
 import s from "./growth/planner.module.css";
 import theme from "./growth/theme.module.css";
@@ -15,6 +16,7 @@ export async function PlainPage({ title, wide, children }: { title: string; wide
   return <div className={s.app + " " + theme.site + " " + c.site} data-wide={wide} data-night={night}>
     <header className={s.header}><div className={s.shell}>
       <a className={s.brand + " " + c.brand} href="/" aria-label="로테크 홈"><Logo size={22} />로테크</a>
+      <nav><AskLink /></nav>
     </div></header>
     <main className={s.shell + " " + c.page}>
       <a className={c.back} href="/"><ArrowLeft size={16} />검색으로</a>

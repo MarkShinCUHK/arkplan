@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { pageMeta } from "../page-meta";
 import { PlainPage } from "../plain-page";
-import { unofficial } from "../site";
+import { ask, unofficial } from "../site";
 import c from "./privacy.module.css";
 
 export const metadata: Metadata = pageMeta({
@@ -19,6 +19,7 @@ const rows: [title: string, text: ReactNode][] = [
   ["화면 공유와 사진", "젬과 마력 변성을 읽을 때 쓰는 화면과 사진은 브라우저 안에서만 처리하고 서버로 보내지 않습니다."],
   ["다른 회사로 가는 정보", "사이트는 OpenAI와 Cloudflare의 서버에서 운영합니다. 글꼴은 Google에서, 게임 이미지는 스마일게이트에서 바로 불러옵니다. 이때 IP 주소와 브라우저 정보가 각 회사에 전달됩니다."],
   ["광고와 방문 분석", <>지금은 둘 다 없습니다. 광고는 Google 애드센스로 넣을 예정입니다. 그때부터 Google을 비롯한 광고 회사가 쿠키로 이 사이트와 다른 사이트의 방문 기록을 보고 광고를 고릅니다. 맞춤 광고는 <a href="https://adssettings.google.com" target="_blank" rel="noreferrer">Google 광고 설정</a>에서 끌 수 있고, Google이 정보를 쓰는 방법은 <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noreferrer">Google 안내</a>에 있습니다.</>],
+  ["문의", <>오류 제보와 문의는 <a href={ask} target="_blank" rel="noreferrer">카카오톡 오픈채팅</a>으로 받습니다. 보낸 내용은 카카오톡 대화로 남고, 이 사이트에는 저장되지 않습니다.</>],
   ["로스트아크와의 관계", unofficial + " 로스트아크의 이름과 이미지에 대한 권리는 스마일게이트에 있습니다."]
 ];
 

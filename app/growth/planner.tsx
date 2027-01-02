@@ -22,6 +22,7 @@ import { GridIntro } from "./grid-intro";
 import { GuideLink } from "./tool-title";
 import { toolList, transmute, type ToolId } from "./tools";
 import { unofficial } from "../site";
+import { AskLink } from "../ask-link";
 import { pageTitle } from "../page-meta";
 import { remember } from "./recent";
 import { AdBottom, AdReturn, AdSides, useAds } from "./ads";
@@ -397,6 +398,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
             <button onClick={() => setInfo(true)} aria-label="계산 기준" title="계산 기준">
               <CircleQuestionMark size={18} /><span className={s.popTitle}>계산 기준<ExternalLink size={11} className={s.popIcon} aria-hidden="true" /></span>
             </button>
+            <AskLink />
             <button className={s.icon} title={dark ? "라이트 모드" : "다크 모드"}
               aria-label={dark ? "라이트 모드" : "다크 모드"} onClick={() => {
                 const root = document.documentElement;

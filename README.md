@@ -32,6 +32,7 @@
 - `app/guide/priced.tsx`의 표(재련 비용, 주입 기댓값, 보석, 제작)는 페이지를 열 때마다 거래소 시세로 계산하고 기준 시각을 함께 적습니다.
 - 공유 카드는 `public/share/`에 있고 계산기의 실제 화면을 찍어 넣습니다. 계산기 이름이나 결과 모양을 바꾸면 개발 서버를 켜 둔 채 `CHARACTER=<캐릭터명> node --import tsx scripts/share-cards.mjs`로 다시 그립니다(크롬 필요). 캐릭터명은 그림에 나오지 않습니다.
 - 구글 서치 콘솔과 네이버 서치어드바이저의 확인 코드는 `app/site.ts`의 `googleProof`와 `naverProof`입니다. 지우면 등록이 풀립니다. 배포한 뒤 `node --import tsx scripts/tell-search.mjs`를 실행하면 네이버와 빙에 바뀐 주소를 알립니다(IndexNow). 구글은 사이트맵으로 읽습니다.
+- 문의는 카카오톡 오픈채팅으로 받습니다. 주소는 `app/site.ts`의 `ask` 한 곳에 있고, 위쪽 메뉴(`app/ask-link.tsx`), 개인정보 안내, 로테크 소개에 나옵니다.
 - `app/robots.ts`는 모든 로봇을 허용하고, `app/sitemap.ts`는 첫 화면, 계산기, 안내 페이지를 적습니다. 캐릭터를 조회한 주소는 첫 화면이 원본이라고 알립니다.
 - 애드센스 연결: `public/ads.txt`와 `app/site.ts`의 `adAccount`(모든 페이지의 메타 태그)에 같은 게시자 번호가 있습니다. 둘 다 사이트 주인만 알리고 광고는 불러오지 않습니다.
 - 광고를 실제로 넣기 전에: 개인정보 안내의 쿠키 문구, 그리고 결과 화면 주소의 `name`이 [광고 요청에 실려 나가지 않게](https://support.google.com/adsense/answer/7686480) 하는 일이 남아 있습니다.
