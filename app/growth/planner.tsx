@@ -20,7 +20,7 @@ import { Home } from "./home";
 import { Result, ResultOpening } from "./result";
 import type { ToolId } from "./tools";
 import { remember } from "./recent";
-import { unofficial } from "../unofficial";
+import { unofficial } from "../site";
 import { AdBottom, AdReturn, AdSides, useAds } from "./ads";
 import ad from "./ads.module.css";
 import s from "./planner.module.css";
@@ -127,7 +127,8 @@ function Basis({ onClose }: { onClose: () => void }) {
           <a href="https://loasplit.co.kr/refining" target="_blank" rel="noreferrer">재련 확률</a>
         </div>
         <h3>로스트아크와의 관계</h3>
-        <p>{unofficial} 로스트아크의 이름과 이미지에 대한 권리는 스마일게이트에 있습니다. <a href="/privacy">개인정보 안내</a></p>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- next/link throws on a click in the built site */}
+        <p>{unofficial} 로스트아크의 이름과 이미지에 대한 권리는 스마일게이트에 있습니다. <a href="/guide">계산 방법</a> · <a href="/privacy">개인정보 안내</a></p>
       </div>
     </Modal>
   );

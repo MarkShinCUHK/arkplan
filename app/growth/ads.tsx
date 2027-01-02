@@ -28,7 +28,7 @@ const arts = () => ({
   </svg> }
 });
 
-function Ad({ size, art, only }: { size: `${number}x${number}`; art: "game" | "keys"; only?: "desk" | "low" | "phone" | "high" | "mid" | "large" | "small" }) {
+function Ad({ size, art, only }: { size: `${number}x${number}`; art: "game" | "keys"; only?: "wide" | "desk" | "low" | "phone" | "high" | "mid" | "large" | "small" }) {
   const [width, height] = size.split("x").map(Number), x = arts()[art];
   return <div className={c.ad} data-art={art} data-only={only} data-shape={height > width ? "tall" : height < 120 ? "flat" : "box"} style={{ width, height }}>
     <small><span>광고 예시 </span>{width}×{height}</small>
@@ -41,9 +41,10 @@ function Ad({ size, art, only }: { size: `${number}x${number}`; art: "game" | "k
 /** Between the header and the page. Shown where the window leaves room on both sides. */
 export const AdSides = () => samples && <div className={c.rail}><Ad size="160x600" art="game" /><Ad size="160x600" art="keys" /></div>;
 
-/** After the page, where the window is too narrow for the sides. On a low window only a small one fits without scrolling. */
+/** After the page, where the window is too narrow for the sides. On a low window only a small one fits without scrolling.
+   Google also puts a 728x90 into 970x90 as it is, so the wide one has the advertisers of both. https://support.google.com/adsense/answer/6191405 */
 export const AdBottom = () => samples && <div className={c.row}>
-  <Ad size="728x90" art="keys" only="desk" /><Ad size="468x60" art="keys" only="low" /><Ad size="320x100" art="keys" only="phone" />
+  <Ad size="970x90" art="keys" only="wide" /><Ad size="728x90" art="keys" only="desk" /><Ad size="468x60" art="keys" only="low" /><Ad size="320x100" art="keys" only="phone" />
 </div>;
 
 /** The first page holds little, which leaves room for larger ones on both sides and a wide one as its last line. All three stand on the same line.

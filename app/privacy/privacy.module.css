@@ -1,21 +1,10 @@
-.brand { display: flex; align-items: center; }
-.brand.brand:hover { text-decoration: none; }
-/* Lines short enough to read, and the name on top starts where they do. */
-.narrow.narrow.narrow > header > div, .narrow.narrow.narrow > main { max-width: 960px; }
-.page { padding: 28px 0 32px; }
-.page .back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; }
-.page h1 { margin: 14px 0 20px; font-size: 28px; line-height: 36px; letter-spacing: -.02em; }
-.page dl { margin: 0; border-top: 1px solid var(--line); }
-.page dl > div { display: grid; grid-template-columns: 190px 1fr; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 24px; }
-.page dt { font-weight: 700; }
-.page dd { margin: 0; color: var(--dim); text-wrap: pretty; word-break: keep-all; }
-.page > p { margin-top: 14px; font-size: 14px; color: var(--dim); }
+.rows { margin: 0; border-top: 1px solid var(--line); }
+.rows > div { display: grid; grid-template-columns: 190px 1fr; gap: 24px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 24px; }
+.rows dt { font-weight: 700; }
+.rows dd { margin: 0; color: var(--dim); text-wrap: pretty; word-break: keep-all; }
+.since { margin-top: 14px; font-size: 14px; color: var(--dim); }
 @media (min-width: 781px) and (max-height: 820px) {
-  .page { padding: 14px 0 8px; }
-  .page h1 { margin: 6px 0 12px; font-size: 24px; line-height: 32px; }
-  .page dl > div { padding: 9px 0; font-size: 14px; line-height: 22px; }
-  .page > p { margin-top: 10px; }
+  .rows > div { padding: 7px 0; font-size: 14px; line-height: 21px; }
+  .since { margin-top: 8px; }
 }
-@media (max-width: 780px) {
-  .page dl > div { grid-template-columns: 1fr; gap: 4px; }
-}
+@media (max-width: 780px) { .rows > div { grid-template-columns: 1fr; gap: 4px; } }

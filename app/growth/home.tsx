@@ -6,9 +6,12 @@ import { toolList, type ToolId } from "./tools";
 import { entries, raids, difficulties } from "@/lib/growth/thresholds";
 import { num } from "./shared";
 import { AdHome } from "./ads";
-import { unofficial } from "../unofficial";
+import { unofficial } from "../site";
 import c from "./home.module.css";
 import t from "./theme.module.css";
+
+/* Plain links: next/link throws on a click in the built site (vinext), though it works on the dev server. */
+/* eslint-disable @next/next/no-html-link-for-pages */
 
 type Props = { search: ReactNode; feedback: ReactNode; open: (name: string) => void; tool: (id: ToolId) => void; accuracy: () => void;
   /** Whether the field holds a name, and whom it belongs to as soon as that is known. */
@@ -16,15 +19,16 @@ type Props = { search: ReactNode; feedback: ReactNode; open: (name: string) => v
 
 function Tools({ tool }: Pick<Props, "tool">) {
   return <ul className={c.tools}>{toolList.map(x => <li key={x.id}>
-    <button type="button" onClick={() => tool(x.id)}><KindIcon kind={x.kind} size={18} />
-      <span><b>{x.label}</b><small>{x.desc}</small></span><ChevronRight size={16} /></button>
+    {/* A link, so that it opens in a new tab and a search engine finds the calculator. */}
+    <a href={"/?tool=" + x.id} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); tool(x.id); }}><KindIcon kind={x.kind} size={18} />
+      <span><b>{x.label}</b><small>{x.desc}</small></span><ChevronRight size={16} /></a>
   </li>)}</ul>;
 }
 
 function Foot({ accuracy }: Pick<Props, "accuracy">) {
   return <div className={c.foot}>
     <p>공식 전투정보실 기록을 읽고, 바꾼 뒤의 전투력은 예상치로 따로 보여 줍니다. <button type="button" onClick={accuracy}>얼마나 정확한가요?</button></p>
-    <p>{unofficial} <a href="/privacy">개인정보 안내</a></p>
+    <p>{unofficial} <a href="/guide">계산 방법</a> · <a href="/privacy">개인정보 안내</a></p>
   </div>;
 }
 

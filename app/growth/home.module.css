@@ -9,16 +9,16 @@
 .big.big form button { height: 64px; padding: 0 30px; font-size: 18px; font-weight: 750; }
 
 .tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.tools li button { width: 100%; height: auto; min-height: 68px; padding: 12px 14px; justify-content: flex-start; gap: 12px; text-align: left; color: var(--ink); background: var(--paper); border: 1px solid var(--line); }
-.tools li button { --press: .985; }
-.tools li button > span:first-child { width: 36px; height: 36px; }
-.tools button > svg { transition: translate 160ms var(--ease-out); }
-@media (hover: hover) and (pointer: fine) { .tools button:hover > svg { translate: 3px; } }
-@media (prefers-reduced-motion: reduce) { .tools button:hover > svg { translate: none; } }
-.tools li button > span + span { flex: 1; min-width: 0; }
+.tools li a { display: flex; align-items: center; width: 100%; height: auto; min-height: 68px; padding: 12px 14px; justify-content: flex-start; gap: 12px; text-align: left; color: var(--ink); background: var(--paper); border: 1px solid var(--line); }
+.tools li a { --press: .985; }
+.tools li a > span:first-child { width: 36px; height: 36px; }
+.tools a > svg { transition: translate 160ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .tools a:hover > svg { translate: 3px; } }
+@media (prefers-reduced-motion: reduce) { .tools a:hover > svg { translate: none; } }
+.tools li a > span + span { flex: 1; min-width: 0; }
 .tools b { display: block; font-size: 16px; }
 .tools small { font-size: 13px; font-weight: 500; color: var(--dim); }
-.tools button > svg { color: var(--dim); }
+.tools a > svg { color: var(--dim); }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; font-size: 14px; color: var(--dim); }
 .foot.foot :is(button, a) { display: inline; height: auto; padding: 0; font-size: 14px; font-weight: 600; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; background: none; white-space: nowrap; }
 
@@ -60,7 +60,7 @@
 .three svg { color: var(--brand); }
 .strategy .big:has(> div > span:not([data-quiet])) .three { visibility: hidden; }
 .oneScreen .tools { grid-template-columns: 1fr 1fr; }
-.oneScreen .tools li button { min-height: 62px; padding-block: 8px; }
+.oneScreen .tools li a { min-height: 62px; padding-block: 8px; }
 .oneScreen .cuts th, .oneScreen .cuts td { height: 54px; }
 .oneScreen .cuts thead th { height: 30px; }
 .oneScreen > .foot { margin-top: -4px; }
@@ -79,7 +79,7 @@
   .strategy .big form input, .strategy .big.big form button { height: 52px; }
   .strategy .big > div, .strategy .three { min-height: 34px; }
   .oneScreen .tools { gap: 6px; }
-  .oneScreen .tools li button { min-height: 54px; padding-block: 4px; }
+  .oneScreen .tools li a { min-height: 54px; padding-block: 4px; }
   .oneScreen .cuts th, .oneScreen .cuts td { height: 46px; }
 }
 
@@ -99,6 +99,6 @@
   .strategy .big form input, .strategy .big.big form button { height: 54px; }
   .strategy .three { margin-top: 10px; gap: 4px 14px; font-size: 13px; }
   .three svg { display: none; }
-  .tools li button { min-height: 60px; }
+  .tools li a { min-height: 60px; }
   .cuts th, .cuts td { padding: 0 6px; font-size: 14px; }
 }
