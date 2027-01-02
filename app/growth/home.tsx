@@ -5,12 +5,13 @@ import { PowerRun } from "./power-run";
 import { toolList, type ToolId } from "./tools";
 import { entries, raids, difficulties } from "@/lib/growth/thresholds";
 import { num } from "./shared";
+import { AdHome } from "./ads";
 import c from "./home.module.css";
 import t from "./theme.module.css";
 
 type Props = { search: ReactNode; feedback: ReactNode; open: (name: string) => void; tool: (id: ToolId) => void; accuracy: () => void;
   /** Whether the field holds a name, and whom it belongs to as soon as that is known. */
-  typed: boolean; found?: { power: number }; checking?: boolean };
+  typed: boolean; found?: { power: number }; checking?: boolean; ads: boolean };
 
 function Tools({ tool }: Pick<Props, "tool">) {
   return <ul className={c.tools}>{toolList.map(x => <li key={x.id}>
@@ -34,7 +35,7 @@ function Cuts() {
 }
 
 /** The run on top, the search under it, and everything else of the page still on the same screen. */
-export function Home({ search, feedback, open, tool, accuracy, typed, found, checking }: Props) {
+export function Home({ search, feedback, open, tool, accuracy, typed, found, checking, ads }: Props) {
   return <div className={c.home + " " + c.oneScreen}>
     <section className={t.band + " " + c.stage + " " + c.strategy}>
       <PowerRun now={found?.power} typed={typed} checking={checking} />
@@ -50,5 +51,6 @@ export function Home({ search, feedback, open, tool, accuracy, typed, found, che
       <section><h2>레이드 입장 전투력</h2><Cuts /></section>
     </div>
     <Accuracy accuracy={accuracy} />
+    {ads && <AdHome />}
   </div>;
 }

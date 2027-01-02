@@ -32,8 +32,10 @@
 
 
 /* Tools and entry scores side by side. */
-.pair { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; align-items: start; }
-.cuts { width: 100%; border-collapse: separate; border-spacing: 2px; margin: -2px; font-variant-numeric: tabular-nums; }
+.pair { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; }
+/* The table ends on the line the tools end on. */
+.pair > section { display: grid; grid-template-rows: auto 1fr; }
+.cuts { width: calc(100% + 4px); height: calc(100% + 4px); border-collapse: separate; border-spacing: 2px; margin: -2px; font-variant-numeric: tabular-nums; }
 .cuts th, .cuts td { padding: 0 10px; height: 52px; background: var(--paper); text-align: right; font-size: 15px; }
 .cuts thead th { height: 34px; font-size: 13px; color: var(--dim); font-weight: 600; background: none; }
 .cuts tbody th { text-align: left; font-weight: 700; }
@@ -61,7 +63,7 @@
 .oneScreen .tools li button { min-height: 62px; padding-block: 8px; }
 .oneScreen .cuts th, .oneScreen .cuts td { height: 54px; }
 .oneScreen .cuts thead th { height: 30px; }
-.oneScreen > :last-child { margin-top: -4px; }
+.oneScreen > .accuracy { margin-top: -4px; }
 @media (min-width: 1061px) {
   .oneScreen > [aria-label] { display: flex; align-items: center; gap: 18px; }
   .oneScreen > [aria-label] h2 { flex: none; margin: 0; }

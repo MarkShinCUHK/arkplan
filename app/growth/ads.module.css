@@ -50,34 +50,63 @@
 }
 
 /* The ad stands where the page used to leave room for the bar. */
-.page[data-ads=true]:has(section[data-planned]) > main > div > div:has(section[data-planned]) { padding-bottom: 12px; }
+.page[data-ads=tools]:has(section[data-planned]) > main > div > div:has(section[data-planned]) { padding-bottom: 12px; }
 .page:has(section[data-planned]) > .row { margin-bottom: 64px; }
-@media (min-width: 1061px) and (max-height: 800px) { .page[data-ads=true]:has(section[data-planned]) > main > div > div:has(section[data-planned]) { padding-bottom: 8px; } .page:has(section[data-planned]) > .row { margin-bottom: 56px; } }
+@media (min-width: 1061px) and (max-height: 800px) { .page[data-ads=tools]:has(section[data-planned]) > main > div > div:has(section[data-planned]) { padding-bottom: 8px; } .page:has(section[data-planned]) > .row { margin-bottom: 56px; } }
 
 .rail { display: none; }
 @media (min-width: 1880px) {
   .rail { display: block; position: sticky; top: 0; z-index: 1; height: 0; }
   .rail .ad { position: absolute; top: 16px; }
-  .page[data-ads=true] .rail .ad:first-child { left: calc((100% - 1500px) / 4 - 80px); }
-  .page[data-ads=true] .rail .ad:last-child { right: calc((100% - 1500px) / 4 - 80px); }
-  .page[data-ads=true] .row { display: none; }
-  .page[data-ads=true]:has(section[data-planned]) > main > div > div:has(section[data-planned]) { padding-bottom: 76px; }
+  .page[data-ads=tools] .rail .ad:first-child { left: calc((100% - 1500px) / 4 - 80px); }
+  .page[data-ads=tools] .rail .ad:last-child { right: calc((100% - 1500px) / 4 - 80px); }
+  .page[data-ads=tools] .row { display: none; }
+  .page[data-ads=tools]:has(section[data-planned]) > main > div > div:has(section[data-planned]) { padding-bottom: 76px; }
 
-  div.page[data-ads=true] > main { width: 1500px; max-width: none; }
-  div.page[data-ads=true] > header > div { max-width: 1500px; }
-  .page[data-ads=true] section[data-planned] > div:first-child, .page[data-ads=true] [id="upgrade-route"] > div { width: 1500px; }
+  div.page[data-ads=tools] > main { width: 1500px; max-width: none; }
+  div.page[data-ads=tools] > header > div { max-width: 1500px; }
+  .page[data-ads=tools] section[data-planned] > div:first-child, .page[data-ads=tools] [id="upgrade-route"] > div { width: 1500px; }
 
   /* The board is as narrow as on a laptop, so its rows follow the same measures. The media queries of the board only know the window. */
-  .page[data-ads=true] [data-filtered=false] { --gutter: 12px; --name: 92px; --gain: 57px; --cost: 50px; --drawn: 84px; --rate: 68px; --add: 26px; --gap: 6px; }
-  .page[data-ads=true] [data-filtered=false] > * > * > ul > li > button:first-child { grid-template-columns: minmax(0, 1fr) var(--stage) var(--gain) var(--cost) var(--rate); }
-  .page[data-ads=true] [data-filtered=false] li > button:first-child > span:first-child { display: none; }
-  .page[data-ads=true] [data-filtered=false] li[data-kind=gem] { --gain: 62px; }
-  .page[data-ads=true] [data-filtered=false] header { gap: 6px; }
-  .page[data-ads=true] [data-filtered=false] header img { width: 28px; height: 28px; }
+  .page[data-ads=tools] [data-filtered=false] { --gutter: 12px; --name: 92px; --gain: 57px; --cost: 50px; --drawn: 84px; --rate: 68px; --add: 26px; --gap: 6px; }
+  .page[data-ads=tools] [data-filtered=false] > * > * > ul > li > button:first-child { grid-template-columns: minmax(0, 1fr) var(--stage) var(--gain) var(--cost) var(--rate); }
+  .page[data-ads=tools] [data-filtered=false] li > button:first-child > span:first-child { display: none; }
+  .page[data-ads=tools] [data-filtered=false] li[data-kind=gem] { --gain: 62px; }
+  .page[data-ads=tools] [data-filtered=false] header { gap: 6px; }
+  .page[data-ads=tools] [data-filtered=false] header img { width: 28px; height: 28px; }
   /* A column in two halves keeps its narrow cost and leaves out what one point costs. */
-  .page[data-ads=true] [data-filtered=false] > * > * > *:has(> * > ul) { --cost: 48px; }
-  .page[data-ads=true] [data-filtered=false] > * > * > * > * > ul > li > button > :nth-child(6) { display: none; }
-  .page[data-ads=true] [data-filtered=false] > * > * > * > * > ul > li > button:has(> :nth-child(6)) > :nth-child(5) { grid-area: 1 / 4 / 3 / 5; }
+  .page[data-ads=tools] [data-filtered=false] > * > * > *:has(> * > ul) { --cost: 48px; }
+  .page[data-ads=tools] [data-filtered=false] > * > * > * > * > ul > li > button > :nth-child(6) { display: none; }
+  .page[data-ads=tools] [data-filtered=false] > * > * > * > * > ul > li > button:has(> :nth-child(6)) > :nth-child(5) { grid-area: 1 / 4 / 3 / 5; }
+}
+
+/* The first page: the wide ad is its last line, and the ads at the sides stand on the same one. */
+.first { display: contents; }
+.first > .row { padding: 0; }
+.first > :not(.row) { display: none; }
+.page[data-ads=home] > main > div { position: relative; }
+@media (min-width: 1061px) { .page[data-ads=home] > main > div { gap: 19px; margin-bottom: -16px; } }
+@media (min-width: 1061px) and (max-height: 820px) {
+  .page[data-ads=home] > main > div { gap: 8px; }
+  /* The line above ends in a link. */
+  .first > .row { margin-top: 6px; }
+  .page[data-ads=home] > main > div > section:first-child { padding: 2px 0 0; }
+}
+@media (min-width: 1510px) {
+  .page[data-ads=home] { --page: 1160px; --beside: 14px; }
+  div.page[data-ads=home] > main, div.page[data-ads=home] > header > div { width: var(--page); max-width: none; }
+  /* Never lower than the ads at its sides. The search takes what is missing. */
+  .page[data-ads=home] > main > div { min-height: 614px; grid-template-rows: 1fr; }
+  .page[data-ads=home] > main > div > section:first-child { align-content: center; }
+  .first > :not(.row) { display: block; position: absolute; bottom: 0; }
+  .first > :nth-child(2) { right: calc(100% + var(--beside)); }
+  .first > :nth-child(3) { left: calc(100% + var(--beside)); }
+  .ad[data-only=small] { display: flex; }
+}
+@media (min-width: 1880px) {
+  .page[data-ads=home] { --page: 1200px; --beside: 30px; }
+  .ad[data-only=small] { display: none; }
+  .ad[data-only=large] { display: flex; }
 }
 
 /* ---------- The whole screen ---------- */
