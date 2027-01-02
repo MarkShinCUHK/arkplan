@@ -28,7 +28,7 @@ const arts = () => ({
   </svg> }
 });
 
-function Ad({ size, art, only }: { size: `${number}x${number}`; art: "game" | "keys"; only?: "wide" | "desk" | "low" | "phone" | "large" | "small" }) {
+function Ad({ size, art, only }: { size: `${number}x${number}`; art: "game" | "keys"; only?: "desk" | "low" | "phone" | "high" | "mid" | "large" | "small" }) {
   const [width, height] = size.split("x").map(Number), x = arts()[art];
   return <div className={c.ad} data-art={art} data-only={only} data-shape={height > width ? "tall" : height < 120 ? "flat" : "box"} style={{ width, height }}>
     <small><span>광고 예시 </span>{width}×{height}</small>
@@ -43,13 +43,17 @@ export const AdSides = () => samples && <div className={c.rail}><Ad size="160x60
 
 /** After the page, where the window is too narrow for the sides. On a low window only a small one fits without scrolling. */
 export const AdBottom = () => samples && <div className={c.row}>
-  <Ad size="970x90" art="keys" only="wide" /><Ad size="728x90" art="keys" only="desk" /><Ad size="468x60" art="keys" only="low" /><Ad size="320x100" art="keys" only="phone" />
+  <Ad size="728x90" art="keys" only="desk" /><Ad size="468x60" art="keys" only="low" /><Ad size="320x100" art="keys" only="phone" />
 </div>;
 
-/** The first page holds little, which leaves room for larger ones on both sides and a wide one as its last line. All three stand on the same line. */
+/** The first page holds little, which leaves room for larger ones on both sides and a wide one as its last line. All three stand on the same line.
+   Above the large one goes the size with the most advertisers. A window too low for it gets a flatter one. */
 export const AdHome = () => samples && <div className={c.first}>
   <AdBottom />
-  {(["game", "keys"] as const).map(art => <div key={art}><Ad size="300x600" art={art} only="large" /><Ad size="160x600" art={art} only="small" /></div>)}
+  {(["game", "keys"] as const).map((art, i, { [1 - i]: other }) => <div key={art}>
+    <Ad size="300x250" art={other} only="high" /><Ad size="300x200" art={other} only="mid" />
+    <Ad size="300x600" art={art} only="large" /><Ad size="160x600" art={art} only="small" />
+  </div>)}
 </div>;
 
 /** What Google leaves between two full-screen ads unless told otherwise. */
