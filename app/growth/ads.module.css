@@ -1,0 +1,86 @@
+/* Places for ads. The made-up ads leave when real ones come. */
+.ad { position: relative; flex: none; display: flex; align-items: center; overflow: hidden; color: #fff; user-select: none; }
+.ad[data-art=game] { background: linear-gradient(160deg, #a3173a, #ff7a3d); }
+.ad[data-art=keys] { background: linear-gradient(160deg, #1b6ef3, #57b6ff); }
+.ad small { position: absolute; top: 0; left: 0; z-index: 1; padding: 1px 5px; background: #000000b3; color: #fff; font-size: 11px; line-height: 16px; }
+.ad i, .ad svg { display: block; height: 100%; }
+.ad p { margin: 0; line-height: 1.25; word-break: keep-all; }
+.ad p b, .ad p span { display: block; }
+.ad p b { font-weight: 800; }
+.ad strong { background: #fff; color: #17191e; font-weight: 800; white-space: nowrap; }
+.ad[data-shape=tall] { flex-direction: column; justify-content: space-between; text-align: center; padding: 52px 12px 24px; }
+.ad[data-shape=tall] i { order: 1; width: calc(100% + 24px); height: 50%; }
+.ad[data-shape=tall] svg { width: 100%; }
+.ad[data-shape=tall] p b { font-size: 26px; margin-bottom: 10px; }
+.ad[data-shape=tall] p span { font-size: 15px; }
+.ad[data-shape=tall] strong { order: 2; width: 100%; padding: 10px 0; font-size: 16px; }
+.ad[data-shape=flat] { gap: 20px; padding-right: 20px; }
+.ad[data-shape=flat] i { width: 22%; }
+.ad[data-shape=flat] svg { width: 100%; }
+.ad[data-shape=flat] p { flex: 1; }
+.ad[data-shape=flat] p b { font-size: 26px; }
+.ad[data-shape=flat] p span { font-size: 15px; }
+.ad[data-shape=flat] strong { padding: 10px 20px; font-size: 16px; }
+.ad[data-shape=box] { flex-direction: column; justify-content: space-between; text-align: center; padding: 24px 20px 16px; }
+.ad[data-shape=box] i { position: relative; order: 1; flex: 1; min-height: 0; width: calc(100% + 40px); height: auto; }
+.ad[data-shape=box] svg { position: absolute; inset: 0; width: 100%; }
+.ad[data-shape=box] p b { font-size: 24px; }
+.ad[data-shape=box] strong { order: 2; width: 100%; padding: 8px 0; margin-top: 8px; }
+
+/* ---------- Places ---------- */
+/* Far enough from the bar that a press meant for it does not land on the ad. */
+.row { display: flex; justify-content: center; padding-bottom: 16px; }
+.ad[data-only] { display: none; }
+@media (min-width: 781px) and (max-width: 1599.9px) and (min-height: 801px) { .ad[data-only=desk] { display: flex; } }
+@media (min-width: 1600px) and (min-height: 801px) { .ad[data-only=wide] { display: flex; } }
+@media (min-width: 781px) and (max-height: 800px) {
+  .ad[data-only=low] { display: flex; gap: 12px; padding-right: 12px; }
+  .ad[data-only=low] p b { font-size: 18px; }
+  .ad[data-only=low] p span { font-size: 13px; }
+  .ad[data-only=low] strong { padding: 6px 12px; font-size: 14px; }
+  .row { padding-bottom: 12px; }
+}
+@media (max-width: 780px) {
+  .ad[data-only=phone] { display: flex; }
+  .ad[data-only=phone] small span { display: none; }
+  .ad[data-shape=flat] { gap: 10px; padding-right: 10px; }
+  .ad[data-shape=flat] p b { font-size: 15px; white-space: nowrap; }
+  .ad[data-shape=flat] p span { font-size: 12px; }
+  .ad[data-shape=flat] strong { padding: 6px 10px; font-size: 13px; }
+}
+
+/* The ad stands where the page used to leave room for the bar. */
+.page[data-ads=true]:has(section[data-planned]) > main > div > div:has(section[data-planned]) { padding-bottom: 12px; }
+.page:has(section[data-planned]) > .row { margin-bottom: 64px; }
+@media (min-width: 1061px) and (max-height: 800px) { .page[data-ads=true]:has(section[data-planned]) > main > div > div:has(section[data-planned]) { padding-bottom: 8px; } .page:has(section[data-planned]) > .row { margin-bottom: 56px; } }
+
+.rail { display: none; }
+@media (min-width: 1880px) {
+  .rail { display: block; position: sticky; top: 0; z-index: 1; height: 0; }
+  .rail .ad { position: absolute; top: 16px; }
+  .page[data-ads=true] .rail .ad:first-child { left: calc((100% - 1500px) / 4 - 80px); }
+  .page[data-ads=true] .rail .ad:last-child { right: calc((100% - 1500px) / 4 - 80px); }
+  .page[data-ads=true] .row { display: none; }
+  .page[data-ads=true]:has(section[data-planned]) > main > div > div:has(section[data-planned]) { padding-bottom: 76px; }
+
+  div.page[data-ads=true] > main { width: 1500px; max-width: none; }
+  div.page[data-ads=true] > header > div { max-width: 1500px; }
+  .page[data-ads=true] section[data-planned] > div:first-child, .page[data-ads=true] [id="upgrade-route"] > div { width: 1500px; }
+
+  /* The board is as narrow as on a laptop, so its rows follow the same measures. The media queries of the board only know the window. */
+  .page[data-ads=true] [data-filtered=false] { --gutter: 12px; --name: 92px; --gain: 57px; --cost: 50px; --drawn: 84px; --rate: 68px; --add: 26px; --gap: 6px; }
+  .page[data-ads=true] [data-filtered=false] > * > * > ul > li > button:first-child { grid-template-columns: minmax(0, 1fr) var(--stage) var(--gain) var(--cost) var(--rate); }
+  .page[data-ads=true] [data-filtered=false] li > button:first-child > span:first-child { display: none; }
+  .page[data-ads=true] [data-filtered=false] li[data-kind=gem] { --gain: 62px; }
+  .page[data-ads=true] [data-filtered=false] header { gap: 6px; }
+  .page[data-ads=true] [data-filtered=false] header img { width: 28px; height: 28px; }
+  /* A column in two halves keeps its narrow cost and leaves out what one point costs. */
+  .page[data-ads=true] [data-filtered=false] > * > * > *:has(> * > ul) { --cost: 48px; }
+  .page[data-ads=true] [data-filtered=false] > * > * > * > * > ul > li > button > :nth-child(6) { display: none; }
+  .page[data-ads=true] [data-filtered=false] > * > * > * > * > ul > li > button:has(> :nth-child(6)) > :nth-child(5) { grid-area: 1 / 4 / 3 / 5; }
+}
+
+/* ---------- The whole screen ---------- */
+.page .full { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #f1f3f4; color: #17191e; }
+@media (min-width: 781px) { .full .ad { zoom: 1.5; } }
+.page.page .full button { position: absolute; top: 20px; right: 24px; width: auto; height: 40px; padding: 0 16px; background: #fff; color: #17191e; border: 1px solid #c3c9d1; font-size: 15px; font-weight: 700; }

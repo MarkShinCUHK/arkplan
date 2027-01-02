@@ -20,6 +20,8 @@ import { Home } from "./home";
 import { Result, ResultOpening } from "./result";
 import type { ToolId } from "./tools";
 import { remember } from "./recent";
+import { AdBottom, AdReturn, AdSides, useAds } from "./ads";
+import ad from "./ads.module.css";
 import s from "./planner.module.css";
 import theme from "./theme.module.css";
 
@@ -151,6 +153,9 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
   const { check, verify } = useCharacterCheck(name.trim());
   const profile = check?.status === "ready" ? check.data.profile : undefined;
   const named = loaded?.data.profile.name ?? (opening || undefined);
+
+  // None while a character is still read.
+  const ads = useAds() && !opening && (!!loaded || view !== "home");
 
   function syncUrl(next: ViewId, replace = false) {
     syncUrlWith(next, named, replace);
@@ -370,7 +375,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
   </div>;
 
   return (
-    <div className={s.app + " " + theme.site} data-night={dark}>
+    <div className={s.app + " " + theme.site + " " + ad.page} data-night={dark} data-ads={ads}>
       <header className={s.header}>
         <div className={s.shell}>
           <button className={s.brand} onClick={goHome} aria-label="로테크 홈">
@@ -397,6 +402,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
           </nav>
         </div>
       </header>
+      {ads && <AdSides />}
       <main className={s.shell}>
         {!loaded && view === "home" && <Home search={searchForm} feedback={feedback}
           open={openCharacter} tool={openStandaloneTool} accuracy={() => setNotice(true)} typed={!!name.trim()} found={profile} checking={check?.status === "checking"} />}
@@ -427,6 +433,8 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
             initial={tool.request} active={view === "infuse"} rolling={rolling} setRolling={next => { setRolling(next); syncUrlWith(next ? rollingKey : "infuse", named); }} />
         </div>}
       </main>
+      {ads && <AdBottom />}
+      {ads && <AdReturn quiet={view === "grid" || (view === "infuse" && rolling)} />}
       {notice && <Notice hidden={hidden} dismiss={dismiss} />}
       {info && <Basis onClose={() => setInfo(false)} />}
     </div>
