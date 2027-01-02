@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { homeText, homeTitle } from "./page-meta";
-import { adAccount, site } from "./site";
+import { adAccount, googleProof, site } from "./site";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: homeTitle,
   description: homeText,
   icons: { icon: "/favicon.svg", apple: "/apple-touch-icon.png" },
+  verification: { google: googleProof },
   other: { "google-adsense-account": adAccount }
 };
 

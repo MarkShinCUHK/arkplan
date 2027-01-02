@@ -1,9 +1,10 @@
 import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { movedTo } from "../app/address";
 import { toolPages } from "../app/growth/tools";
 import { topics } from "../app/guide/topics";
-import { site } from "../app/site";
+import { indexNowKey, site } from "../app/site";
 
 test("old calculator addresses lead to the new ones in one step", () => {
   for (const { id } of toolPages) {
@@ -35,4 +36,8 @@ test("no search title or description is too long, doubled or says one word twice
     const words = title.split(/[\s:,]+/);
     assert.equal(new Set(words).size, words.length, title);
   }
+});
+
+test("the key that lets us report new pages stands on the site", () => {
+  assert.equal(readFileSync(new URL("../public/" + indexNowKey + ".txt", import.meta.url), "utf8"), indexNowKey);
 });

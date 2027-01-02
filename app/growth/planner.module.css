@@ -461,7 +461,7 @@
 .lookup h1 { font-size: 2rem; line-height: 1.28; letter-spacing: -0.025em; }
 .lookup > p { margin: 10px 0 28px; color: var(--dim); max-width: 65ch; }
 .app .backHome { color: var(--ink); font-weight: 650; padding-left: 4px; margin-right: 10px; flex: none; white-space: nowrap; }
-.firstSearch { display: grid; grid-template-columns: 1.6fr 1fr auto; gap: 10px; }
+.firstSearch { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; }
 .firstSearch input, .firstSearch .primary { height: 52px; font-size: 1rem; }
 .firstSearch input { padding-left: 42px; min-width: 0; color: var(--ink); font-weight: 500; }
 .firstSearch .primary { padding: 0 25px; }

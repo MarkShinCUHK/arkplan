@@ -6,33 +6,16 @@ import { coresPerTry, fee, grades, gradeRates, jointTries, kinds, optionChance, 
 import { lastPhase } from "@/lib/growth/options";
 import { polishPool } from "@/lib/growth/polish";
 import { expectedTries, recipe } from "@/lib/growth/refine";
-import { difficulties, entrySource, raids, rewardRule, rewards, rewardSources } from "@/lib/growth/thresholds";
+import { difficulties, entries, entrySource, raids, rewardRule, rewards, rewardSources } from "@/lib/growth/thresholds";
 import { unofficial } from "../site";
+import { num, Pair, percent, source, Table, times } from "./parts";
+import { CraftPrices, GemPrices, InfuseCost, RefineCost } from "./priced";
 import type { TopicId } from "./topics";
 import c from "./guide.module.css";
 
 /* Plain links: next/link throws on a click in the built site (vinext), though it works on the dev server. */
 
 /* Every number below comes from the code that the calculators use, so a page cannot fall behind them. */
-
-const num = (n: number) => n.toLocaleString("ko-KR");
-const percent = (share: number) => num(Math.round(share * 1000) / 10) + "%";
-const times = (n: number) => n.toFixed(1) + "번";
-const source = (url: string, name: string) => <a href={url} target="_blank" rel="noreferrer">{name}</a>;
-
-/** `text`: how many columns on the left hold words instead of numbers. */
-function Table({ title, head, rows, text = 1, children }: { title: string; head: string[]; rows: ReactNode[][]; text?: number; children?: ReactNode }) {
-  return <figure className={c.table}>
-    <figcaption>{title}</figcaption>
-    <div><table>
-      <thead><tr>{head.map((x, i) => <th key={i} data-text={i < text || undefined}>{x}</th>)}</tr></thead>
-      <tbody>{rows.map((row, i) => <tr key={i}>{row.map((x, j) => j ? <td key={j} data-text={j < text || undefined}>{x}</td> : <th key={j} scope="row" data-text>{x}</th>)}</tr>)}</tbody>
-    </table></div>
-    {children && <p>{children}</p>}
-  </figure>;
-}
-
-const Pair = ({ words, side }: { words: ReactNode; side: ReactNode }) => <div className={c.pair}><div>{words}</div><div>{side}</div></div>;
 
 /** The chances from high to low, and the steps that have each of them. */
 function refineRows() {
@@ -51,10 +34,14 @@ function polishRows(line: number) {
   return small.map((effect, i) => [effect.name === armor[i].name ? effect.name : armor[i].name + " · " + effect.name, percent(effect.chance), range(effect), range(large[i])]);
 }
 
+const lowest = entries[0], highest = entries.at(-1)!;
 const phaseRows = Math.ceil(lastPhase / 3);
 const wanted = optionChance([{ kind: 1, grade: 1 }]);
 
 export const contents: Record<TopicId, () => ReactNode> = {
+  "refine-cost": () => <RefineCost />,
+  "infuse-cost": () => <InfuseCost />,
+
   power: () => <Pair words={<>
     <p>현재 전투력은 공식 전투정보실에 적힌 값을 그대로 씁니다. 장비를 바꾼 뒤의 전투력은 아래처럼 계산한 예상치입니다.</p>
     <p className={c.formula}>바꾼 뒤 전투력 = 공식 전투력 + (바꾼 뒤 계산값 − 지금 계산값)</p>
@@ -79,6 +66,7 @@ export const contents: Record<TopicId, () => ReactNode> = {
   </>} />,
 
   cuts: () => <Pair words={<>
+    <p className={c.answer}>{lowest.label} 입장에는 전투력 {num(lowest.cut)}, {highest.label} 입장에는 {num(highest.cut)}이 필요합니다. 보상은 {num(rewards[1].cut)}부터 {num(rewards.at(-1)!.cut)}까지 {rewards.length}단계로 나뉩니다.</p>
     <Table title="레이드 최소 입장 전투력" head={["레이드", ...difficulties]} rows={raids.map(r => [r.name, ...difficulties.map((_, i) => r.cuts[i] ? num(r.cuts[i]) : "-")])}>
       {source(entrySource, "공식 입장 조건표")} 기준입니다. 파티를 구할 때는 이보다 높은 전투력을 요구하는 경우가 많습니다.
     </Table>
@@ -143,10 +131,10 @@ export const contents: Record<TopicId, () => ReactNode> = {
     <p>귀속 보석은 합성 재료로 쓰지 않습니다. 거래할 수 있는 보석이 원정대 공유 슬롯에 있으면 그 보석을 재료 하나로 쓰는 경우도 비교할 수 있습니다.</p>
     <h2>원정대 전체로 볼 때</h2>
     <p>공유 슬롯의 보석은 여러 캐릭터가 함께 씁니다. 비용은 한 번만 내고 오르는 전투력은 캐릭터마다 생기므로, 캐릭터 하나만 볼 때보다 효율이 좋게 나올 수 있습니다. 보석 탭에서 따로 비교합니다.</p>
-  </>} side={<Table title="하나를 만드는 데 필요한 보석" head={["목표", "한 단계 아래", "두 단계 아래", "세 단계 아래"]} rows={[12, 11, 10, 9, 8, 7, 6, 5].map(level => {
+  </>} side={<><GemPrices /><Table title="하나를 만드는 데 필요한 보석" head={["목표", "한 단계 아래", "두 단계 아래", "세 단계 아래"]} rows={[12, 11, 10, 9, 8, 7].map(level => {
     const need = (steps: number) => Array.from({ length: steps }, (_, i) => level - i === 12 ? 2 : 3).reduce((a, b) => a * b, 1);
     return [level + "레벨", ...[1, 2, 3].map(steps => level - steps + "레벨 " + need(steps) + "개")];
-  })}>12레벨만 11레벨 2개로 만들고, 나머지는 한 단계 아래 3개로 만듭니다. {source("https://lostark.game.onstove.com/GameGuide/Pages/보석", "공식 안내")} 기준입니다.</Table>} />,
+  })}>12레벨만 2개, 나머지는 3개를 합칩니다({source("https://lostark.game.onstove.com/GameGuide/Pages/보석", "공식 안내")}).</Table></>} />,
 
   grid: () => <Pair words={<>
     <p>코어 여섯 개에 젬을 네 개씩 끼웁니다. 코어마다 쓸 수 있는 의지력이 정해져 있고, 젬의 포인트 합이 10, 14, 17, 18, 19, 20을 넘을 때마다 코어 효과가 열립니다.</p>
@@ -168,7 +156,7 @@ export const contents: Record<TopicId, () => ReactNode> = {
     <p>총비용은 가지고 있는 결정도 시세대로 쳐서 더한 값이고, 어느 방법이 유리한지는 이 값으로 고릅니다. 결정을 팔 수도 있었기 때문입니다. 추가 골드는 가진 결정을 빼고 지금 실제로 더 내야 하는 골드입니다.</p>
     <h2>묶음으로 사는 결정</h2>
     <p>결정은 거래소에서 100개씩 팝니다. 모자란 결정이 30개여도 한 묶음을 사야 하므로 추가 골드는 묶음 단위로 올려서 계산하고, 남는 결정이 몇 개인지 함께 보여 줍니다.</p>
-  </>} side={<><Table title="한 번 제작에 드는 것" head={["완제품 10개", "생명의 결정", "수수료"]} rows={recipes.map(x => [x.name, num(x.crystals) + "개", num(x.fee) + " G"])}>
+  </>} side={<><CraftPrices /><Table title="한 번 제작에 드는 것" head={["완제품 10개", "생명의 결정", "수수료"]} rows={recipes.map(x => [x.name, num(x.crystals) + "개", num(x.fee) + " G"])}>
     활동력은 360, 시간은 75분입니다. 2026년 12월 24일 바뀐 제작법이며, {source("https://lostark.game.onstove.com/News/Notice/Views/13631", "공식 안내")}와 {source("https://loatool.taeu.kr/calculator/craft/" + recipes[0].ref, "로아도구")}를 따릅니다.
   </Table>
     <h2>빠져 있는 것</h2>

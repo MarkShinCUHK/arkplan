@@ -18,6 +18,7 @@ import type { Snapshot } from "@/lib/growth/types";
 import { Logo } from "./logo";
 import { Home } from "./home";
 import { Result, ResultOpening } from "./result";
+import { GridIntro } from "./grid-intro";
 import { GuideLink } from "./tool-title";
 import { toolList, transmute, type ToolId } from "./tools";
 import { unofficial } from "../site";
@@ -425,6 +426,7 @@ export default function GrowthPlanner({ link, night }: { link: { name: string; t
               <p>보유 젬으로 전투력이 가장 높은 배치를 찾고, 젬 가공과 코어 활성화의 골드 효율을 비교합니다. <GuideLink topic="grid" /></p>
               {searchForm}
               {feedback}
+              <GridIntro />
             </section>
             : view === "gems" ? <StandaloneGems /> : refined && <Refinement settings={refining} update={setRefining} />}
         </div>}

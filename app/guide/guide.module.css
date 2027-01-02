@@ -12,9 +12,17 @@
 .guide li + li { margin-top: 4px; }
 .pair, .halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; align-items: start; }
 .pair > div > :first-child { margin-top: 0; }
-.halves { margin-top: 20px; }
+.halves, .thirds { margin-top: 20px; }
+.thirds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 20px; align-items: start; }
+.thirds > .table.table { margin: 0; }
+.thirds .table :is(th, td) { padding-inline: 7px; }
+.thirds .table table { font-size: 13px; }
+.table tbody :is(th, td) { white-space: nowrap; }
+.table tbody [data-text] { white-space: normal; }
+.table tbody th[data-text] { white-space: nowrap; }
 .halves > .table.table { margin: 0; }
 .guide .formula { padding: 12px 14px; margin-top: 10px; background: var(--paper); border: 1px solid var(--line); color: var(--ink); font-weight: 700; }
+.guide .answer { color: var(--ink); font-weight: 650; }
 .guide .note { margin-top: 14px; font-size: 13px; line-height: 20px; }
 .guide .open { margin-top: 18px; }
 .open a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
@@ -40,13 +48,14 @@
   .guide .formula { padding: 7px 12px; margin-top: 6px; }
   .guide .note { margin-top: 8px; }
   .guide .open { margin-top: 10px; }
-  .halves { margin-top: 12px; }
+  .halves, .thirds { margin-top: 12px; }
+  .thirds { row-gap: 12px; }
   .table + .table, .table + h2 { margin-top: 10px; }
   .table figcaption { margin-bottom: 4px; line-height: 21px; }
   .table :is(th, td) { padding-block: 3px; }
   .tables { gap: 10px 16px; }
 }
-@media (max-width: 1060px) { .guide { gap: 28px; } .pair { grid-template-columns: 1fr; gap: 20px; } .halves { grid-template-columns: 1fr; gap: 18px; } }
+@media (max-width: 1060px) { .guide { gap: 28px; } .pair { grid-template-columns: 1fr; gap: 20px; } .halves, .thirds { grid-template-columns: 1fr; gap: 18px; } }
 @media (max-width: 780px) {
   .guide { grid-template-columns: 1fr; gap: 20px; }
   .guide nav { display: flex; flex-wrap: wrap; gap: 4px 14px; border: 0; }

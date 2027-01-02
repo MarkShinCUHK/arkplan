@@ -17,6 +17,6 @@
 .note a { margin-right:16px; color:var(--brand); text-decoration:underline; }
 @media(max-width:580px) {
   .inputs { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .table > div { padding:10px 0; gap:4px; font-size:.875rem; overflow-wrap:anywhere; }
+  .table > div { padding:10px 12px; gap:4px; font-size:.875rem; overflow-wrap:anywhere; }
   .items button { min-height:52px; }
 }

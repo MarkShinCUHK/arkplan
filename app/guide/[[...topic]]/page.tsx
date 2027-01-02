@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { JsonLd, trail } from "../../json-ld";
 import { pageMeta } from "../../page-meta";
+import { pageOf } from "../../growth/tools";
 import { PlainPage } from "../../plain-page";
 import { contents } from "../contents";
 import { guidePath, topics } from "../topics";
@@ -29,7 +30,7 @@ export default async function Guide(props: Props) {
       <nav aria-label="계산 방법">{topics.map(x => <a key={x.id} href={guidePath(x)} aria-current={x.id === topic.id ? "page" : undefined}>{x.label}</a>)}</nav>
       <article>
         <Content />
-        {"tool" in topic && <p className={c.open}><a href={"/" + topic.tool}>{topic.label} 계산기 열기</a></p>}
+        {"tool" in topic && <p className={c.open}><a href={"/" + topic.tool}>{pageOf(topic.tool)!.label} 계산기 열기</a></p>}
       </article>
     </div>
   </PlainPage>;
