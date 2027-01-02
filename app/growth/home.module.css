@@ -19,8 +19,8 @@
 .tools b { display: block; font-size: 16px; }
 .tools small { font-size: 13px; font-weight: 500; color: var(--dim); }
 .tools button > svg { color: var(--dim); }
-.accuracy { font-size: 14px; color: var(--dim); }
-.accuracy.accuracy button { display: inline; height: auto; padding: 0; font-size: 14px; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; background: none; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; font-size: 14px; color: var(--dim); }
+.foot.foot :is(button, a) { display: inline; height: auto; padding: 0; font-size: 14px; font-weight: 600; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; background: none; white-space: nowrap; }
 
 /* The dark band with the run and the search. */
 .stage { padding: 64px 0 34px; text-align: center; background: var(--bg); border-image: conic-gradient(var(--bg) 0 0) fill 0 / 0 / 0 100vmax; }
@@ -63,7 +63,7 @@
 .oneScreen .tools li button { min-height: 62px; padding-block: 8px; }
 .oneScreen .cuts th, .oneScreen .cuts td { height: 54px; }
 .oneScreen .cuts thead th { height: 30px; }
-.oneScreen > .accuracy { margin-top: -4px; }
+.oneScreen > .foot { margin-top: -4px; }
 @media (min-width: 1061px) {
   .oneScreen > [aria-label] { display: flex; align-items: center; gap: 18px; }
   .oneScreen > [aria-label] h2 { flex: none; margin: 0; }

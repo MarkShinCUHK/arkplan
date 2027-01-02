@@ -20,6 +20,7 @@ import { Home } from "./home";
 import { Result, ResultOpening } from "./result";
 import type { ToolId } from "./tools";
 import { remember } from "./recent";
+import { unofficial } from "../unofficial";
 import { AdBottom, AdReturn, AdSides, useAds } from "./ads";
 import ad from "./ads.module.css";
 import s from "./planner.module.css";
@@ -102,7 +103,7 @@ function Basis({ onClose }: { onClose: () => void }) {
         <h3>내실 (연마 · 각인 슬롯 · 보주 · 펫 · 동료)</h3>
         <p>연마는 동일 티어·등급·부위 장비를 쓰며 단계당 아이템 레벨 +5, 장비 수치표를 우선 씁니다. 표에 없으면 25레벨당 기본 능력치 약 15% 상승으로 계산합니다. 고대 연마 탭에서 특수 효과와 변환 비용을 따로 볼 수 있습니다.</p>
         <p>각인 슬롯은 비법서와 실링으로 올리며, 유물 각인서 5권 읽기 단계와 별개입니다. 계수가 확인되지 않은 각인은 추천에서 뺍니다.</p>
-        <p>내실 탭에서는 현재 보유 중인 동료(전설 +0.10% · 영웅 +0.08%)와 펫 특기 도감(끓어오르는 힘 · 우월한 유전자)을 직접 입력해 브라우저에 저장한 뒤 보주·낙원력·카드 스탯 변화와 함께 비교할 수 있습니다.</p>
+        <p>동료와 펫 도감은 공격력에 합쳐져 나와서, 원정대 캐릭터들의 공격력으로 합계를 거꾸로 계산합니다.</p>
         <h3>골드 강화</h3>
         <p>아바타는 착용 중인 무기·머리·상의·하의 부위 중 주스탯 2% 미만인 부위만 골라 직업별 공식 거래소 최저가(영웅 1% · 전설 2%)를 불러와 비교합니다. 상하의 일체형 세트는 상의·하의로 절반씩 나눠 계산합니다.</p>
         <p>보유 젬 재배치는 장착 젬과 등록한 젬·코어로 만들 수 있는 배치 가운데 2부 전투력이 가장 높은 것을 찾습니다. 젬 목록은 화면 공유나 스크린샷에서 브라우저가 직접 읽으며 서버로 보내지 않습니다.</p>
@@ -125,6 +126,8 @@ function Basis({ onClose }: { onClose: () => void }) {
           <a href="https://loalogol.kr/refining" target="_blank" rel="noreferrer">로아로골 성장 비용</a>
           <a href="https://loasplit.co.kr/refining" target="_blank" rel="noreferrer">재련 확률</a>
         </div>
+        <h3>로스트아크와의 관계</h3>
+        <p>{unofficial} 로스트아크의 이름과 이미지에 대한 권리는 스마일게이트에 있습니다. <a href="/privacy">개인정보 안내</a></p>
       </div>
     </Modal>
   );

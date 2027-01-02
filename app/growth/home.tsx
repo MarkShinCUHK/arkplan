@@ -6,6 +6,7 @@ import { toolList, type ToolId } from "./tools";
 import { entries, raids, difficulties } from "@/lib/growth/thresholds";
 import { num } from "./shared";
 import { AdHome } from "./ads";
+import { unofficial } from "../unofficial";
 import c from "./home.module.css";
 import t from "./theme.module.css";
 
@@ -20,8 +21,11 @@ function Tools({ tool }: Pick<Props, "tool">) {
   </li>)}</ul>;
 }
 
-function Accuracy({ accuracy }: Pick<Props, "accuracy">) {
-  return <p className={c.accuracy}>공식 전투정보실 기록을 읽고, 바꾼 뒤의 전투력은 예상치로 따로 보여 줍니다. <button type="button" onClick={accuracy}>얼마나 정확한가요?</button></p>;
+function Foot({ accuracy }: Pick<Props, "accuracy">) {
+  return <div className={c.foot}>
+    <p>공식 전투정보실 기록을 읽고, 바꾼 뒤의 전투력은 예상치로 따로 보여 줍니다. <button type="button" onClick={accuracy}>얼마나 정확한가요?</button></p>
+    <p>{unofficial} <a href="/privacy">개인정보 안내</a></p>
+  </div>;
 }
 
 const promises = [{ Icon: Coins, title: "골드당 많이 오르는 순서" }, { Icon: Flag, title: "지금 갈 수 있는 레이드" }, { Icon: CircleAlert, title: "놓치고 있던 것" }];
@@ -50,7 +54,7 @@ export function Home({ search, feedback, open, tool, accuracy, typed, found, che
       </section>
       <section><h2>레이드 입장 전투력</h2><Cuts /></section>
     </div>
-    <Accuracy accuracy={accuracy} />
+    <Foot accuracy={accuracy} />
     {ads && <AdHome />}
   </div>;
 }
