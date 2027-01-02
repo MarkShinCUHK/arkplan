@@ -194,7 +194,7 @@ export function Comparisons({ d }: { d: DashboardView }) {
           <label><input type="checkbox" checked={planFirst}
             onChange={e => setPlanFirst(e.target.checked)} />담은 항목 위</label>}
       </div>
-      {filter === "progress" && <NaesilPanel profile={p} collection={collection} checking={checking} />}
+      {filter === "progress" && <NaesilPanel folded profile={p} collection={collection} checking={checking} />}
       {!p.grid?.cores.length && kind==="core" && <ArkGridGemPanel profile={p} />}
       <div className={s.stageStatus} id="stage-status" role="status" data-pending={!!changeCount}>
         {changeCount ? <>

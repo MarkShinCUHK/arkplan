@@ -65,7 +65,7 @@ test("보상 단계와 다음 목표는 경계값에서 바뀐다", () => {
   assert.equal(entries.length, 11);
 });
 
-test("내실 점검은 읽을 수 있는 것만 완료나 놓침으로 적는다", () => {
+test("내실 점검은 읽을 수 있는 것만 적고, 다른 화면에 나오는 장착은 뺀다", () => {
   const p = profile([8, 8]);
   p.gear = [{ ...gear, id: 6, phase: 1 }, { ...gear, id: 7 }, { ...gear, id: 34 }];
   p.avatarSlots = ["무기", "머리", "상의", "하의"].map((slot, i) => ({ slot, grade: "", pct: i ? 2 : 1, name: "", icon: "" })) as Profile["avatarSlots"];
@@ -82,9 +82,11 @@ test("내실 점검은 읽을 수 있는 것만 완료나 놓침으로 적는다
   assert.equal(get("collect-새 수집품"), undefined);
   assert.equal(get("companions")?.status, "unknown");
   assert.equal(get("pet-stat")?.status, "unknown");
-  assert.deepEqual([get("phase")?.status, get("phase")?.now, get("phase")?.places?.length], ["todo", "1 / 2", 1]);
-  assert.deepEqual([get("avatar")?.status, get("avatar")?.places], ["todo", ["무기"]]);
+  // The upgrade list and the ark grid menu show these.
+  for (const id of ["phase", "polish", "slots", "avatar", "grid"]) assert.equal(get(id), undefined);
   assert.equal(get("gems")?.left, "빈 자리 9개");
+  const full = { ...p, gems: Array(11).fill(p.gems[0]), engravings: Array(5).fill({ name: "원한", slot: 1, book: 0 }) } as Profile;
+  assert.deepEqual(checklist(full).filter(c => c.group === "장착" && c.id !== "orb"), []);
   assert.equal(checklist({ ...p, gemsIncomplete: true }).find(c => c.id === "gems"), undefined);
   assert.equal(get("avatar-overlay"), undefined);
   assert.equal(get("passive"), undefined);
@@ -92,5 +94,7 @@ test("내실 점검은 읽을 수 있는 것만 완료나 놓침으로 적는다
     avatarSlots: [{ slot: "무기", pct: 1, unused: 2 }, { slot: "머리", pct: 0, unused: 1 }, { slot: "상의", pct: 2 }, { slot: "하의", pct: 2 }] });
   assert.deepEqual(worn.filter(c => ["avatar-overlay", "passive"].includes(c.id)).map(c => [c.status, c.left, c.places]), [
     ["todo", "기본 칸으로 옮기면 힘민지 +2%", ["무기", "머리"]], ["todo", "포인트를 쓰지 않았습니다", undefined]]);
+  // The roster level only grows with time, so it is not among the things left to do.
+  assert.equal(worn.find(c => c.id === "level")?.status, "later");
   assert.equal(companions.reduce((n, c) => n + c.count, 0), 40);
 });

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, CircleAlert, CircleHelp, LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
+import { Check, ChevronDown, CircleHelp, ListTodo, LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
 import { checklist, companions, type Check as Item } from "@/lib/growth/checklist";
 import { projectNaesil } from "@/lib/growth/projection";
 import type { Collected, Profile } from "@/lib/growth/types";
@@ -18,30 +18,37 @@ function Places({ names }: { names: string[] }) {
   return <details><summary>남은 곳 {names.length}군데</summary><small>{names.join(" · ")}</small></details>;
 }
 
-/** What the roster has left undone, all at once. Numbers after an upgrade belong to the table below. */
-export function NaesilPanel({ profile, collection, checking }: { profile: Profile; collection?: Collected[]; checking?: boolean }) {
+function Things({ items }: { items: Item[] }) {
+  return <ul>{items.map(i => <li key={i.id}>
+    <b>{i.name}</b><span>{i.now}</span>
+    <div><strong>{i.left}</strong>{!!i.places?.length && <Places names={i.places} />}</div>
+  </li>)}</ul>;
+}
+
+/** What the roster has left to do, all at once. Numbers after an upgrade belong to the table below.
+ * folded: one line above the table until the reader opens it. */
+export function NaesilPanel({ profile, collection, checking, folded }: { profile: Profile; collection?: Collected[]; checking?: boolean; folded?: boolean }) {
   const items = useMemo(() => checklist(profile, collection), [profile, collection]);
   const by = (status: Item["status"]) => items.filter(i => i.status === status);
-  const todo = by("todo"), done = by("done"), unknown = by("unknown");
+  const todo = by("todo"), later = by("later"), done = by("done"), unknown = by("unknown");
   const groups = [...new Set(todo.map(i => i.group))];
-  return (
-    <section className={s.checks} aria-label="내실 점검">
-      <div className={s.checksHead}>
-        <h3>내실 점검</h3>
-        <span data-status="todo"><CircleAlert size={14} />놓친 것 <b>{todo.length}</b></span>
-        <span data-status="done"><Check size={14} />완료 <b>{done.length}</b></span>
-        {!!unknown.length && <span data-status="unknown"><CircleHelp size={14} />확인 불가 <b>{unknown.length}</b></span>}
-        {checking && <span role="status"><LoaderCircle size={14} />원정대 확인 중</span>}
-      </div>
+  const counts = <>
+    <span data-status="todo"><ListTodo size={14} />남은 것 <b>{todo.length}</b></span>
+    <span data-status="done"><Check size={14} />완료 <b>{done.length}</b></span>
+    {!!unknown.length && <span data-status="unknown"><CircleHelp size={14} />확인 불가 <b>{unknown.length}</b></span>}
+    {checking && <span role="status"><LoaderCircle size={14} />원정대 확인 중</span>}
+  </>;
+  const body = <>
       <div className={s.checksTodo}>
         {groups.map(group => <div key={group} className={s.checkGroup}>
           <h4>{group}</h4>
-          <ul>{todo.filter(i => i.group === group).map(i => <li key={i.id}>
-            <b>{i.name}</b><span>{i.now}</span>
-            <div><strong>{i.left}</strong>{!!i.places?.length && <Places names={i.places} />}</div>
-          </li>)}</ul>
+          <Things items={todo.filter(i => i.group === group)} />
         </div>)}
-        {!todo.length && <p>확인할 수 있는 항목은 모두 채웠습니다.</p>}
+        {!todo.length && <p>지금 바로 할 수 있는 항목은 모두 채웠습니다.</p>}
+        {!!later.length && <div className={s.checkGroup} data-later="true">
+          <h4>천천히 쌓이는 보상 <span>남은 것에 세지 않아요</span></h4>
+          <Things items={later} />
+        </div>}
       </div>
       <div className={s.checksRest}>
         {!!done.length && <ul className={s.checkDone} aria-label="완료한 항목">
@@ -53,6 +60,8 @@ export function NaesilPanel({ profile, collection, checking }: { profile: Profil
         {!collection && !checking && <p>수집품 정보를 받지 못해 수집 항목은 뺐습니다.</p>}
         <details className={s.checkBasis}>
           <summary>동료 보너스와 읽는 방법</summary>
+          <p>물약 · 모험의 서 · 호감도 보상은 게임이 합계를 보여 주지 않습니다. 공격력에서 구한 힘민지에서 원정대 레벨과 수집품 보상을 뺀 나머지이고,
+            다 채운 값은 공식 수치가 아니라 조사한 원정대 3,451개의 최대치입니다.</p>
           <p>동료와 펫 도감은 공격력에 합쳐져 나와서, 원정대 캐릭터들의 공격력으로 합계를 거꾸로 계산합니다. 어떤 동료가 빠졌는지는 전투정보실에 없습니다.</p>
           <p>카드 대표 효과는 보유한 카드 중 가장 강한 하나가 원정대 전체에 적용됩니다. 전투정보실에 나오지 않아 공식 전투력에서 거꾸로 읽으며, 단계별 수치는
             <a href="https://cdn-lostark.game.onstove.com/uploadfiles/35c15406db4047128a3b30f1a4d3d107.html" target="_blank" rel="noreferrer">공식 수치표</a>를 따릅니다.</p>
@@ -63,8 +72,11 @@ export function NaesilPanel({ profile, collection, checking }: { profile: Profil
             수집 보상은 나무위키 표를 참고했고 업데이트로 바뀔 수 있습니다.</p>
         </details>
       </div>
-    </section>
-  );
+  </>;
+  return folded ? <details className={s.checksFold}>
+    <summary className={s.checksHead}><h3>내실 점검</h3>{counts}<ChevronDown size={16} aria-hidden="true" /></summary>
+    <div className={s.checks}>{body}</div>
+  </details> : <section className={s.checks} aria-label="내실 점검"><div className={s.checksHead}>{counts}</div>{body}</section>;
 }
 
 export function ArkGridGemPanel({ profile, defaultOpen = false }: { profile: Profile; defaultOpen?: boolean }) {

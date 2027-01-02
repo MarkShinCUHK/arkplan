@@ -278,14 +278,24 @@
   display: grid; gap: 14px; margin-bottom: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--paper); font-size: 14px; line-height: 1.5;
 }
+.checksFold { margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.checksFold > summary { min-height: 46px; padding: 8px 16px; list-style: none; cursor: pointer; }
+.checksFold > summary::-webkit-details-marker { display: none; }
+.checksFold > summary > svg { margin-left: auto; color: var(--dim); }
+.checksFold[open] > summary > svg { transform: rotate(180deg); }
+.checksFold > .checks { margin: 0; padding: 4px 16px 14px; border: 0; }
+/* A phone has room for the words and the arrow on one line, not for the small pictures too. */
+@media (max-width: 480px) { .checksFold > summary { flex-wrap: nowrap; gap: 12px; white-space: nowrap; } .checksFold > summary span svg { display: none; } }
 .checksTodo, .checksRest { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .checksHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .checksHead h3 { font-size: 16px; margin-right: 4px; }
 .checksHead span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--dim); }
 .checksHead b { color: var(--ink); }
-.checksHead [data-status=todo], .checksHead [data-status=todo] b { color: var(--red); }
+.checksHead [data-status=todo], .checksHead [data-status=todo] b { color: var(--brand); }
 .checksHead [data-status=done] svg, .checkDone svg { color: var(--mint); }
 .checkGroup h4 { margin: 0; font-size: 13px; color: var(--dim); font-weight: 650; }
+.checkGroup h4 span { margin-left: 6px; font-size: 12px; font-weight: 400; }
+.checkGroup[data-later] strong { font-weight: 400; }
 .checks ul { list-style: none; margin: 0; padding: 0; }
 .checkGroup ul { border-bottom: 1px solid var(--line); }
 .checkGroup li {

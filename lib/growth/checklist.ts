@@ -1,16 +1,17 @@
 import { FULL_REST_MAIN, rewardStats } from "../score/experimental";
 import { BUILD_RULES } from "../score/buildRules";
 import { hiddenBonuses, statSources } from "./projection";
-import { slots, type Collected, type Profile } from "./types";
+import type { Collected, Profile } from "./types";
 
 export type Check = {
   id: string;
   group: "펫 · 동료" | "특성 · 원정대" | "수집" | "장착";
   name: string;
-  status: "todo" | "done" | "unknown";
+  /** later: still growing, but only play over months adds to it, so it is never called undone. */
+  status: "todo" | "later" | "done" | "unknown";
   /** What the character has now. */
   now: string;
-  /** What is still missing, for todo. For unknown, why it cannot be read. */
+  /** What is still missing, for todo and later. For unknown, why it cannot be read. */
   left?: string;
   /** Places or slots that still miss something. */
   places?: string[];
@@ -27,7 +28,7 @@ export const companions = [
 ];
 const everyone = (stage: number) => companions.reduce((sum, c) => sum + c.count * c.pct[stage], 0);
 
-const fullCards = [44, 43, 45], potionCap = 32, lastLevel = 400, slotMax = 7, polishMax = 5;
+const fullCards = [44, 43, 45], potionCap = 32, lastLevel = 400;
 const statNames = ["치명", "특화", "신속"];
 const pct = (n: number) => "+" + (+n.toFixed(2)) + "%";
 const levelMain = (level: number) => rewardStats(level, {}).main;
@@ -85,15 +86,16 @@ function statsAndLevel(p: Profile, collection?: Collected[]): Check[] {
   if (level) {
     const gain = levelMain(lastLevel) - levelMain(level);
     list.push({ id: "level", group, name: "원정대 레벨", now: level + "레벨",
-      ...(level >= lastLevel ? { status: "done" as const } : { status: "todo" as const, left: lastLevel + "레벨까지 힘민지 +" + gain }) });
+      ...(level >= lastLevel ? { status: "done" as const } : { status: "later" as const, left: lastLevel + "레벨까지 힘민지 +" + gain }) });
     const hidden = hiddenBonuses(p);
     if (hidden && collection?.length) {
       const known = rewardStats(level, Object.fromEntries(collection.map(c => [c.name, c.count]))).main;
       const gap = Math.round((FULL_REST_MAIN - (hidden.main - known)) / 5) * 5;
-      // The reading is good to about ten points.
-      list.push({ id: "rest", group, name: "그 밖의 힘민지 보상", now: "약 +" + Math.max(0, hidden.main - known).toLocaleString("ko-KR"),
-        ...(gap <= 15 ? { status: "done" as const } : { status: "todo" as const,
-          left: "스탯 물약 · 모험의 서 · 호감도 · 카드 도감에서 약 +" + gap.toLocaleString("ko-KR") + " 남음" }) });
+      // The reading is good to about ten points. The game shows no total, so the end is the one finished rosters share.
+      const about = (n: number) => "약 +" + (10 * Math.round(Math.max(0, n) / 10)).toLocaleString("ko-KR");
+      list.push({ id: "rest", group, name: "물약 · 모험의 서 · 호감도 등", now: "힘민지 " + about(hidden.main - known),
+        ...(gap <= 15 ? { status: "done" as const } : { status: "later" as const,
+          left: "다 채운 원정대는 " + about(FULL_REST_MAIN) }) });
     }
   }
   return list;
@@ -111,47 +113,24 @@ function collections(collection: Collected[] = []): Check[] {
   });
 }
 
-function equipped(p: Profile): Check[] {
+/** Gaps in what is worn that no other screen names. What the upgrade list and the ark grid menu show is left to them. */
+function gaps(p: Profile): Check[] {
   const list: Check[] = [];
-  const add = (id: string, name: string, now: string, left?: string, places?: string[]) =>
-    list.push({ id, group: "장착", name, now, status: left ? "todo" : "done", left, places });
-  const orb = p.combat?.orbSpec;
-  if (p.combat) add("orb", "보주", orb?.name || "없음", orb?.name ? undefined : "보주를 끼지 않았습니다");
-  if (p.avatarSlots?.length === 4) {
-    const short = p.avatarSlots.filter(a => a.pct < 2), unused = p.avatarSlots.filter(a => a.unused);
-    add("avatar", "아바타", "힘민지 " + pct(p.avatarSlots.reduce((n, a) => n + a.pct, 0)),
-      short.length ? "전설이 아닌 부위 " + short.length + "곳" : undefined, short.map(a => a.slot));
-    if (unused.length) add("avatar-overlay", "덧입기 칸 아바타", "능력치 미적용 " + unused.length + "곳",
-      "기본 칸으로 옮기면 힘민지 " + pct(unused.reduce((n, a) => n + a.unused! - a.pct, 0)), unused.map(a => a.slot));
-  }
+  const add = (id: string, name: string, now: string, left: string, places?: string[]) =>
+    list.push({ id, group: "장착", name, now, status: "todo", left, places });
+  if (p.combat && !p.combat.orbSpec?.name) add("orb", "보주", "없음", "보주를 끼지 않았습니다");
+  const unused = p.avatarSlots?.length === 4 ? p.avatarSlots.filter(a => a.unused) : [];
+  if (unused.length) add("avatar-overlay", "덧입기 칸 아바타", "능력치 미적용 " + unused.length + "곳",
+    "기본 칸으로 옮기면 힘민지 " + pct(unused.reduce((n, a) => n + a.unused! - a.pct, 0)), unused.map(a => a.slot));
   const { points } = p.evidence ?? {};
   if (!p.style && points?.length === 4 && points.every(n => !n)) add("passive", "아크 패시브", "열지 않음",
     "포인트를 쓰지 않았습니다" + (p.grid?.cores.some(c => c.name.startsWith("질서") && c.point >= 10) ? ". 질서 코어 효과도 꺼져 있습니다" : ""));
-  if (!p.gemsIncomplete) add("gems", "보석", p.gems.length + " / 11", p.gems.length < 11 ? "빈 자리 " + (11 - p.gems.length) + "개" : undefined);
-  add("books", "각인", p.engravings.length + " / 5", p.engravings.length < 5 ? "빈 자리 " + (5 - p.engravings.length) + "개" : undefined);
-  const slotted = p.engravings.filter(e => e.slot < slotMax);
-  if (p.engravings.length) add("slots", "각인 슬롯 강화", "합계 " + p.engravings.reduce((n, e) => n + e.slot, 0) + " / " + slotMax * p.engravings.length,
-    slotted.length ? slotMax + "단계가 아닌 각인 " + slotted.length + "개" : undefined, slotted.map(e => e.name + " " + e.slot));
-  // Esther weapons are not polished.
-  const polished = p.gear.filter(g => g.grade !== "에스더"), rough = polished.filter(g => g.polish < polishMax);
-  if (polished.length) add("polish", "연마", polishMax + "단계 " + (polished.length - rough.length) + " / " + polished.length,
-    rough.length ? polishMax + "단계가 아닌 부위 " + rough.length + "곳" : undefined, rough.map(g => slots[g.id] + " " + g.polish));
-  const phased = p.gear.filter(g => g.id >= 6 && g.id !== 34 && g.id !== 36);
-  const bare = phased.filter(g => !g.phase);
-  if (phased.length) add("phase", "마력 주입", phased.length - bare.length + " / " + phased.length,
-    bare.length ? "주입하지 않은 부위 " + bare.length + "곳" : undefined, bare.map(g => slots[g.id]));
-  if (p.grid) {
-    const { cores } = p.grid;
-    const off = cores.filter(c => !c.isActive || c.point < 10);
-    const holes = cores.filter(c => c.slots.some(g => !g));
-    const parts = [cores.length < 6 && "빈 코어 " + (6 - cores.length) + "개", off.length && "효과가 꺼진 코어 " + off.length + "개",
-      holes.length && "젬이 빈 코어 " + holes.length + "개"].filter(Boolean);
-    add("grid", "아크 그리드", "코어 " + cores.length + " / 6", parts.join(", ") || undefined, [...new Set([...off, ...holes])].map(c => c.name));
-  }
+  if (!p.gemsIncomplete && p.gems.length < 11) add("gems", "보석", p.gems.length + " / 11", "빈 자리 " + (11 - p.gems.length) + "개");
+  if (p.engravings.length < 5) add("books", "각인", p.engravings.length + " / 5", "빈 자리 " + (5 - p.engravings.length) + "개");
   return list;
 }
 
 /** Everything outside gold upgrades that feeds combat power, with what this roster has left out. */
 export function checklist(p: Profile, collection?: Collected[]): Check[] {
-  return [...petAndCompanions(p), ...statsAndLevel(p, collection), ...collections(collection), ...equipped(p)];
+  return [...petAndCompanions(p), ...statsAndLevel(p, collection), ...collections(collection), ...gaps(p)];
 }

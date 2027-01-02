@@ -6,7 +6,7 @@ import { PowerSteps, type Goal } from "./goal";
 import { Gauge } from "./gauge";
 import { Equipment } from "./board";
 import { aimAt, Dock, DockOpening, type Change } from "./dock";
-import { Details, goalOf, KindIcon, limitOf, Missed, NameLink, Portrait, PowerNote } from "./result-parts";
+import { Details, goalOf, KindIcon, limitOf, NaesilCheck, NameLink, Portrait, PowerNote } from "./result-parts";
 import { Inventory, StockMissing } from "./refine-controls";
 import { Modal, num, power } from "./shared";
 import { useBoard, type Board } from "./use-board";
@@ -40,7 +40,7 @@ function Hero({ d, change, arriving, arrived }: { d: DashboardView; change: Chan
           : <>{stop.label}까지 <mark>{power(stop.cut - p.power)}</mark> 남았어요</>}</h2>
         <p>{unreachable ? <>{limitOf(d)} <b>{power(unreachable.maximum)}</b>까지 올릴 수 있어요</>
           : open.length ? <>지금 갈 수 있는 곳 <b>{open.map(r => r.name + " " + r.difficulty).join(", ")}</b></> : "아직 입장할 수 있는 2부 레이드가 없어요"}</p>
-        <Missed d={d} />
+        <NaesilCheck d={d} />
         <PowerSteps current={p.power} goal={goal} change={change} brief="전체 구간" />
       </div>
       <div className={s.gauge}><Gauge now={p.power} plan={plan.power} target={target} limit={d.furthest} aim={to => change(aimAt(goal, to))} arriving={arriving} arrived={arrived} /></div>

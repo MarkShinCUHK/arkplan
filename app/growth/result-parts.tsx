@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import Image from "next/image";
-import { Check, CircleAlert, ExternalLink, Minus, Pin, PinOff, Plus, X } from "lucide-react";
+import { Check, ExternalLink, ListTodo, Minus, Pin, PinOff, Plus, X } from "lucide-react";
 import { checklist } from "@/lib/growth/checklist";
 import { optionsOf } from "@/lib/growth/options";
 import { drawsLines } from "@/lib/growth/power";
@@ -59,15 +59,15 @@ export function PowerNote({ d }: { d: DashboardView }) {
   </span>;
 }
 
-/** What the roster still misses, one press away from every version. */
-export function Missed({ d, children, className }: { d: DashboardView; className?: string; children?: (n: number, names: string[]) => ReactNode }) {
+/** What the roster can still do outside gold, one press away. */
+export function NaesilCheck({ d }: { d: DashboardView }) {
   const [open, setOpen] = useState(false);
-  const todo = checklist(d.p, d.collection).filter(i => i.status === "todo");
+  const left = checklist(d.p, d.collection).filter(i => i.status === "todo").length;
   return <>
-    <button type="button" className={className} onClick={() => setOpen(true)}>
-      {children ? children(todo.length, todo.map(i => i.name)) : <><CircleAlert size={15} />놓친 내실 <b>{todo.length}개</b></>}
+    <button type="button" title={left ? "남은 것 " + left + "개" : "지금 할 수 있는 것은 모두 했어요"} onClick={() => setOpen(true)}>
+      <ListTodo size={15} />내실 점검 {!!left && <b>{left}</b>}
     </button>
-    {open && <Modal title="놓친 내실" size="full" onClose={() => setOpen(false)}>
+    {open && <Modal title="내실 점검" size="full" onClose={() => setOpen(false)}>
       <div className={t.sheetBody}><NaesilPanel profile={d.p} collection={d.collection} checking={d.checking} /></div>
     </Modal>}
   </>;

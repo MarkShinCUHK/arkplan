@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChevronRight, CircleAlert, Coins, Flag } from "lucide-react";
+import { ChevronRight, Coins, Flag, ListTodo } from "lucide-react";
 import { KindIcon, Recent } from "./result-parts";
 import { PowerRun } from "./power-run";
 import { toolList, type ToolId } from "./tools";
@@ -32,7 +32,7 @@ function Foot({ accuracy }: Pick<Props, "accuracy">) {
   </div>;
 }
 
-const promises = [{ Icon: Coins, title: "골드당 많이 오르는 순서" }, { Icon: Flag, title: "지금 갈 수 있는 레이드" }, { Icon: CircleAlert, title: "놓치고 있던 것" }];
+const promises = [{ Icon: Coins, title: "골드당 많이 오르는 순서" }, { Icon: Flag, title: "지금 갈 수 있는 레이드" }, { Icon: ListTodo, title: "내실 점검" }];
 
 function Cuts() {
   return <table className={c.cuts}>
