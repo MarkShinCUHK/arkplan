@@ -12,6 +12,7 @@ import { isRelic, slots, type Profile } from "@/lib/growth/types";
 import { conditionalGain, infusionPower } from "@/lib/growth/effect-power";
 import { transmute, transmutePhase } from "@/lib/growth/transmute";
 import { digits, Modal, ModelLink, num } from "./shared";
+import { bare, phaseName } from "./words";
 import { TransmuteTab } from "./transmute-tab";
 import s from "./planner.module.css";
 import f from "./infusion.module.css";
@@ -179,7 +180,7 @@ function Info({ close }: { close: () => void }) {
       <p>줄마다 종류와 등급, 위상 즉시 상승이 독립이라고 가정합니다. 중복 옵션은 허용하되 한 줄은 한 조건에만 씁니다. 옵션은 순서와 무관하며, 선택한 등급 이상이면 성공입니다.</p>
       <p>목표 옵션이 나오면 저장하고, 이후에는 덮어쓰지 않고 남은 위상만 올립니다. 장비창의 전투력 합계 기준은 종류가 달라도 같은 가치 이상이면 성공입니다. 지정 옵션 기준은 선택한 종류와 최소 등급을 모두 만족해야 합니다. 변성은 아직 저장하지 않은 세 줄에서만 따로 계산합니다.</p>
       <p>장비 정보가 확인되면 딜러와 서포터 모두 같은 위상에서 옵션 교체 전후의 전투력을 비교합니다. 옵션 수치는 공개 장비 데이터와 로아베스팅 1위상 표 기준입니다. 단계당 기초 수치의 15%를 더하고 표시 단위로 버리므로 실제 전투력과 조금 다를 수 있습니다.</p>
-      <p>위상 경험치는 직접 입력하지 않으면 0입니다. 미주입은 첫 주입으로 1단계가 된다고 가정합니다. 이미 목표인 경우에는 비용이 들지 않습니다.</p>
+      <p>위상 경험치는 직접 입력하지 않으면 0입니다. 옵션이 없는 장비는 첫 주입으로 위상 1이 된다고 가정합니다. 이미 목표인 경우에는 비용이 들지 않습니다.</p>
       <h3>주문서와 시세</h3>
       <p>4·6등급은 공개된 주문서 화면 기준입니다. 나머지 등급은 전투정보실에서 관측한 조합을 추정한 값으로, 툴팁을 확인한 경우에만 구매를 비교합니다. 장신구 종류마다 가격은 다릅니다.</p>
       <div className={s.sources}>
@@ -326,14 +327,14 @@ export function Infusion({ profile, initial, settings, update, active, rolling, 
         const item = profile?.gear.find(g => g.id === id);
         return <button key={id} aria-pressed={id === slot} onClick={() => switchSlot(id)}>
           {item?.icon && <Image unoptimized alt="" src={item.icon} width={30} height={30} className={s.graded} data-grade={item.grade} />}
-          <span>{profile || id>10 ? slots[id] : partOf(id)}{item && <small>{item.phase ? "위상 " + item.phase : "미주입"}</small>}</span>
+          <span>{profile || id>10 ? slots[id] : partOf(id)}{item && <small>{phaseName(item.phase)}</small>}</span>
         </button>;
       })}
     </div>
     {gear && from === undefined && <div className={f.equipped}>
       <b>{profile?.name} · {slots[slot]}</b>
       {currentEffects ? <EffectLabels effects={currentEffects} support={support} /> :
-        <span>{phase ? "옵션 판독 불가 · 기존 효과 제외" : "미주입"}</span>}
+        <span>{phase ? "옵션 판독 불가 · 기존 효과 제외" : bare}</span>}
     </div>}
     <div className={f.body}>
       <div className={f.inputs}>
@@ -342,10 +343,10 @@ export function Infusion({ profile, initial, settings, update, active, rolling, 
             <select value={phase} onChange={e => {
               setFrom(+e.target.value === gear?.phase ? undefined : +e.target.value);
               setXp("");
-            }}>{phases.map(n => <option value={n} key={n}>{n ? n + "단계" : "미주입"}{gear?.phase === n && " (장착)"}</option>)}</select>
+            }}>{phases.map(n => <option value={n} key={n}>{n ? n + "단계" : bare}{gear?.phase === n && " (장착)"}</option>)}</select>
           </label>
           {maxXp > 0 ? <NumberField label="현재 위상 경험치" suffix={"/ " + num(maxXp)} value={xp} max={maxXp - 1} update={setXp} /> :
-            <label>현재 위상 경험치<input disabled value={phase ? "최대 위상" : "미주입"} /></label>}
+            <label>현재 위상 경험치<input disabled value={phase ? "최대 위상" : bare} /></label>}
         </div>
         <div className={f.pair}>
           <NumberField label={"보유 " + material} suffix="개" value={owned ? String(owned) : ""}
@@ -485,14 +486,14 @@ export function Infusion({ profile, initial, settings, update, active, rolling, 
         </div>
         <div className={f.results}>
           <dl>
-            {phase<11 && <CompareCost name={"위상 "+phase+" → "+nextLevel+(phase ? " · 기존 옵션 유지" : " · 첫 주입")} gain={phaseGain} cost={nextCost}/>}
+            {phase<11 && <CompareCost name={phaseName(phase)+" → "+(phase ? nextLevel+" · 기존 옵션 유지" : phaseName(nextLevel))} gain={phaseGain} cost={nextCost}/>}
             {canCompare && !c.saved && <CompareCost name="옵션 목표 · 재주입" gain={optionGain} cost={optionCost}/>}
             {outcome && <div><dt>목표 달성 후에도 하락할 확률</dt><dd className={outcome.loss > .5 ? f.warning : ""}>{percent(outcome.loss)}</dd></div>}
             {scrollGain!==null && <CompareCost name={tier+"등급 주문서"+(c.block?" · 목표 제외":" 적용")} gain={scrollGain} cost={price}/>}
           </dl>
           <p>{power ? "전투력 추정치 · 비용은 각 목표에 따로 도달할 때의 기댓값입니다. 합산하지 않습니다." :
             "캐릭터의 실제 위상과 저장 옵션이 확인되면 전투력 변화를 함께 표시합니다."}</p>
-          {outcome && <p>옵션은 같은 위상에서 조건을 충족한 세 줄 전체의 확률 가중 평균입니다. 미주입이면 위상 1을 가정합니다. 부가적인 위상 상승은 옵션 점수에서 제외합니다.</p>}
+          {outcome && <p>옵션은 같은 위상에서 조건을 충족한 세 줄 전체의 확률 가중 평균입니다. 옵션이 없으면 위상 1로 봅니다. 부가적인 위상 상승은 옵션 점수에서 제외합니다.</p>}
         </div>
       </div>
     </section>

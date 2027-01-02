@@ -17,6 +17,7 @@ import { gridId } from "@/lib/growth/grid-gems";
 import { nextStop, stagesTo } from "@/lib/growth/route";
 import { keepLast, share, type Work } from "@/lib/growth/work";
 import { belowCurrent, type Goal, initialGoal } from "./goal";
+import { bare, phaseName } from "./words";
 
 export type Sort = "gain" | "gold" | "efficiency";
 export type Filter = "all" | "gold" | "progress";
@@ -38,7 +39,7 @@ export function formatStage(p: Snapshot["profile"], row: Pick<Comparison, "kind"
   }
   if (row.kind === "phase") {
     const { phase, goal } = infusionGoal(p, row.index, stage);
-    return phase + (goal ? " · " + gradedText(wantedLines(goal.lines)) : "");
+    return (phase || bare) + (goal ? " · " + gradedText(wantedLines(goal.lines)) : "");
   }
   if (row.kind === "tune") return stage === 0 ? "지금" : stage + "줄";
   if (row.kind === "polish" && stage > lastPolish) {
@@ -53,7 +54,7 @@ export function formatStretch(p: Snapshot["profile"], row: Comparison): Graded {
   if (row.kind !== "phase") return [formatStage(p, row, row.from) + " → " + formatStage(p, row, row.to)];
   const from = infusionGoal(p, row.index, row.from), { phase, goal } = infusionGoal(p, row.index, row.to);
   const raised = from.phase !== phase, drawn = goal && goal !== from.goal;
-  return [raised ? "위상 " + from.phase + " → " + phase : "", raised && drawn ? " · " : "", ...drawn ? wantedLines(goal.lines) : []];
+  return [raised ? phaseName(from.phase) + " → " + (from.phase ? phase : phaseName(phase)) : "", raised && drawn ? " · " : "", ...drawn ? wantedLines(goal.lines) : []];
 }
 
 export type DashboardProps = {

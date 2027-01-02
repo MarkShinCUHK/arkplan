@@ -15,6 +15,10 @@ export const words: Record<Kind, string> = {
 /** Gold upgrades first, then the ones that need materials. */
 export const kindOrder: Kind[] = ["refine", "phase", "gem", "book", "avatar", "core", "slot", "polish", "tune"];
 
+/** An item no one has infused yet has no phase to name. */
+export const bare = "옵션 없음";
+export const phaseName = (phase: number) => phase ? "위상 " + phase : bare;
+
 /** Gold in the short form players say. */
 export function shortGold(n: number) {
   if (n >= 1e8) return (n / 1e8).toFixed(1) + "억";

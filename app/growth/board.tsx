@@ -11,7 +11,7 @@ import { Graded } from "./graded";
 import { Grade, label, num, power } from "./shared";
 import { leftSlots, rightSlots, type Board } from "./use-board";
 import { type DashboardView, plainKind } from "./use-dashboard";
-import { itemsText, shortGold } from "./words";
+import { itemsText, phaseName, shortGold } from "./words";
 import s from "./board.module.css";
 import o from "./planner.module.css";
 
@@ -39,8 +39,8 @@ function Row({ d, line, name, place, tight }: { d: DashboardView; line: Line; na
       title={label(r) + (isProgress(r.kind) || infused?.goal ? ", " + (infused ? gradedText(d.stretch(r)) + ", " : "") + r.detail : "") + (r.efficiency !== null && cost.rate ? ", 전투력 1점당 " + num(r.efficiency) + " G" : "") + (n > 1 ? ", 1개에 +" + power(r.gain) + (r.gold === null ? "" : "와 " + num(r.gold) + " G") : "") + (r.manual ? ", 직접 넣은 가격" : "") + ". 누르면 다음 단계들과 비용"}>
       <KindIcon kind={r.kind} size={12} />
       <b>{name}</b>
-      <span className={s.stage} data-both={(raised && !!drawn) || undefined}>{infused ? <>{raised && !drawn && <i data-word>위상</i>}
-        {raised && <i>{level(r.from)}<ChevronRight size={12} aria-hidden="true" />{infused.phase}</i>}{raised && drawn && "\u00a0·\u00a0"}
+      <span className={s.stage} data-both={(raised && !!drawn) || undefined}>{infused ? <>{raised && !drawn && !!level(r.from) && <i data-word>위상</i>}
+        {raised && (level(r.from) ? <i>{level(r.from)}<ChevronRight size={12} aria-hidden="true" />{infused.phase}</i> : <i><i data-word>옵션</i>없음<ChevronRight size={12} aria-hidden="true" />{infused.phase}</i>)}{raised && drawn && "\u00a0·\u00a0"}
         {drawn && <span data-long={drawn.word.length > 2 || undefined}>{!raised && <span data-word><small>옵션: </small>{drawn.word} </span>}<span><Graded parts={drawn.grades} /></span></span>}</> : <>{r.from === 0 && r.kind === "tune" || <i>{staged(r.from)}<ChevronRight size={12} aria-hidden="true" /></i>}{staged(r.to)}</>}</span>
       <em>+{power(n > 1 ? total(d.p, members).gain : r.gain)}{n > 1 && <small>1개 +{power(r.gain)}</small>}</em>
       <span className={s.cost} data-gold={!!cost.rate}>{r.manual && <Pencil size={11} aria-label="직접 넣은 가격" />}{cost.main}{n > 1 && cost.rate && <small>{shortGold(r.gold!)}</small>}</span>
@@ -77,7 +77,7 @@ function Gear({ id, all, ...shared }: Shared & { id: number; all: Line[] }) {
   const g = shared.d.p.gear.find(x => x.id === id);
   if (!g) return null;
   return <Tile {...shared} title={slots[g.id]} grade={g.grade} icon={g.icon}
-    sub={g.id <= 5 || g.id === 34 || g.id === 36 ? "+" + g.refine : g.phase ? "위상 " + g.phase : ""}
+    sub={g.id <= 5 || g.id === 34 || g.id === 36 ? "+" + g.refine : g.phase ? phaseName(g.phase) : ""}
     lines={all.filter(l => l.row.index === g.id && ["refine", "phase", "polish", "tune"].includes(l.row.kind))}
     empty={g.grade === "에스더" ? "에스더 장비는 비교하지 않습니다" : finished} />;
 }

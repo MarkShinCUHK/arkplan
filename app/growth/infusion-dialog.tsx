@@ -11,7 +11,7 @@ import { Level } from "./graded";
 import { Modal, num, power } from "./shared";
 import { StageFoot } from "./stage-foot";
 import type { DashboardView } from "./use-dashboard";
-import { shortGold } from "./words";
+import { bare, shortGold } from "./words";
 import f from "./refine.module.css";
 import o from "./options.module.css";
 
@@ -66,7 +66,7 @@ function Phases({ from, to, rows, span, core, charge, pick }: {
   return <div className={f.stages + " " + o.phases} style={{ "--rows": rows.length } as React.CSSProperties} role="group" aria-label="위상 고르기">
     <div><span>위상</span><span>평균 주입 횟수</span><span>골드</span><span>마력핵</span><span>전투력</span></div>
     {rows.map(({ phase, tries, row }) => <button key={phase} type="button" disabled={!row} aria-pressed={phase === to} data-span={within(phase) || undefined} onClick={() => pick(phase)}>
-      <span>{phase === from ? from + " 그대로" : from + " → " + phase}</span>
+      <span>{phase === from ? from + " 그대로" : (from || bare) + " → " + phase}</span>
       <span>{row ? times(tries) : "-"}</span>
       <span>{row ? shortGold(tries * charge) : "-"}</span>
       <span>{row ? <Cores {...core} n={tries * coresPerTry} /> : "-"}</span>
