@@ -27,7 +27,8 @@
 
 - `/guide`와 `/guide/<주제>`는 계산 방법을 설명합니다. 주제는 `app/guide/topics.ts`, 글은 `app/guide/contents.tsx`에 있고, 표의 확률과 수치는 계산기가 쓰는 코드에서 바로 가져옵니다.
 - `app/robots.ts`는 모든 로봇을 허용하고, `app/sitemap.ts`는 첫 화면, 계산기, 안내 페이지를 적습니다. 캐릭터를 조회한 주소는 첫 화면이 원본이라고 알립니다.
-- 광고를 실제로 넣기 전에: `ads.txt`와 확인용 메타 태그(게시자 ID 필요), 개인정보 안내의 쿠키 문구, 그리고 결과 화면 주소의 `name`이 [광고 요청에 실려 나가지 않게](https://support.google.com/adsense/answer/7686480) 하는 일이 남아 있습니다.
+- 애드센스 연결: `public/ads.txt`와 `app/site.ts`의 `adAccount`(모든 페이지의 메타 태그)에 같은 게시자 번호가 있습니다. 둘 다 사이트 주인만 알리고 광고는 불러오지 않습니다.
+- 광고를 실제로 넣기 전에: 개인정보 안내의 쿠키 문구, 그리고 결과 화면 주소의 `name`이 [광고 요청에 실려 나가지 않게](https://support.google.com/adsense/answer/7686480) 하는 일이 남아 있습니다.
 
 ## 화면 시안
 
