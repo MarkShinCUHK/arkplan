@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { X } from "lucide-react";
 import c from "./ads.module.css";
 
@@ -61,18 +61,8 @@ export const AdHome = () => samples && <div className={c.first}>
 const pause = 10 * 60 * 1000;
 let last = -Infinity;
 
-/** One ad over the dimmed page. A press beside it closes it, as with every other popup. */
-function Over({ close }: { close: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current!.showModal(); }, []);
-  return <dialog ref={ref} className={c.full} aria-label="전면 광고 예시" onClose={close} onClick={e => { if (e.target === ref.current) close(); }}>
-    <button type="button" autoFocus onClick={close}>닫기<X size={18} /></button>
-    <Ad size="336x280" art="game" />
-  </dialog>;
-}
-
-/** On the return from another tab. Google draws its own full-screen ad, which closes by the button in it or the back button,
-   and allows no ad unit inside a popup of ours. https://support.google.com/adsense/answer/16531962 `quiet` is for menus that read the game screen, where going back and forth is the work itself. */
+/** The whole screen, on the return from another tab, as Google shows it. Google draws the real one: it closes by the button in it or the back button, not by a press
+   beside it, and an ad unit inside a popup of ours is against its policies. https://support.google.com/adsense/answer/16531962 `quiet` is for menus that read the game screen, where going back and forth is the work itself. */
 export function AdReturn({ quiet }: { quiet: boolean }) {
   const [open, setOpen] = useState(false);
   const back = useEffectEvent(() => {
@@ -80,10 +70,16 @@ export function AdReturn({ quiet }: { quiet: boolean }) {
     last = performance.now();
     setOpen(true);
   });
+  const close = useEffectEvent((e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); });
   useEffect(() => {
-    const onBack = () => back();
+    const onBack = () => back(), onKey = (e: KeyboardEvent) => close(e);
     document.addEventListener("visibilitychange", onBack);
-    return () => document.removeEventListener("visibilitychange", onBack);
+    window.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("visibilitychange", onBack); window.removeEventListener("keydown", onKey); };
   }, []);
-  return samples && open && <Over close={() => setOpen(false)} />;
+  if (!samples || !open) return null;
+  return <div className={c.full} role="dialog" aria-modal="true" aria-label="전면 광고 예시">
+    <button type="button" autoFocus onClick={() => setOpen(false)}>닫기<X size={18} /></button>
+    <Ad size="336x280" art="game" />
+  </div>;
 }
