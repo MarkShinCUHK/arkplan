@@ -114,7 +114,9 @@
 @media (min-width: 1880px) and (min-height: 900px) and (max-height: 940.9px) { .ad[data-only=mid] { display: flex; } }
 @media (min-width: 1880px) and (min-height: 941px) { .ad[data-only=high] { display: flex; } }
 
-/* ---------- The whole screen ---------- */
-.page .full { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #f1f3f4; color: #17191e; }
+/* ---------- On the return ---------- */
+.page .full { max-width: none; margin: auto; padding: 0; border: 0; background: none; overflow: visible; }
+.page .full::backdrop { background: #000000a6; }
 @media (min-width: 781px) { .full .ad { zoom: 1.5; } }
-.page.page .full button { position: absolute; top: 20px; right: 24px; width: auto; height: 40px; padding: 0 16px; background: #fff; color: #17191e; border: 1px solid #c3c9d1; font-size: 15px; font-weight: 700; }
+/* Far enough from the ad that a press meant for it does not land there. */
+.page.page .full button { display: flex; width: auto; height: 40px; margin: 0 0 14px auto; padding: 0 16px; background: #fff; color: #17191e; border: 0; font-size: 15px; font-weight: 700; }
