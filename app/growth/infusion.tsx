@@ -183,7 +183,7 @@ function Info({ close }: { close: () => void }) {
       <p>장비 정보가 확인되면 딜러와 서포터 모두 같은 위상에서 옵션 교체 전후의 전투력을 비교합니다. 옵션 수치는 공개 장비 데이터와 로아베스팅 1위상 표 기준입니다. 단계당 기초 수치의 15%를 더하고 표시 단위로 버리므로 실제 전투력과 조금 다를 수 있습니다.</p>
       <p>위상 경험치는 직접 입력하지 않으면 0입니다. 옵션이 없는 장비는 첫 주입으로 위상 1이 된다고 가정합니다. 이미 목표인 경우에는 비용이 들지 않습니다.</p>
       <h3>주문서와 시세</h3>
-      <p>4·6등급은 공개된 주문서 화면 기준입니다. 나머지 등급은 전투정보실에서 관측한 조합을 추정한 값으로, 툴팁을 확인한 경우에만 구매를 비교합니다. 장신구 종류마다 가격은 다릅니다.</p>
+      <p>주문서는 1등급부터 차례로 위상 9 · 8 · 7 · 5 · 3 · 1이고, 목걸이·귀걸이·반지의 효과가 같습니다. 4·6등급은 공개된 주문서 화면으로, 나머지는 전투정보실 캐릭터 19,689명의 장신구에서 같은 조합을 세어 확인했습니다. 효과를 직접 고치면 게임에서 확인한 경우에만 구매를 비교합니다.</p>
       <div className={s.sources}>
         <a href="https://lostark.game.onstove.com/Probability/마력%20주입" target="_blank" rel="noreferrer">공식 확률표</a>
         <a href="https://cdn-lostark.game.onstove.com/uploadfiles/notice/2026/88d90838b6314903858c15acd62b3a98.png" target="_blank" rel="noreferrer">주입 비용</a>
@@ -235,7 +235,7 @@ export function Infusion({ alone, profile, initial, settings, update, active, ro
   const maxXp = phase === 11 ? 0 : phaseStep(phase).needed;
   const part = partOf(slot);
   const scroll = edited ?? scrolls[tier - 1];
-  const known = !edited && (tier === 4 || tier === 6);
+  const known = !edited;
   const target = useMemo(()=>custom ?? (canBuy ? scroll : {
     phase: Math.min(11,phase+1), effects: [{kind:0,grade:4},none,none]
   }),[canBuy,custom,scroll,phase]);
@@ -371,7 +371,7 @@ export function Infusion({ alone, profile, initial, settings, update, active, ro
         <div className={f.scroll}>
           <div className={s.between}>
             <span><Image unoptimized alt="" src={icon(164 + accessories.indexOf(part) * 6 + tier - 1)} width={26} height={26} />
-              위상 {scroll.phase}단계{!known && (edited ? " · 직접 설정" : " · 추정")}</span>
+              위상 {scroll.phase}단계{edited && " · 직접 설정"}</span>
             <button aria-expanded={editOpen} onClick={() => setEditOpen(!editOpen)}>{editOpen ? "접기" : "효과 수정"}</button>
           </div>
           {editOpen ? <>

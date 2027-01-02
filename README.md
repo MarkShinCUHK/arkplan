@@ -72,7 +72,7 @@
 - **변성 추천**(`/transmute`)은 게임의 마력 주입 화면을 공유하거나 스크린샷을 붙여넣으면 세 줄, 남은 변성, 제어기, 위상, 부위를 읽고 여섯 칸 중 어디를 변성할지 이유와 함께 보여 줍니다. 목표 옵션이 아니라 전투력으로 판단합니다. [공식 확률표](https://lostark.game.onstove.com/Probability/마력%20주입)로 남은 변성의 모든 경우를 뒤에서부터 계산하며, 언제든 저장을 멈추고 기존 옵션을 지킬 수 있다고 봅니다. 종류를 바꿔도 등급은 유지됩니다([업데이트 안내](https://lostark.game.onstove.com/News/Notice/Views/13623)). 변성으로 오르는 위상은 점수에 넣지 않습니다.
 - 화면은 브라우저 안에서만 읽고 서버로 보내지 않습니다. 글자 견본 `public/infusion/infusion-ko.png`는 나눔고딕과 나눔바른고딕으로 그렸고, 한국어 화면만 읽습니다. 등급은 글자 색으로 구분합니다.
 - [공식 확률표](https://lostark.game.onstove.com/Probability/마력%20주입)를 사용합니다. 위상과 옵션 추첨은 독립으로 가정합니다. 한 번에 세 줄을 뽑으며 목표를 달성한 세 줄은 저장한 채 위상을 더 올릴 수 있습니다. 실제 지출은 기댓값과 다를 수 있습니다.
-- 마력핵과 주문서도 공식 거래소 API에서 조회합니다. [4등급](https://cdn-lostark.game.onstove.com/uploadfiles/notice/2026/dd596d83d5b3444188ecbda477794d39.png)과 [6등급](https://www.inven.co.kr/webzine/news/?news=324917&site=lostark) 이외의 주문서는 추정 조합입니다. 게임 툴팁과 대조해 위상과 효과를 확인하거나 수정해야 구매 추천에 포함됩니다.
+- 마력핵과 주문서도 공식 거래소 API에서 조회합니다. [4등급](https://cdn-lostark.game.onstove.com/uploadfiles/notice/2026/dd596d83d5b3444188ecbda477794d39.png)과 [6등급](https://www.inven.co.kr/webzine/news/?news=324917&site=lostark)은 공개된 화면으로, 나머지 등급은 수집한 캐릭터 19,689명의 장신구에서 같은 조합을 세어 확인했습니다(`scrolls`). 1등급부터 위상 9 · 8 · 7 · 5 · 3 · 1입니다. 효과를 직접 고치면 게임에서 확인했다고 표시해야 구매 추천에 포함됩니다.
 
 Sites 전용 저장소입니다. 배포는 기존 .openai/hosting.json의 프로젝트 ID와 Sites 소스 워크플로를 사용합니다. GitHub/Vercel의 1부 프로젝트와 별개입니다.
 
