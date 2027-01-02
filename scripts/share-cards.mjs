@@ -30,7 +30,7 @@ const inPage = `
 const shots = {
   home: { named: true, steps: [
     [`const power = await until(() => [...document.querySelectorAll('[aria-label="캐릭터 전투력"] strong')].find(x => /^[\\d,.]+$/.test(x.textContent)), "power");`, `[power, power.nextElementSibling]`],
-    [`await press("가장 싼 조합 찾기"); await press("계획 상세");
+    [`await press("최적의 경로 확인"); await press("계획 상세");
       const list = await until(() => document.querySelector('section[aria-label="올리는 순서"]:has(li)'), "order");
       part("sheet").querySelector("[role=switch], input[type=checkbox]").click(); await wait(500);`, `[list.querySelector("li"), list.querySelectorAll("li")[2]]`]] },
   refine: { steps: [[`await until(() => /\\d G/.test(part("sum")?.textContent), "price");`, `[part("sum")]`]] },

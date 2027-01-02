@@ -105,7 +105,7 @@ export function Gauge({ now, plan, target, limit, aim, arriving, arrived }: {
         style: done ? { animationDelay: passes(barPlace(t.cut) / at) + "ms" } : undefined
       };
       return aim && !done ? <button key={t.kind + t.cut} type="button" {...props} aria-pressed={target === t.cut} onClick={() => aim(t.cut)}
-        aria-label={t.label + " " + num(t.cut)} title={t.label + " " + num(t.cut) + "까지 가장 싼 조합 찾기"}>{inside}</button>
+        aria-label={t.label + " " + num(t.cut)} title={t.label + "까지 최적의 경로 확인"}>{inside}</button>
         : <div key={t.kind + t.cut} {...props} title={t.label + " " + num(t.cut) + (done ? ", 넘었어요" : "")}>{inside}</div>;
     })}</div>
   </div>;

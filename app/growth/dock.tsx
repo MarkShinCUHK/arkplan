@@ -18,8 +18,8 @@ export type Change = (goal: Goal) => void;
 export const aimAt = (goal: Goal, to: number | null): Goal => ({ ...goal, mode: "target", target: to === null ? "" : String(to) });
 export const costText = (n: number | null, row: Line["row"]) => n !== null ? (row.items ? itemsText(row) + (n ? " + " : "") : "") + (n || !row.items ? num(n) + " G" : "") : isProgress(row.kind) ? row.kind === "slot" ? "비법서" : itemsText(row) : "가격 미확인";
 
-/** What the plan comes to. Before there is one, the shortest way to it. */
-function Sum({ d, change }: { d: DashboardView; change: Change }) {
+/** What the plan comes to. Before there is one, the shortest way to it: to the next stop, or past the last one to what is left. */
+function Sum({ d, change, ahead, open, show }: { d: DashboardView; change: Change; ahead: Line[]; open: boolean; show: () => void }) {
   const { plan, chosenLines, goal, next, manual } = d;
   if (chosenLines.length) {
     // Only what was added by hand is left when nothing else fits the budget.
@@ -30,10 +30,13 @@ function Sum({ d, change }: { d: DashboardView; change: Change }) {
       <span><i>하고 나면 </i><b>{power(plan.power)}</b> <em>+{power(plan.gain)}</em></span>
     </div>;
   }
-  if (goal[goal.mode] || goal.mode === "gain") return <div className={s.sum}><span>{goal[goal.mode] ? "담은 것이 없어요" : "올리고 싶은 만큼 넣으면 가장 싼 조합을 찾아요"}</span></div>;
+  if (goal[goal.mode] || goal.mode === "gain") return <div className={s.sum}><span>{goal[goal.mode] ? "담은 것이 없어요" : "올리고 싶은 만큼 넣으면 최적의 경로를 찾아요"}</span></div>;
+  const past = goal.mode === "target" && !next;
+  if (past && (open || !ahead.length)) return <div className={s.sum}><span>{ahead.length ? "올리고 싶은 것을 +로 담아 보세요" : "골드로 올릴 것은 다 올렸어요"}</span></div>;
   return <div className={s.sum} data-quick="true">{goal.mode === "budget"
     ? budgets.map(n => <button type="button" key={n} onClick={() => change({ ...goal, budget: String(n * 10000) })}>{n}만 G</button>)
-    : next && <button type="button" className={s.find} onClick={() => change(aimAt(goal, next.cut))}>{num(next.cut)}까지 가장 싼 조합 찾기</button>}
+    : <button type="button" className={s.find} title={next && next.label + " " + num(next.cut)} onClick={() => next ? change(aimAt(goal, next.cut)) : show()}>
+      {next ? "다음 구간까지 최적의 경로 확인" : "남은 스펙업, 효율 좋은 순서로 확인"}</button>}
   </div>;
 }
 
@@ -155,7 +158,7 @@ export function Dock({ d, change, ahead, steps, joined, setJoined, diff, drop, r
           <GoalModes goal={d.goal} change={change} />
           <GoalAmount goal={d.goal} change={change} current={p.power} />
         </div>
-        <Sum d={d} change={change} />
+        <Sum d={d} change={change} ahead={ahead} open={open} show={() => setOpen(true)} />
         <div className={s.end}>
           <State d={d} diff={diff} saved={saved} />
           <button type="button" role="switch" className={s.join} aria-checked={joined} aria-label="같은 부위 모아보기" title="이어지는 같은 부위 단계를 한 줄로 합쳐요" onClick={() => setJoined(!joined)}>
